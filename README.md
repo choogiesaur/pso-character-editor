@@ -193,13 +193,24 @@ Requires Node.js (18+):
 npm test
 ```
 
-The tests read real fixture `.gci`/`.vms` files that ship inside the
-`newserv` checkout this was developed against (see `test/*.test.js` for the
-path) rather than duplicating copyrighted save data into this repo.
+Most tests read the project's own fixture files committed in `test/`
+(`gc-character-fixture.gci`/`gc-system-fixture.gci`/`dc-character-fixture.vms`)
+— real save data with every character name, account identifier, and other
+personal field replaced with generic placeholders before being committed
+(see the git history for how). A couple of tests (`gci.test.js`, `vms.test.js`)
+additionally read real fixture files that ship inside the `newserv` checkout
+this was developed against, rather than duplicating that copyrighted save
+data into this repo — see those files for the path.
 
 ## Layout
 
 - `src/` — platform-agnostic core (works in browser or Node): encryption,
   container parsing, struct field maps.
 - `web/` — the browser app (`index.html` / `app.js` / `style.css`).
-- `test/` — Node test-runner tests, verified against real save files.
+- `test/` — Node test-runner tests, verified against real save files, plus
+  the (scrubbed) fixture files themselves.
+- `bin/` — standalone CLI scripts: `dump-gc-character.js` and
+  `dump-dc-character.js` decrypt a save and print its fully decoded
+  structure as JSON (see `src/gcCharacter.js`/`src/dcCharacter.js` for what's
+  decoded vs. still raw hex); `find-dc-seed.js` brute-forces a DC save's
+  round-1 seed, since unlike GC it isn't stored anywhere in the file itself.
