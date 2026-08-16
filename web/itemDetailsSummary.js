@@ -1,0 +1,92 @@
+// Short, human-readable summaries of an item's instance-specific data (the
+// same fields the "Edit item…" dialog exposes as controls - see
+// itemDetailSections.js), for the inventory/bank table row. Replaces a raw
+// data1/data2 hex pair that meant nothing without opening the dialog.
+import { WeaponDetailsView, ArmorOrShieldDetailsView, UnitDetailsView } from "../src/itemDetails.js";
+import { MagStatsView } from "../src/magStats.js";
+import { PHOTON_BLAST_NAMES } from "./magEditor.js";
+
+const PERCENTAGE_LABELS = { native: "Native", aBeast: "A.Beast", machine: "Machine", dark: "Dark", hit: "Hit" };
+
+function signed(n) {
+  return n > 0 ? `+${n}` : String(n);
+}
+
+function describeWeapon(bytes, offset) {
+  const weapon = new WeaponDetailsView(bytes, offset);
+  const parts = [];
+  if (weapon.grind > 0) parts.push(`+${weapon.grind}`);
+
+  if (weapon.isSRank) {
+    if (weapon.sRankSpecialName) parts.push(weapon.sRankSpecialName);
+    return parts.join(", ");
+  }
+
+  if (weapon.isUnidentified) parts.push("Unidentified");
+  if (weapon.specialName) parts.push(weapon.specialName);
+
+  const pct = weapon.percentages;
+  const pctParts = Object.keys(PERCENTAGE_LABELS)
+    .filter((key) => pct[key] !== 0)
+    .map((key) => `${PERCENTAGE_LABELS[key]}${signed(pct[key])}`);
+  if (pctParts.length) parts.push(pctParts.join("/"));
+  if (pct.killCount !== null) parts.push(`Kills:${pct.killCount}`);
+
+  return parts.join(", ");
+}
+
+function describeArmorShieldOrUnit(bytes, offset, type) {
+  if (type === 0x03) {
+    const unit = new UnitDetailsView(bytes, offset);
+    const parts = [];
+    if (unit.modifier !== 0) parts.push(`Modifier${signed(unit.modifier)}`);
+    if (unit.isUnidentified) parts.push("Unidentified");
+    return parts.join(", ");
+  }
+
+  const armorOrShield = new ArmorOrShieldDetailsView(bytes, offset);
+  const parts = [];
+  if (!armorOrShield.isShield && armorOrShield.slots > 0) {
+    parts.push(`${armorOrShield.slots} slot${armorOrShield.slots === 1 ? "" : "s"}`);
+  }
+  if (armorOrShield.defenseBonus !== 0) parts.push(`DEF${signed(armorOrShield.defenseBonus)}`);
+  if (armorOrShield.evasionBonus !== 0) parts.push(`EVP${signed(armorOrShield.evasionBonus)}`);
+  if (armorOrShield.isUnidentified) parts.push("Unidentified");
+  return parts.join(", ");
+}
+
+function formatMagStat(raw) {
+  return (raw / 100).toFixed(2).replace(/\.00$/, "");
+}
+
+function describeMag(bytes, offset) {
+  const mag = new MagStatsView(bytes, offset);
+  const parts = [
+    `Lv.${mag.level}`,
+    `DEF${formatMagStat(mag.defRaw)}/POW${formatMagStat(mag.powRaw)}/DEX${formatMagStat(mag.dexRaw)}/MIND${formatMagStat(mag.mindRaw)}`,
+    `Sync${mag.synchro}%`,
+    `IQ${mag.iq}`,
+  ];
+  const pbNames = mag.photonBlasts.filter((i) => i !== null).map((i) => PHOTON_BLAST_NAMES[i]);
+  if (pbNames.length) parts.push(pbNames.join("/"));
+  return parts.join(", ");
+}
+
+// Tools (including tech disks, whose technique/level already show in the
+// Item column via techDiskDescription) and meseta (whose amount already
+// shows in the Meseta column) have nothing further to add here.
+export function describeItemDetails(slot) {
+  if (!slot.present) return "";
+  const bytes = slot.data.buf.bytes;
+  const offset = slot.data.o;
+  switch (slot.data.category) {
+    case 0x00:
+      return describeWeapon(bytes, offset);
+    case 0x01:
+      return describeArmorShieldOrUnit(bytes, offset, slot.data.type);
+    case 0x02:
+      return describeMag(bytes, offset);
+    default:
+      return "";
+  }
+}

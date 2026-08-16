@@ -175,12 +175,20 @@ the picker, the "Current item" label, and the inventory/bank row all append
 the item's own hex ID for these (e.g. "AGITO [001003]") so a choice that
 actually matters doesn't look like an arbitrary, indistinguishable pick.
 
-The underlying `data1`/`data2` bytes are still shown, but read-only, since
-they're meant to be fully determined by the item + the fields above, not
-hand-typed hex. There's no `id` field at all: it's a transient per-item
-instance ID the server completely reassigns every time a character joins a
-lobby or game (newserv's `Lobby::assign_inventory_and_bank_item_ids`), so
-whatever's stored in the save file has no effect on anything.
+Instead of raw `data1`/`data2` hex, a **Details** column shows a short text
+summary of the same instance-specific fields the dialog above exposes as
+controls (`web/itemDetailsSummary.js`) - e.g. a weapon shows its grind and
+non-zero percentage bonuses ("+34, A.Beast+25/Machine+15/Dark+55"), an
+armor/shield shows slots/DEF/EVP, a mag shows level/stats/synchro/IQ/photon
+blasts. Tools (including tech disks) and meseta show nothing extra there,
+since their one relevant value already has its own column (Amount/Item
+name/Meseta). Still read-only, for the same reason data1/data2 always were:
+real edits go through the "Edit item…" dialog, since hand-editing easily
+produces a byte pattern the game doesn't recognize as valid. There's no
+`id` field at all: it's a transient per-item instance ID the server
+completely reassigns every time a character joins a lobby or game
+(newserv's `Lobby::assign_inventory_and_bank_item_ids`), so whatever's
+stored in the save file has no effect on anything.
 
 Dreamcast needs its seed/serial number entered manually (see Status above
 for why) and shows a raw hex editor instead of the structured GC view.

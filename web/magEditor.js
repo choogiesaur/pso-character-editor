@@ -12,7 +12,7 @@ import { labeledInput } from "./dialogFields.js";
 // source (center/right/left occupy the same bit positions both describe),
 // which is why this is trusted enough to label the dropdown rather than
 // just show "#0".."#5".
-const PHOTON_BLAST_NAMES = ["Farlla", "Estlla", "Golla", "Pilla", "Leilla", "Mylla & Youlla"];
+export const PHOTON_BLAST_NAMES = ["Farlla", "Estlla", "Golla", "Pilla", "Leilla", "Mylla & Youlla"];
 
 // Dropdown display order (alphabetical by name), each still carrying its
 // real pb_num so the value written to the byte is correct regardless of

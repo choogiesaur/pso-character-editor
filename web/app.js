@@ -7,6 +7,7 @@ import { loadItemNames, decoratedItemName, ambiguousNameHexes } from "./itemSear
 import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
 import { WeaponDetailsView, UnitDetailsView, maxToolStackSize, TechDiskDetailsView, techDiskDescription } from "../src/itemDetails.js";
+import { describeItemDetails } from "./itemDetailsSummary.js";
 
 const state = {
   loadedFiles: [], // { name, bytes, sniff }
@@ -452,7 +453,7 @@ function renderInventory(c) {
   const table = document.createElement("table");
   table.className = "items";
   table.innerHTML =
-    '<thead><tr><th>#</th><th class="row-actions-header"></th><th>Equipped</th><th>Amount</th><th>Type</th><th>Item</th><th>data1</th><th>data2</th><th>Meseta</th></tr></thead>';
+    '<thead><tr><th>#</th><th class="row-actions-header"></th><th>Equipped</th><th>Amount</th><th>Type</th><th>Item</th><th>Details</th><th>Meseta</th></tr></thead>';
   const tbody = document.createElement("tbody");
   presentSlots.forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, true, c));
@@ -479,7 +480,7 @@ function renderBank(c) {
   const table = document.createElement("table");
   table.className = "items";
   table.innerHTML =
-    '<thead><tr><th>#</th><th class="row-actions-header"></th><th>Amount</th><th>Type</th><th>Item</th><th>data1</th><th>data2</th></tr></thead>';
+    '<thead><tr><th>#</th><th class="row-actions-header"></th><th>Amount</th><th>Type</th><th>Item</th><th>Details</th></tr></thead>';
   const tbody = document.createElement("tbody");
   presentSlots.forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, false, c));
@@ -729,29 +730,26 @@ function itemRow(index, slot, isInventorySlot, c) {
   itemTd.appendChild(itemNameSpan);
   itemNameSpan.textContent = displayNameForSlot(slot);
 
-  // data1/data2 are fully determined by whichever item is picked above (plus
-  // instance-specific bytes - grind, percentages, mag stats, custom names -
-  // that are edited through the "Edit item…" dialog instead). They're
-  // read-only display here rather than free-text: hand-editing raw hex
-  // easily produces a byte pattern the game doesn't recognize as valid.
-  const data1Td = document.createElement("td");
-  data1Td.className = "raw-hex-display";
-  data1Td.textContent = slot.data.data1Hex;
-
-  // No "id" field here (unlike present/data1/data2, not even read-only):
-  // it's a transient instance ID the server completely reassigns every time
-  // a character joins a lobby or game (see newserv's
-  // Lobby::assign_inventory_and_bank_item_ids, called from half a dozen
-  // places), so whatever's in the save file has zero effect on anything.
-
-  const data2Td = document.createElement("td");
-  data2Td.className = "raw-hex-display";
-  data2Td.textContent = slot.data.data2Hex;
+  // A text summary of data1/data2's instance-specific fields (grind,
+  // percentages, mag stats, custom names, etc. - see itemDetailsSummary.js)
+  // instead of the raw hex itself, which meant nothing without opening the
+  // "Edit item…" dialog. Still read-only here for the same reason data1/
+  // data2 were: hand-editing easily produces a byte pattern the game
+  // doesn't recognize as valid, so real edits go through that dialog.
+  //
+  // No "id" field here either (never was): it's a transient instance ID the
+  // server completely reassigns every time a character joins a lobby or
+  // game (see newserv's Lobby::assign_inventory_and_bank_item_ids, called
+  // from half a dozen places), so whatever's in the save file has zero
+  // effect on anything.
+  const detailsTd = document.createElement("td");
+  detailsTd.className = "item-details-display";
+  detailsTd.textContent = describeItemDetails(slot);
 
   if (isInventorySlot) {
-    tr.append(indexTd, actionsTd, middleTd, inventoryAmountTd, typeTd, itemTd, data1Td, data2Td);
+    tr.append(indexTd, actionsTd, middleTd, inventoryAmountTd, typeTd, itemTd, detailsTd);
   } else {
-    tr.append(indexTd, actionsTd, middleTd, typeTd, itemTd, data1Td, data2Td);
+    tr.append(indexTd, actionsTd, middleTd, typeTd, itemTd, detailsTd);
   }
 
   if (isInventorySlot) {
