@@ -46,3 +46,13 @@ export function categoryForIdentifier(hex) {
       return null; // meseta (0x04) and anything else isn't in the name-search list
   }
 }
+
+// Appends an "(S-rank)" marker (and the player's custom name, if known) to a
+// base item name. S-rank weapons all share their base name with 16 other
+// entries in the name table (see itemDetails.js's isSRankWeaponType), so
+// without this a name like "TWIN" looks identical to an ordinary item -
+// nothing signals that it's actually a custom-rolled, player-named weapon.
+export function decoratedItemName(baseName, { isSRank = false, customName = "" } = {}) {
+  if (!isSRank) return baseName;
+  return customName ? `${baseName} (S-rank: ${customName})` : `${baseName} (S-rank)`;
+}

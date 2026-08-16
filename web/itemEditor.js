@@ -3,7 +3,7 @@
 // fields (grind/percentages/custom name for weapons, DEF/EVP/slots for
 // armor & shields, modifier for units, stack count for tools, full stats
 // for mags) for whatever's currently selected.
-import { categoryForIdentifier, CATEGORIES, CATEGORY_LABELS } from "./itemSearch.js";
+import { categoryForIdentifier, CATEGORIES, CATEGORY_LABELS, decoratedItemName } from "./itemSearch.js";
 import { buildMagSection } from "./magEditor.js";
 import { buildWeaponSection, buildArmorOrShieldSection, buildUnitSection, buildToolSection } from "./itemDetailSections.js";
 import { MagStatsView } from "../src/magStats.js";
@@ -76,13 +76,14 @@ export function openItemEditor(slot, itemNames, onSaved) {
       // dropdown in the weapon detail section instead. Collapse to one
       // picker entry per weapon family (picking special-ability 0, "none",
       // as the representative), or every "TWIN" etc. would be listed 17x.
-      if (cat === "weapon" && isSRankWeaponType(parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16))) {
+      const isSRank = cat === "weapon" && isSRankWeaponType(parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16));
+      if (isSRank) {
         const family = hex.slice(0, 4);
         if (seenSRankFamilies.has(family)) continue;
         seenSRankFamilies.add(family);
       }
       if (!grouped.has(cat)) grouped.set(cat, []);
-      grouped.get(cat).push([hex, name]);
+      grouped.get(cat).push([hex, name, isSRank]);
     }
     if (grouped.size === 0) {
       const empty = document.createElement("p");
@@ -98,10 +99,10 @@ export function openItemEditor(slot, itemNames, onSaved) {
       header.className = "item-picker-group-header";
       header.textContent = `${CATEGORY_LABELS[cat]} (${items.length}${items.length > RESULTS_PER_GROUP ? `, showing ${RESULTS_PER_GROUP}` : ""})`;
       resultsEl.appendChild(header);
-      for (const [hex, name] of items.slice(0, RESULTS_PER_GROUP)) {
+      for (const [hex, name, isSRank] of items.slice(0, RESULTS_PER_GROUP)) {
         const row = document.createElement("div");
         row.className = "item-picker-result";
-        row.textContent = name;
+        row.textContent = decoratedItemName(name, { isSRank });
         row.addEventListener("click", () => selectItem(hex));
         resultsEl.appendChild(row);
       }
@@ -131,9 +132,7 @@ export function openItemEditor(slot, itemNames, onSaved) {
 
     if (category === 0x00) {
       const weapon = new WeaponDetailsView(bytes, offset);
-      if (weapon.isSRank && weapon.customName) {
-        currentNameEl.textContent += ` (${weapon.customName})`;
-      }
+      currentNameEl.textContent = `Current item: ${decoratedItemName(baseName, { isSRank: weapon.isSRank, customName: weapon.customName })}`;
       currentSection = buildWeaponSection(weapon);
     } else if (category === 0x01) {
       const subtype = slot.data.buf.u8(offset + 1);

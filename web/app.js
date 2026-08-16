@@ -3,7 +3,7 @@ import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
 import { CHAR_CLASS_NAMES, SECTION_ID_NAMES } from "../src/gcCharacter.js";
 import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encryption.js";
-import { loadItemNames } from "./itemSearch.js";
+import { loadItemNames, decoratedItemName } from "./itemSearch.js";
 import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
 import { WeaponDetailsView } from "../src/itemDetails.js";
@@ -436,7 +436,7 @@ function renderInventory(c) {
   const table = document.createElement("table");
   table.className = "items";
   table.innerHTML =
-    "<thead><tr><th>#</th><th>Equipped</th><th>Item</th><th>data1</th><th>id</th><th>data2</th><th>Meseta</th></tr></thead>";
+    "<thead><tr><th>#</th><th>Equipped</th><th>Item</th><th>data1</th><th>data2</th><th>Meseta</th></tr></thead>";
   const tbody = document.createElement("tbody");
   c.inventory.items.slice(0, Math.max(c.inventory.numItems, 0)).forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, true));
@@ -472,7 +472,7 @@ function renderBank(c) {
 
   const table = document.createElement("table");
   table.className = "items";
-  table.innerHTML = "<thead><tr><th>#</th><th>Amount</th><th>Item</th><th>data1</th><th>id</th><th>data2</th></tr></thead>";
+  table.innerHTML = "<thead><tr><th>#</th><th>Amount</th><th>Item</th><th>data1</th><th>data2</th></tr></thead>";
   const tbody = document.createElement("tbody");
   c.bank.items.slice(0, Math.max(c.bank.numItems, 0)).forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, false));
@@ -492,9 +492,7 @@ function displayNameForSlot(slot) {
   const baseName = state.itemNames.get(slot.data.primaryIdentifierHex) ?? `(unrecognized: ${slot.data.primaryIdentifierHex})`;
   if (slot.data.category === 0x00) {
     const weapon = new WeaponDetailsView(slot.data.buf.bytes, slot.data.o);
-    if (weapon.isSRank && weapon.customName) {
-      return `${baseName} (${weapon.customName})`;
-    }
+    return decoratedItemName(baseName, { isSRank: weapon.isSRank, customName: weapon.customName });
   }
   return baseName;
 }
@@ -558,17 +556,17 @@ function itemRow(index, slot, isInventorySlot) {
   data1Td.className = "raw-hex-display";
   data1Td.textContent = slot.data.data1Hex;
 
-  const idTd = document.createElement("td");
-  const idInput = numberInput(slot.data.id, (v) => (slot.data.id = v));
-  idInput.title =
-    "A unique instance ID the game assigns each item when it's created (drop, purchase, etc.) - used internally to reference this exact item, e.g. in equip/drop network messages. It has nothing to do with the item's type or stats, and there's normally no reason to change it.";
-  idTd.appendChild(idInput);
+  // No "id" field here (unlike present/data1/data2, not even read-only):
+  // it's a transient instance ID the server completely reassigns every time
+  // a character joins a lobby or game (see newserv's
+  // Lobby::assign_inventory_and_bank_item_ids, called from half a dozen
+  // places), so whatever's in the save file has zero effect on anything.
 
   const data2Td = document.createElement("td");
   data2Td.className = "raw-hex-display";
   data2Td.textContent = slot.data.data2Hex;
 
-  tr.append(document.createTextNode(String(index)), middleTd, itemTd, data1Td, idTd, data2Td);
+  tr.append(document.createTextNode(String(index)), middleTd, itemTd, data1Td, data2Td);
 
   if (isInventorySlot) {
     const meseTd = document.createElement("td");

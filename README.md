@@ -73,7 +73,12 @@ well enough understood:
   **S-rank weapons** get their own special-ability list and their packed
   8-character custom name instead (`src/itemDetails.js` — the name decode was
   verified against a real player's weapon, which decoded to the first four
-  letters of that same player's character name).
+  letters of that same player's character name). The raw item-name table has
+  one row per special-ability ID (17 of them) for every S-rank weapon family,
+  all sharing the same base name — the picker collapses these to one entry
+  and labels it "(S-rank)" so it doesn't look like an ordinary duplicate, and
+  both the picker and the inventory/bank row show the player's custom name
+  once it's set (e.g. "TWIN (S-rank: REDACTED)").
 - **Armor/shields**: slot count (armor only), DEF/EVP bonus, unidentified flag.
 - **Units**: modifier, unidentified flag.
 - **Tools**: stack count.
@@ -82,7 +87,10 @@ well enough understood:
 
 The underlying `data1`/`data2` bytes are still shown, but read-only, since
 they're meant to be fully determined by the item + the fields above, not
-hand-typed hex.
+hand-typed hex. There's no `id` field at all: it's a transient per-item
+instance ID the server completely reassigns every time a character joins a
+lobby or game (newserv's `Lobby::assign_inventory_and_bank_item_ids`), so
+whatever's stored in the save file has no effect on anything.
 
 Dreamcast needs its seed/serial number entered manually (see Status above
 for why) and shows a raw hex editor instead of the structured GC view.
