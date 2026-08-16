@@ -450,7 +450,7 @@ function renderInventory(c) {
   const table = document.createElement("table");
   table.className = "items";
   table.innerHTML =
-    '<thead><tr><th>#</th><th class="row-actions-header"></th><th>Equipped</th><th>Amount</th><th>Item</th><th>data1</th><th>data2</th><th>Meseta</th></tr></thead>';
+    '<thead><tr><th>#</th><th class="row-actions-header"></th><th>Equipped</th><th>Amount</th><th>Type</th><th>Item</th><th>data1</th><th>data2</th><th>Meseta</th></tr></thead>';
   const tbody = document.createElement("tbody");
   presentSlots.forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, true, c));
@@ -477,7 +477,7 @@ function renderBank(c) {
   const table = document.createElement("table");
   table.className = "items";
   table.innerHTML =
-    '<thead><tr><th>#</th><th class="row-actions-header"></th><th>Amount</th><th>Item</th><th>data1</th><th>data2</th></tr></thead>';
+    '<thead><tr><th>#</th><th class="row-actions-header"></th><th>Amount</th><th>Type</th><th>Item</th><th>data1</th><th>data2</th></tr></thead>';
   const tbody = document.createElement("tbody");
   presentSlots.forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, false, c));
@@ -527,6 +527,17 @@ function equipCategoryOf(slot) {
     if (slot.data.type === 0x03) return "unit";
   }
   return null;
+}
+
+const EQUIP_CATEGORY_LABELS = { weapon: "Weapon", armor: "Armor", shield: "Shield", unit: "Unit", mag: "Mag" };
+
+// Human-readable item category for the Type column - equipCategoryOf covers
+// everything equippable; tools and meseta aren't equippable (so it returns
+// null for them) but still have their own obvious label.
+function itemTypeLabel(slot) {
+  if (slot.data.isMeseta) return "Meseta";
+  if (slot.data.category === 0x03) return "Tool";
+  return EQUIP_CATEGORY_LABELS[equipCategoryOf(slot)] ?? "Unknown";
 }
 
 const UNIT_EQUIP_SLOT_COUNT = 4;
@@ -693,6 +704,9 @@ function itemRow(index, slot, isInventorySlot, c) {
     }
   }
 
+  const typeTd = document.createElement("td");
+  typeTd.textContent = itemTypeLabel(slot);
+
   const itemTd = document.createElement("td");
   itemTd.className = "item-search-cell";
   const itemNameSpan = document.createElement("span");
@@ -720,9 +734,9 @@ function itemRow(index, slot, isInventorySlot, c) {
   data2Td.textContent = slot.data.data2Hex;
 
   if (isInventorySlot) {
-    tr.append(indexTd, actionsTd, middleTd, inventoryAmountTd, itemTd, data1Td, data2Td);
+    tr.append(indexTd, actionsTd, middleTd, inventoryAmountTd, typeTd, itemTd, data1Td, data2Td);
   } else {
-    tr.append(indexTd, actionsTd, middleTd, itemTd, data1Td, data2Td);
+    tr.append(indexTd, actionsTd, middleTd, typeTd, itemTd, data1Td, data2Td);
   }
 
   if (isInventorySlot) {

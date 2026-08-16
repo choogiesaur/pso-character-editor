@@ -87,7 +87,9 @@ dedicated amount field; the count is read from the tool's own item data.
 Different tool types cap at different stack sizes (most consumables at 10,
 one-per-slot items like tech disks/Scape Dolls at 1, Photon Drops uniquely
 at 99 - see `TOOL_MAX_STACK_SIZES` in `src/itemDetails.js`, ported from
-newserv's `DEFAULT_TOOL_LIMITS_V3_V4`), which the input enforces.
+newserv's `DEFAULT_TOOL_LIMITS_V3_V4`), which the input enforces. A **Type**
+column (Weapon/Armor/Shield/Unit/Mag/Tool/Meseta) follows Amount in both
+tables.
 
 Equipping a weapon, armor, shield, or mag (the "Equipped" checkbox) enforces
 the same rule the game does (ported from newserv's
