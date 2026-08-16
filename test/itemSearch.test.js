@@ -1,10 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ambiguousNameHexes, categoryForIdentifier } from "../web/itemSearch.js";
+import { ambiguousNameHexes, categoryForIdentifier, isGcExclusive } from "../web/itemSearch.js";
 
 function realItemNames() {
   const obj = JSON.parse(readFileSync("web/data/item-names.json"));
+  return new Map(Object.entries(obj));
+}
+
+function realDcItemNames() {
+  const obj = JSON.parse(readFileSync("web/data/item-names-dc.json"));
   return new Map(Object.entries(obj));
 }
 
@@ -54,4 +59,26 @@ test("ambiguousNameHexes only compares within the same category - identical name
   for (const hex of placeholderHexes) {
     assert.equal(flagged.has(hex), false, `expected ${hex} ("????") to not be flagged - it's alone in its category`);
   }
+});
+
+test("isGcExclusive: real DC/PC table (547 items) is a near-subset of GC's (1262) - S-rank families and Episode II content are GC-only", () => {
+  const gcNames = realItemNames();
+  const dcNames = realDcItemNames();
+  assert.equal(gcNames.size, 1262);
+  assert.equal(dcNames.size, 547);
+
+  // 007C00 is the ordinary "TWIN" weapon type, which exists on both
+  // platforms - but the 16 extra rows GC's table carries for its S-rank
+  // special-ability lookup (007C01-007C10) don't exist on DC at all.
+  assert.equal(isGcExclusive("007C00", dcNames), false);
+  for (const hex of ["007C01", "007C10"]) {
+    assert.ok(isGcExclusive(hex, dcNames), `expected S-rank row ${hex} to be GC-exclusive`);
+  }
+
+  // Monomate (a basic V1-era consumable) exists on both platforms under the
+  // same hex ID.
+  assert.equal(isGcExclusive("030000", dcNames), false);
+
+  const exclusiveCount = [...gcNames.keys()].filter((hex) => isGcExclusive(hex, dcNames)).length;
+  assert.equal(exclusiveCount, 717);
 });

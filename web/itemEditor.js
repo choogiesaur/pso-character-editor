@@ -3,7 +3,7 @@
 // fields (grind/percentages/custom name for weapons, DEF/EVP/slots for
 // armor & shields, modifier for units, stack count for tools, full stats
 // for mags) for whatever's currently selected.
-import { categoryForIdentifier, CATEGORIES, CATEGORY_LABELS, decoratedItemName, ambiguousNameHexes } from "./itemSearch.js";
+import { categoryForIdentifier, CATEGORIES, CATEGORY_LABELS, decoratedItemName, ambiguousNameHexes, isGcExclusive } from "./itemSearch.js";
 import { buildMagSection } from "./magEditor.js";
 import { buildWeaponSection, buildArmorOrShieldSection, buildUnitSection, buildToolSection, buildTechDiskSection } from "./itemDetailSections.js";
 import { MagStatsView } from "../src/magStats.js";
@@ -19,7 +19,7 @@ import {
 
 const RESULTS_PER_GROUP = 100;
 
-export function openItemEditor(slot, itemNames, onSaved) {
+export function openItemEditor(slot, itemNames, dcItemNames, onSaved) {
   const ambiguousHexes = ambiguousNameHexes(itemNames);
 
   const dialog = document.createElement("dialog");
@@ -113,7 +113,7 @@ export function openItemEditor(slot, itemNames, onSaved) {
       for (const [hex, name, isSRank] of items.slice(0, RESULTS_PER_GROUP)) {
         const row = document.createElement("div");
         row.className = "item-picker-result";
-        row.textContent = labelWithDisambiguator(hex, decoratedItemName(name, { isSRank }));
+        row.textContent = labelWithDisambiguator(hex, decoratedItemName(name, { isSRank }), isSRank);
         row.addEventListener("click", () => selectItem(hex));
         resultsEl.appendChild(row);
       }
@@ -137,8 +137,24 @@ export function openItemEditor(slot, itemNames, onSaved) {
   // any of several. S-rank weapons get a real disambiguator instead (their
   // player-set custom name), so they're excluded from ambiguousHexes and
   // this suffix never doubles up with that.
-  function labelWithDisambiguator(hex, name) {
-    return ambiguousHexes.has(hex) ? `${name} [${hex}]` : name;
+  //
+  // Also marks items that don't exist on DC (dcItemNames may still be null
+  // if it hasn't finished loading yet - skip the marker rather than wait) -
+  // see isGcExclusive for the caveat about items that exist on both
+  // platforms under different hex IDs. S-rank weapons are always marked
+  // GC-only regardless of what isGcExclusive says about their specific hex:
+  // the picker's family dedup always represents an S-rank family by its
+  // ordinary (subtype 0x00) row, which happens to be a ordinary weapon kind
+  // that legitimately exists on DC too (e.g. 007C00 "TWIN") - but the S-rank
+  // *customization mechanic* this entry actually exists to offer (custom
+  // name, special-ability list) doesn't exist on DC at all, confirmed
+  // against DC's own item table: it has zero S-rank subtype rows
+  // (0x01-0x10) for any weapon-type family, only ordinary 0x00 ones.
+  function labelWithDisambiguator(hex, name, isSRank = false) {
+    let label = ambiguousHexes.has(hex) ? `${name} [${hex}]` : name;
+    const gcOnly = isSRank || (dcItemNames && isGcExclusive(hex, dcItemNames));
+    if (gcOnly) label += " (GC only)";
+    return label;
   }
 
   function renderDetails() {
@@ -155,7 +171,7 @@ export function openItemEditor(slot, itemNames, onSaved) {
     if (category === 0x00) {
       const weapon = new WeaponDetailsView(bytes, offset);
       const decorated = decoratedItemName(baseName, { isSRank: weapon.isSRank, customName: weapon.customName });
-      currentNameEl.textContent = `Current item: ${labelWithDisambiguator(hex, decorated)}`;
+      currentNameEl.textContent = `Current item: ${labelWithDisambiguator(hex, decorated, weapon.isSRank)}`;
       currentSection = buildWeaponSection(weapon);
     } else if (category === 0x01) {
       const subtype = slot.data.buf.u8(offset + 1);

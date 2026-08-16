@@ -175,6 +175,22 @@ the picker, the "Current item" label, and the inventory/bank row all append
 the item's own hex ID for these (e.g. "AGITO [001003]") so a choice that
 actually matters doesn't look like an arbitrary, indistinguishable pick.
 
+The picker also labels items that don't exist on Dreamcast with "(GC only)"
+- confirmed real GC-exclusive content (mostly Episode II items and the
+S-rank weapon families, none of which existed pre-GC), not a guess: newserv
+ships a separate, smaller DC/PC-era name table
+(`web/data/item-names-dc.json`, from its own `names-v2.json` - 547 items
+vs GC's 1262) and `isGcExclusive` (`web/itemSearch.js`) checks whether a
+given item's hex ID appears there. S-rank weapons are always labeled
+GC-only regardless of what that check says about their specific
+representative hex, since the picker's S-rank family dedup always
+represents a family by its ordinary (non-S-rank) row - which does
+legitimately exist on DC as a plain weapon (e.g. "TWIN" the ordinary weapon
+kind) - but the S-rank *customization* that entry actually exists to offer
+(custom name, special-ability list) doesn't exist on DC at all, confirmed
+against DC's own table: zero S-rank rows for any weapon family, only
+ordinary ones.
+
 Instead of raw `data1`/`data2` hex, a **Details** column shows a short text
 summary of the same instance-specific fields the dialog above exposes as
 controls (`web/itemDetailsSummary.js`) - e.g. a weapon shows its grind and

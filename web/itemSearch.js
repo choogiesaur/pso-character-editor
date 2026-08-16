@@ -5,7 +5,11 @@ let itemNamesPromise = null;
 // Item identifier -> name table for GC-era items (data1[0..2], 3 bytes, hex
 // e.g. "000100" = "Saber"). Sourced from newserv's system/item-tables/
 // names-v3.json. There's no meseta entry here — that's handled as its own
-// dedicated field in the UI, not through this search.
+// dedicated field in the UI, not through this search. Confirmed to be
+// authentic retail GC data, not private-server-added content: newserv
+// generates this file from the real GameCube ItemPMT-gc-v3.prs binary (see
+// its ItemParameterTable/ItemNameIndex code), and every entry here matches
+// that source exactly.
 export function loadItemNames() {
   if (!itemNamesPromise) {
     itemNamesPromise = fetch("./data/item-names.json")
@@ -13,6 +17,32 @@ export function loadItemNames() {
       .then((obj) => new Map(Object.entries(obj)));
   }
   return itemNamesPromise;
+}
+
+let dcItemNamesPromise = null;
+
+// Same idea as loadItemNames, but the DC/PC-era table (names-v2.json, 547
+// entries vs GC's 1262) - used only to tell which GC items don't exist on
+// DC (see isGcExclusive), since DC doesn't have a structured item picker of
+// its own yet (see README).
+export function loadDcItemNames() {
+  if (!dcItemNamesPromise) {
+    dcItemNamesPromise = fetch("./data/item-names-dc.json")
+      .then((res) => res.json())
+      .then((obj) => new Map(Object.entries(obj)));
+  }
+  return dcItemNamesPromise;
+}
+
+// Whether a GC item hex identifier has no equivalent in the DC/PC catalog -
+// mostly Episode II content and the S-rank weapon families, neither of
+// which existed pre-GC. A handful of items exist on both platforms but
+// under a *different* hex ID on DC (e.g. OROTIAGITO is 001000 on GC but
+// 000F04 on DC) and so would incorrectly show as GC-exclusive here - newserv
+// doesn't provide a cross-version item identity table to resolve that, so
+// this is a known, accepted limitation of matching by raw hex ID.
+export function isGcExclusive(hex, dcItemNames) {
+  return !dcItemNames.has(hex);
 }
 
 export const CATEGORIES = ["weapon", "armor", "shield", "unit", "mag", "tool"];

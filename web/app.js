@@ -3,7 +3,7 @@ import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
 import { CHAR_CLASS_NAMES, SECTION_ID_NAMES } from "../src/gcCharacter.js";
 import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encryption.js";
-import { loadItemNames, decoratedItemName, ambiguousNameHexes } from "./itemSearch.js";
+import { loadItemNames, loadDcItemNames, decoratedItemName, ambiguousNameHexes } from "./itemSearch.js";
 import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
 import { WeaponDetailsView, UnitDetailsView, maxToolStackSize, TechDiskDetailsView, techDiskDescription } from "../src/itemDetails.js";
@@ -15,6 +15,7 @@ const state = {
   dc: null, // { vms, decryptedData, round1Seed, sourceFileName }
   itemNames: null,
   ambiguousItemHexes: null,
+  dcItemNames: null,
   expTable: null,
 };
 
@@ -24,6 +25,12 @@ loadItemNames().then((m) => {
   if (state.gc && (state.gc.selectedSection === "inventory" || state.gc.selectedSection === "bank")) {
     renderSectionContent();
   }
+});
+
+// Loaded separately from the main (GC) item names - only used to label
+// which GC items don't exist on DC in the picker (see isGcExclusive).
+loadDcItemNames().then((m) => {
+  state.dcItemNames = m;
 });
 
 fetch("./data/exp-table.json")
@@ -436,7 +443,7 @@ function addItemButton(allSlots, c) {
   btn.disabled = !freeSlot || !state.itemNames;
   if (freeSlot) {
     btn.addEventListener("click", () => {
-      openItemEditor(freeSlot, state.itemNames, () => renderSectionContent());
+      openItemEditor(freeSlot, state.itemNames, state.dcItemNames, () => renderSectionContent());
     });
   }
   return btn;
@@ -657,14 +664,22 @@ function itemRow(index, slot, isInventorySlot, c) {
     tr = fresh;
   }
 
+  // .row-actions is a flex container on a *child* div, not the <td> itself -
+  // display:flex on a td strips its default display:table-cell, which
+  // silently breaks `vertical-align: middle` (a table-cell-only property).
+  // With the flex box on the td directly, rows with a taller sibling cell
+  // (e.g. a mag's multi-line Details text) rendered these icons pinned to
+  // the top of the row instead of vertically centered.
   const actionsTd = document.createElement("td");
-  actionsTd.className = "row-actions";
+  const rowActions = document.createElement("div");
+  rowActions.className = "row-actions";
+  actionsTd.appendChild(rowActions);
   const editItemBtn = iconButton("Edit item", EDIT_ICON_SVG);
   editItemBtn.disabled = !state.itemNames;
   editItemBtn.addEventListener("click", () => {
-    openItemEditor(slot, state.itemNames, () => rebuild());
+    openItemEditor(slot, state.itemNames, state.dcItemNames, () => rebuild());
   });
-  actionsTd.appendChild(editItemBtn);
+  rowActions.appendChild(editItemBtn);
   // There's no raw "present" checkbox: it's driven by whether a slot has an
   // item in it at all, not toggled directly - newserv's own debug tooling
   // flags present=0 on a slot that's otherwise counted as an item as data
@@ -678,7 +693,7 @@ function itemRow(index, slot, isInventorySlot, c) {
     slot.clear();
     renderSectionContent();
   });
-  actionsTd.appendChild(clearBtn);
+  rowActions.appendChild(clearBtn);
 
   const indexTd = document.createElement("td");
   indexTd.textContent = String(index + 1);
