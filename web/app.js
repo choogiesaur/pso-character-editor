@@ -377,12 +377,12 @@ function renderLevelExperience(c) {
   legend.textContent = "Level & experience";
   fieldset.appendChild(legend);
 
-  if (!state.expTable) {
-    const note = document.createElement("p");
-    note.className = "hint";
-    note.textContent = "Loading the level/experience table…";
-    fieldset.appendChild(note);
-  }
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = state.expTable
+    ? "These are linked: changing level snaps experience to that level's minimum, and changing experience recomputes the level."
+    : "Loading the level/experience table…";
+  fieldset.appendChild(hint);
 
   const grid = document.createElement("div");
   grid.className = "field-grid";
@@ -396,7 +396,7 @@ function renderLevelExperience(c) {
     },
     { min: 0, max: 199 }
   );
-  grid.appendChild(field(`Level (stored 0-indexed; in-game level = ${c.level + 1})`, levelInput));
+  grid.appendChild(field("Level (stored 0-indexed)", levelInput));
 
   const expInput = numberInput(
     c.disp.experience,
