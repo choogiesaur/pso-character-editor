@@ -5,7 +5,8 @@
 // for the format details and where they came from.
 import { labeledInput } from "./dialogFields.js";
 
-// pb_num 0-5 -> name, in the order newserv's mag_photon_blast_for_slot uses.
+// pb_num 0-5 -> name, in the order newserv's mag_photon_blast_for_slot uses
+// (this is what the underlying byte stores, not display order - see below).
 // Cross-checked two independent community sources against each other and
 // against the bit layout already reverse-engineered from newserv's C++
 // source (center/right/left occupy the same bit positions both describe),
@@ -13,17 +14,24 @@ import { labeledInput } from "./dialogFields.js";
 // just show "#0".."#5".
 const PHOTON_BLAST_NAMES = ["Farlla", "Estlla", "Golla", "Pilla", "Leilla", "Mylla & Youlla"];
 
+// Dropdown display order (alphabetical by name), each still carrying its
+// real pb_num so the value written to the byte is correct regardless of
+// where it's listed.
+const PHOTON_BLAST_OPTIONS = PHOTON_BLAST_NAMES.map((name, index) => ({ index, name })).sort((a, b) =>
+  a.name.localeCompare(b.name)
+);
+
 function pbOptions(select, excludeValues, currentValue) {
   select.innerHTML = "";
   const noneOpt = document.createElement("option");
   noneOpt.value = "";
   noneOpt.textContent = "None";
   select.appendChild(noneOpt);
-  for (let i = 0; i < 6; i++) {
-    if (excludeValues.includes(i) && i !== currentValue) continue;
+  for (const { index, name } of PHOTON_BLAST_OPTIONS) {
+    if (excludeValues.includes(index) && index !== currentValue) continue;
     const opt = document.createElement("option");
-    opt.value = String(i);
-    opt.textContent = PHOTON_BLAST_NAMES[i];
+    opt.value = String(index);
+    opt.textContent = name;
     select.appendChild(opt);
   }
   select.value = currentValue === null || currentValue === undefined ? "" : String(currentValue);
