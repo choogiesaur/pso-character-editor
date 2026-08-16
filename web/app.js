@@ -110,44 +110,74 @@ function describeSniff(entry) {
   return "Unrecognized file format";
 }
 
-const dropZone = document.getElementById("drop-zone");
-const fileInput = document.getElementById("file-input");
-const loadedFilesList = document.getElementById("loaded-files-list");
+// Two drop zones (GC/DC) purely for organization - which column a file
+// lands in never gates what happens to it. Detection is still 100% content-
+// based (see sniffBytes), so a file dropped into the "wrong" column still
+// loads correctly; the zone is only used as a fallback grouping hint for
+// rendering the loaded-files list when a file's platform can't be
+// determined from its contents at all.
+const gcDropZone = document.getElementById("gc-drop-zone");
+const gcFileInput = document.getElementById("gc-file-input");
+const gcLoadedFilesList = document.getElementById("gc-loaded-files-list");
+const dcDropZone = document.getElementById("dc-drop-zone");
+const dcFileInput = document.getElementById("dc-file-input");
+const dcLoadedFilesList = document.getElementById("dc-loaded-files-list");
+const clearFilesButton = document.getElementById("clear-files-button");
 const seedRow = document.getElementById("seed-row");
 const seedInput = document.getElementById("seed-override");
 const statusEl = document.getElementById("load-status");
 const errorEl = document.getElementById("load-error");
 
-dropZone.addEventListener("click", () => fileInput.click());
-dropZone.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" || e.key === " ") fileInput.click();
-});
-dropZone.addEventListener("dragover", (e) => {
-  e.preventDefault();
-  dropZone.classList.add("dragover");
-});
-dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
-dropZone.addEventListener("drop", (e) => {
-  e.preventDefault();
-  dropZone.classList.remove("dragover");
-  addFiles(Array.from(e.dataTransfer.files));
-});
-fileInput.addEventListener("change", () => {
-  // Snapshot into a plain array before clearing input.value: in at least
-  // some engines, resetting .value invalidates the live FileList that was
-  // already handed off, which would silently truncate an in-flight
-  // multi-file async loop to just the first file.
-  const files = Array.from(fileInput.files);
-  fileInput.value = "";
-  addFiles(files);
-});
+function wireDropZone(zoneEl, inputEl, zone) {
+  zoneEl.addEventListener("click", () => inputEl.click());
+  zoneEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") inputEl.click();
+  });
+  zoneEl.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    zoneEl.classList.add("dragover");
+  });
+  zoneEl.addEventListener("dragleave", () => zoneEl.classList.remove("dragover"));
+  zoneEl.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zoneEl.classList.remove("dragover");
+    addFiles(Array.from(e.dataTransfer.files), zone);
+  });
+  inputEl.addEventListener("change", () => {
+    // Snapshot into a plain array before clearing input.value: in at least
+    // some engines, resetting .value invalidates the live FileList that was
+    // already handed off, which would silently truncate an in-flight
+    // multi-file async loop to just the first file.
+    const files = Array.from(inputEl.files);
+    inputEl.value = "";
+    addFiles(files, zone);
+  });
+}
+wireDropZone(gcDropZone, gcFileInput, "gc");
+wireDropZone(dcDropZone, dcFileInput, "dc");
 seedInput.addEventListener("input", () => tryAutoLoad());
 
-async function addFiles(fileList) {
+clearFilesButton.addEventListener("click", () => {
+  if (state.loadedFiles.length === 0) return;
+  const confirmed = confirm(
+    "Clear all loaded files? Any edits you haven't downloaded yet will be lost - this cannot be undone."
+  );
+  if (!confirmed) return;
+  state.loadedFiles = [];
+  state.gc = null;
+  state.dc = null;
+  gcEditorEl.hidden = true;
+  dcEditorEl.hidden = true;
+  seedInput.value = "";
+  renderLoadedFiles();
+  tryAutoLoad();
+});
+
+async function addFiles(fileList, zone) {
   for (const file of fileList) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const sniff = sniffBytes(bytes);
-    state.loadedFiles.push({ name: file.name, bytes, sniff });
+    state.loadedFiles.push({ name: file.name, bytes, sniff, zone });
   }
   renderLoadedFiles();
   tryAutoLoad();
@@ -159,8 +189,19 @@ function removeFile(index) {
   tryAutoLoad();
 }
 
+// sniff.platform is the source of truth when known (a DC file dropped into
+// the GC column still shows up under Dreamcast); entry.zone (which column's
+// drop zone/file input it came through) is only a fallback for files that
+// couldn't be identified from their contents at all.
+function loadedFileListFor(entry) {
+  if (entry.sniff.platform === "gc") return gcLoadedFilesList;
+  if (entry.sniff.platform === "dc") return dcLoadedFilesList;
+  return entry.zone === "dc" ? dcLoadedFilesList : gcLoadedFilesList;
+}
+
 function renderLoadedFiles() {
-  loadedFilesList.innerHTML = "";
+  gcLoadedFilesList.innerHTML = "";
+  dcLoadedFilesList.innerHTML = "";
   state.loadedFiles.forEach((entry, i) => {
     const row = document.createElement("div");
     row.className = "loaded-file";
@@ -171,7 +212,7 @@ function renderLoadedFiles() {
     removeBtn.textContent = "Remove";
     removeBtn.addEventListener("click", () => removeFile(i));
     row.append(label, removeBtn);
-    loadedFilesList.appendChild(row);
+    loadedFileListFor(entry).appendChild(row);
   });
 }
 

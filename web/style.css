@@ -104,6 +104,28 @@ main {
   color: var(--text);
 }
 
+.upload-columns {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-start;
+}
+
+.upload-column {
+  flex: 1;
+  min-width: 0;
+}
+
+.upload-column h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 700px) {
+  .upload-columns {
+    flex-direction: column;
+  }
+}
+
 .drop-zone {
   border: 2px dashed var(--border);
   border-radius: 10px;

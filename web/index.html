@@ -18,15 +18,32 @@
   <section id="upload-panel" class="panel">
     <h2>Load save files</h2>
     <p class="hint">
-      Drop your save file(s) here — GameCube and Dreamcast are detected automatically. On GC, drop both the
-      <strong>system</strong> file (unencrypted; supplies the encryption seed) and the <strong>character</strong>
-      file together, or drop just the character file and enter its seed below.
+      File type is still detected automatically from contents, not which side you drop into — the two columns are
+      just to keep things organized.
     </p>
-    <div id="drop-zone" class="drop-zone" tabindex="0">
-      <span>Drag files here, or click to choose</span>
-      <input type="file" id="file-input" multiple hidden />
+    <div class="upload-columns">
+      <div class="upload-column">
+        <h3>GameCube</h3>
+        <p class="hint">
+          Drop both the <strong>system</strong> file (unencrypted; supplies the encryption seed) and the
+          <strong>character</strong> file together, or drop just the character file and enter its seed below.
+        </p>
+        <div id="gc-drop-zone" class="drop-zone" tabindex="0">
+          <span>Drag GC files here, or click to choose</span>
+          <input type="file" id="gc-file-input" multiple hidden />
+        </div>
+        <div id="gc-loaded-files-list" class="loaded-files"></div>
+      </div>
+      <div class="upload-column">
+        <h3>Dreamcast</h3>
+        <p class="hint">Drop the character <strong>.vms</strong> file, then enter its seed/serial number below.</p>
+        <div id="dc-drop-zone" class="drop-zone" tabindex="0">
+          <span>Drag a DC file here, or click to choose</span>
+          <input type="file" id="dc-file-input" hidden />
+        </div>
+        <div id="dc-loaded-files-list" class="loaded-files"></div>
+      </div>
     </div>
-    <div id="loaded-files-list" class="loaded-files"></div>
     <div id="seed-row" class="file-row" hidden>
       <label>Round-1 seed / serial number (hex)
         <input type="text" id="seed-override" placeholder="e.g. 1705B11E" />
@@ -34,6 +51,7 @@
     </div>
     <p id="load-status" class="status"></p>
     <p id="load-error" class="error"></p>
+    <button type="button" id="clear-files-button" class="secondary">Clear loaded files</button>
   </section>
 
   <section id="gc-editor" class="editor" hidden>

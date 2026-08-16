@@ -72,9 +72,15 @@ Then open `http://localhost:8000/web/`.
 
 ## Usage
 
-Drop your save file(s) onto the page — GameCube vs. Dreamcast, and which
-role each GC file plays (system/character/guild card), are all detected
-automatically from file contents, not extension.
+The upload panel has two side-by-side drop zones, GameCube and Dreamcast,
+purely to keep things organized - which one you drop into doesn't actually
+gate anything, since which platform a file is and which role each GC file
+plays (system/character/guild card) are all detected automatically from
+file contents, not extension or which zone received it (drop a DC file on
+the GC zone and it still correctly lists itself under Dreamcast). A
+**Clear loaded files** button at the bottom of the panel resets everything
+back to empty, after confirming, since it discards any edits you haven't
+downloaded yet.
 
 PSO GC stores three separate files per memory card slot: a **system** file
 (unencrypted; holds the encryption seed), a **character** file, and a guild
