@@ -333,51 +333,22 @@ table.items input[type="checkbox"] {
   transform: scale(1.1);
 }
 
-/* Item search combobox */
+/* Item cell (name + "Edit item…" button that opens the item editor dialog) */
 .item-search-cell {
   min-width: 12em;
 }
 
-.edit-mag-button {
+.item-name-display {
+  display: block;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.85rem;
+}
+
+.edit-item-button {
   display: block;
   margin-top: 0.3rem;
   padding: 0.15rem 0.5rem;
   font-size: 0.75rem;
-}
-
-.item-search {
-  position: relative;
-}
-
-.item-search-input {
-  width: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-}
-
-.item-search-results {
-  position: absolute;
-  z-index: 10;
-  top: 100%;
-  left: 0;
-  right: 0;
-  max-height: 14rem;
-  overflow-y: auto;
-  background: var(--panel-bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-}
-
-.item-search-result {
-  padding: 0.35rem 0.6rem;
-  font-size: 0.82rem;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.item-search-result:hover {
-  background: var(--hover-bg);
 }
 
 .hex-grid {
@@ -431,32 +402,45 @@ table.items input[type="checkbox"] {
   color: var(--muted);
 }
 
-/* Mag editor sheet */
-dialog.mag-dialog {
+/* Item editor sheet (shared by mag/weapon/armor/unit/tool sections) */
+dialog.item-dialog {
   background: var(--panel-bg);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 1.25rem 1.5rem;
-  max-width: 30rem;
-  width: 90vw;
+  max-width: 34rem;
+  width: 92vw;
+  max-height: 85vh;
+  overflow-y: auto;
 }
 
-dialog.mag-dialog::backdrop {
+dialog.item-dialog::backdrop {
   background: rgba(0, 0, 0, 0.4);
 }
 
-dialog.mag-dialog h2 {
+dialog.item-dialog h2 {
   margin-top: 0;
   font-size: 1.1rem;
 }
 
-.mag-field {
+.item-dialog-current {
+  font-size: 0.95rem;
+  margin: -0.5rem 0 1rem;
+}
+
+.dialog-field {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+.dialog-field-checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .mag-level-display {
@@ -470,9 +454,70 @@ dialog.mag-dialog h2 {
   color: var(--error);
 }
 
-.mag-dialog-buttons {
+.dialog-buttons {
   display: flex;
   justify-content: flex-end;
   gap: 0.6rem;
   margin-top: 0.5rem;
+}
+
+/* Item picker (inside the item editor dialog) */
+.item-picker-search {
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+
+.item-category-tabs {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.item-category-tab {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.item-category-tab.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.item-picker-results {
+  max-height: 12rem;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.3rem 0.5rem;
+}
+
+.item-picker-group-header {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  margin: 0.5rem 0 0.2rem;
+}
+
+.item-picker-result {
+  padding: 0.3rem 0.4rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.item-picker-result:hover {
+  background: var(--hover-bg);
+}
+
+.item-picker-empty {
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 0.4rem;
 }

@@ -1,0 +1,175 @@
+// Category-specific detail fields for the unified item editor dialog (see
+// itemEditor.js). Each builder returns { element, commit }, matching the
+// pattern in magEditor.js: `commit()` writes the form's current values back
+// into the underlying WeaponDetailsView/ArmorOrShieldDetailsView/etc.
+import { labeledInput, numberField, checkboxField } from "./dialogFields.js";
+import { WEAPON_SPECIAL_NAMES, S_RANK_SPECIAL_NAMES, WeaponDetailsView } from "../src/itemDetails.js";
+
+function selectField(label, options, currentIndex) {
+  const select = document.createElement("select");
+  options.forEach((name, i) => {
+    if (name === null && i !== 0) return; // only index 0 may be the blank/"none" option
+    const opt = document.createElement("option");
+    opt.value = String(i);
+    opt.textContent = name ?? "(none)";
+    if (i === currentIndex) opt.selected = true;
+    select.appendChild(opt);
+  });
+  return { field: labeledInput(label, select), select };
+}
+
+export function buildWeaponSection(weapon) {
+  const container = document.createElement("div");
+  const grid = document.createElement("div");
+  grid.className = "field-grid";
+
+  const grindField = numberField("Grind", weapon.grind, { min: 0, max: 255 });
+  grid.appendChild(grindField);
+  const grindInput = grindField.querySelector("input");
+
+  let commitExtra = () => {};
+
+  if (weapon.isSRank) {
+    const note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = "S-rank weapon: has a custom name and its own special-ability list instead of grind percentages.";
+    container.appendChild(note);
+
+    const { field: specialField, select: specialSelect } = selectField(
+      "Special ability",
+      S_RANK_SPECIAL_NAMES,
+      weapon.sRankSpecialId
+    );
+    grid.appendChild(specialField);
+
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.maxLength = 8;
+    nameInput.value = weapon.customName;
+    nameInput.title = `Valid characters: A-Z (plus a few symbols the game's character set includes: ${WeaponDetailsView.validNameChars.slice(26)})`;
+    grid.appendChild(labeledInput("Custom name", nameInput));
+
+    commitExtra = () => {
+      weapon.sRankSpecialId = Number(specialSelect.value);
+      weapon.customName = nameInput.value;
+    };
+  } else {
+    const unidentifiedField = checkboxField("Unidentified", weapon.isUnidentified);
+    grid.appendChild(unidentifiedField);
+    const unidentifiedInput = unidentifiedField.querySelector("input");
+
+    const { field: specialField, select: specialSelect } = selectField("Special attack", WEAPON_SPECIAL_NAMES, weapon.specialId);
+    grid.appendChild(specialField);
+
+    const pct = weapon.percentages;
+    const nativeField = numberField("Native %", pct.native, { min: -128, max: 127 });
+    const aBeastField = numberField("A.Beast %", pct.aBeast, { min: -128, max: 127 });
+    const machineField = numberField("Machine %", pct.machine, { min: -128, max: 127 });
+    const darkField = numberField("Dark %", pct.dark, { min: -128, max: 127 });
+    const hitField = numberField("Hit %", pct.hit, { min: -128, max: 127 });
+    grid.append(nativeField, aBeastField, machineField, darkField, hitField);
+
+    if (pct.killCount !== null) {
+      const note = document.createElement("p");
+      note.className = "hint warning";
+      note.textContent = `This weapon currently tracks a kill count (${pct.killCount}) in one of its bonus slots instead of a percentage - saving here will replace it with whatever percentages are set above.`;
+      container.appendChild(note);
+    }
+
+    commitExtra = () => {
+      weapon.isUnidentified = unidentifiedInput.checked;
+      weapon.specialId = Number(specialSelect.value);
+      weapon.setPercentages({
+        native: Number(nativeField.querySelector("input").value),
+        aBeast: Number(aBeastField.querySelector("input").value),
+        machine: Number(machineField.querySelector("input").value),
+        dark: Number(darkField.querySelector("input").value),
+        hit: Number(hitField.querySelector("input").value),
+      });
+    };
+  }
+
+  container.appendChild(grid);
+
+  return {
+    element: container,
+    commit() {
+      weapon.grind = Number(grindInput.value);
+      commitExtra();
+    },
+  };
+}
+
+export function buildArmorOrShieldSection(item) {
+  const container = document.createElement("div");
+  const grid = document.createElement("div");
+  grid.className = "field-grid";
+
+  const unidentifiedField = checkboxField("Unidentified", item.isUnidentified);
+  grid.appendChild(unidentifiedField);
+  const unidentifiedInput = unidentifiedField.querySelector("input");
+
+  let slotsField = null;
+  if (!item.isShield) {
+    slotsField = numberField("Slots", item.slots, { min: 0, max: 4 });
+    grid.appendChild(slotsField);
+  }
+
+  const defField = numberField("DEF bonus", item.defenseBonus, { min: -999, max: 999 });
+  const evpField = numberField("EVP bonus", item.evasionBonus, { min: -999, max: 999 });
+  grid.append(defField, evpField);
+  container.appendChild(grid);
+
+  return {
+    element: container,
+    commit() {
+      item.isUnidentified = unidentifiedInput.checked;
+      if (slotsField) item.slots = Number(slotsField.querySelector("input").value);
+      item.defenseBonus = Number(defField.querySelector("input").value);
+      item.evasionBonus = Number(evpField.querySelector("input").value);
+    },
+  };
+}
+
+export function buildUnitSection(unit) {
+  const container = document.createElement("div");
+  const grid = document.createElement("div");
+  grid.className = "field-grid";
+
+  const unidentifiedField = checkboxField("Unidentified", unit.isUnidentified);
+  grid.appendChild(unidentifiedField);
+  const unidentifiedInput = unidentifiedField.querySelector("input");
+
+  const modifierField = numberField("Modifier", unit.modifier, { min: -999, max: 999 });
+  grid.appendChild(modifierField);
+  container.appendChild(grid);
+
+  return {
+    element: container,
+    commit() {
+      unit.isUnidentified = unidentifiedInput.checked;
+      unit.modifier = Number(modifierField.querySelector("input").value);
+    },
+  };
+}
+
+export function buildToolSection(tool) {
+  const container = document.createElement("div");
+  const grid = document.createElement("div");
+  grid.className = "field-grid";
+
+  const stackField = numberField("Stack count", tool.stackCount, {
+    min: 0,
+    max: 99,
+    title: "Only meaningful for stackable tools (e.g. Monomate); ignored by the game otherwise.",
+  });
+  grid.appendChild(stackField);
+  container.appendChild(grid);
+
+  return {
+    element: container,
+    commit() {
+      tool.stackCount = Number(stackField.querySelector("input").value);
+    },
+  };
+}

@@ -3,9 +3,8 @@ import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
 import { CHAR_CLASS_NAMES, SECTION_ID_NAMES } from "../src/gcCharacter.js";
 import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encryption.js";
-import { loadItemNames, createItemSearchInput } from "./itemSearch.js";
-import { MagStatsView } from "../src/magStats.js";
-import { openMagEditor } from "./magEditor.js";
+import { loadItemNames } from "./itemSearch.js";
+import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
 
 const state = {
@@ -518,33 +517,27 @@ function itemRow(index, slot, isInventorySlot) {
 
   const itemTd = document.createElement("td");
   itemTd.className = "item-search-cell";
-  if (state.itemNames) {
-    itemTd.appendChild(
-      createItemSearchInput(state.itemNames, slot.data.primaryIdentifierHex, (hex) => {
-        slot.data.setItemByPrimaryIdentifier(hex);
-        slot.present = true;
-        rebuild();
-      })
-    );
-  } else {
-    itemTd.textContent = "loading item names…";
-  }
-  if (slot.data.category === 0x02) {
-    const editMagBtn = document.createElement("button");
-    editMagBtn.type = "button";
-    editMagBtn.className = "secondary edit-mag-button";
-    editMagBtn.textContent = "Edit mag…";
-    editMagBtn.addEventListener("click", () => {
-      openMagEditor(new MagStatsView(slot.data.buf.bytes, slot.data.o), () => rebuild());
-    });
-    itemTd.appendChild(editMagBtn);
-  }
+  const itemNameSpan = document.createElement("span");
+  itemNameSpan.className = "item-name-display";
+  itemTd.appendChild(itemNameSpan);
+  const editItemBtn = document.createElement("button");
+  editItemBtn.type = "button";
+  editItemBtn.className = "secondary edit-item-button";
+  editItemBtn.textContent = "Edit item…";
+  editItemBtn.disabled = !state.itemNames;
+  editItemBtn.addEventListener("click", () => {
+    openItemEditor(slot, state.itemNames, () => rebuild());
+  });
+  itemTd.appendChild(editItemBtn);
+  itemNameSpan.textContent = state.itemNames
+    ? (state.itemNames.get(slot.data.primaryIdentifierHex) ?? `(unrecognized: ${slot.data.primaryIdentifierHex})`)
+    : "loading item names…";
 
   // data1/data2 are fully determined by whichever item is picked above (plus
-  // instance-specific bytes - grind, percentages, mag stats - that this
-  // editor doesn't expose a structured control for yet). They're read-only
-  // display here rather than free-text: hand-editing raw hex easily
-  // produces a byte pattern the game doesn't recognize as a valid item.
+  // instance-specific bytes - grind, percentages, mag stats, custom names -
+  // that are edited through the "Edit item…" dialog instead). They're
+  // read-only display here rather than free-text: hand-editing raw hex
+  // easily produces a byte pattern the game doesn't recognize as valid.
   const data1Td = document.createElement("td");
   data1Td.className = "raw-hex-display";
   data1Td.textContent = slot.data.data1Hex;

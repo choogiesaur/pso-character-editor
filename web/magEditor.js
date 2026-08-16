@@ -1,8 +1,9 @@
-// A modal sheet for editing a mag's stats (DEF/POW/DEX/MIND/synchro/IQ/
-// color/photon blasts). Mags are the one item category with a byte format
-// well-understood enough to expose as real controls rather than read-only
-// hex - see src/magStats.js for the format details and where they came
-// from.
+// Mag stat fields (DEF/POW/DEX/MIND/synchro/IQ/color/photon blasts), for use
+// inside the unified item editor dialog (see itemEditor.js). Mags are one of
+// the few item categories with a byte format well-understood enough to
+// expose as real controls rather than read-only hex - see src/magStats.js
+// for the format details and where they came from.
+import { labeledInput } from "./dialogFields.js";
 
 // pb_num 0-5 -> name, in the order newserv's mag_photon_blast_for_slot uses.
 // Cross-checked two independent community sources against each other and
@@ -28,25 +29,11 @@ function pbOptions(select, excludeValues, currentValue) {
   select.value = currentValue === null || currentValue === undefined ? "" : String(currentValue);
 }
 
-function labeledInput(labelText, input) {
-  const wrap = document.createElement("label");
-  wrap.className = "mag-field";
-  const span = document.createElement("span");
-  span.textContent = labelText;
-  wrap.append(span, input);
-  return wrap;
-}
-
-export function openMagEditor(mag, onSaved) {
-  const dialog = document.createElement("dialog");
-  dialog.className = "mag-dialog";
-
-  const form = document.createElement("form");
-  form.method = "dialog";
-
-  const h2 = document.createElement("h2");
-  h2.textContent = "Edit mag";
-  form.appendChild(h2);
+// Returns { element, commit }. `commit()` writes the form's current values
+// back into `mag` and throws (without writing) if they're invalid - the
+// caller is expected to catch that and keep the dialog open.
+export function buildMagSection(mag) {
+  const container = document.createElement("div");
 
   const statsGrid = document.createElement("div");
   statsGrid.className = "field-grid";
@@ -109,8 +96,7 @@ export function openMagEditor(mag, onSaved) {
     labeledInput("DEX", dexInput),
     labeledInput("MIND", mindInput)
   );
-  form.appendChild(statsGrid);
-  form.appendChild(levelDisplay);
+  container.append(statsGrid, levelDisplay);
 
   const otherGrid = document.createElement("div");
   otherGrid.className = "field-grid";
@@ -135,7 +121,7 @@ export function openMagEditor(mag, onSaved) {
   colorInput.title = "Mag color index - there's no confirmed name list for these, just the raw palette number the game uses.";
 
   otherGrid.append(labeledInput("Synchro %", synchroInput), labeledInput("IQ", iqInput), labeledInput("Color #", colorInput));
-  form.appendChild(otherGrid);
+  container.appendChild(otherGrid);
 
   const pbFieldset = document.createElement("fieldset");
   const pbLegend = document.createElement("legend");
@@ -182,52 +168,23 @@ export function openMagEditor(mag, onSaved) {
   pbGrid.className = "field-grid";
   pbGrid.append(labeledInput("1st", pb1), labeledInput("2nd", pb2), labeledInput("3rd", pb3));
   pbFieldset.appendChild(pbGrid);
-  form.appendChild(pbFieldset);
+  container.appendChild(pbFieldset);
 
-  const buttonRow = document.createElement("div");
-  buttonRow.className = "mag-dialog-buttons";
-  const cancelBtn = document.createElement("button");
-  cancelBtn.type = "button";
-  cancelBtn.className = "secondary";
-  cancelBtn.textContent = "Cancel";
-  cancelBtn.addEventListener("click", () => dialog.close());
-  const saveBtn = document.createElement("button");
-  saveBtn.type = "submit";
-  saveBtn.textContent = "Save";
-  buttonRow.append(cancelBtn, saveBtn);
-  form.appendChild(buttonRow);
+  function commit() {
+    mag.defRaw = Math.round(Number(defInput.value) * 100);
+    mag.powRaw = Math.round(Number(powInput.value) * 100);
+    mag.dexRaw = Math.round(Number(dexInput.value) * 100);
+    mag.mindRaw = Math.round(Number(mindInput.value) * 100);
+    mag.syncLevelByte();
+    mag.synchro = Number(synchroInput.value);
+    mag.iq = Number(iqInput.value);
+    mag.color = Number(colorInput.value);
+    mag.setPhotonBlasts(
+      pb1.value === "" ? null : Number(pb1.value),
+      pb2.disabled || pb2.value === "" ? null : Number(pb2.value),
+      pb3.disabled || pb3.value === "" ? null : Number(pb3.value)
+    );
+  }
 
-  const errorEl = document.createElement("p");
-  errorEl.className = "error";
-  form.appendChild(errorEl);
-
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    try {
-      mag.defRaw = Math.round(Number(defInput.value) * 100);
-      mag.powRaw = Math.round(Number(powInput.value) * 100);
-      mag.dexRaw = Math.round(Number(dexInput.value) * 100);
-      mag.mindRaw = Math.round(Number(mindInput.value) * 100);
-      mag.syncLevelByte();
-      mag.synchro = Number(synchroInput.value);
-      mag.iq = Number(iqInput.value);
-      mag.color = Number(colorInput.value);
-      mag.setPhotonBlasts(
-        pb1.value === "" ? null : Number(pb1.value),
-        pb2.disabled || pb2.value === "" ? null : Number(pb2.value),
-        pb3.disabled || pb3.value === "" ? null : Number(pb3.value)
-      );
-    } catch (err) {
-      errorEl.textContent = err.message;
-      return;
-    }
-    dialog.close();
-    onSaved();
-  });
-
-  dialog.addEventListener("close", () => dialog.remove());
-
-  dialog.appendChild(form);
-  document.body.appendChild(dialog);
-  dialog.showModal();
+  return { element: container, commit };
 }

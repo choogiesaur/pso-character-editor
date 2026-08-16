@@ -62,13 +62,27 @@ fixed table, not a formula — see `src/levelExp.js` for where that table came
 from and its confidence caveats): changing level snaps experience to that
 level's minimum, and changing experience recomputes the level.
 
-Inventory and bank item slots have a searchable item-name dropdown (matched
-against newserv's item name table); the underlying `data1`/`data2` bytes are
-read-only display, since they're meant to be fully determined by whichever
-item is selected. Mags additionally get an "Edit mag…" button (DEF/POW/DEX/
-MIND/synchro/IQ/color/photon blasts), since that's the one item category
-whose instance-specific bytes are understood well enough to expose as real
-controls — see `src/magStats.js`.
+Inventory and bank item slots have an "Edit item…" button opening a dialog
+(`web/itemEditor.js`) with a category-grouped, searchable picker (Weapons /
+Armor / Shields / Units / Mags / Tools) to change what the slot holds, plus
+structured fields for that item's instance-specific data where the format is
+well enough understood:
+
+- **Weapons**: grind, unidentified flag, special attack (with real names),
+  and up to 3 of the 5 percentage bonuses (Native/A.Beast/Machine/Dark/Hit%).
+  **S-rank weapons** get their own special-ability list and their packed
+  8-character custom name instead (`src/itemDetails.js` — the name decode was
+  verified against a real player's weapon, which decoded to the first four
+  letters of that same player's character name).
+- **Armor/shields**: slot count (armor only), DEF/EVP bonus, unidentified flag.
+- **Units**: modifier, unidentified flag.
+- **Tools**: stack count.
+- **Mags**: DEF/POW/DEX/MIND, synchro, IQ, color, photon blasts (with real
+  names) — see `src/magStats.js`.
+
+The underlying `data1`/`data2` bytes are still shown, but read-only, since
+they're meant to be fully determined by the item + the fields above, not
+hand-typed hex.
 
 Dreamcast needs its seed/serial number entered manually (see Status above
 for why) and shows a raw hex editor instead of the structured GC view.

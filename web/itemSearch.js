@@ -13,61 +13,36 @@ export function loadItemNames() {
   return itemNamesPromise;
 }
 
-// A text input with a filtered, click-to-select results list beneath it.
-// `itemNames` is the Map from loadItemNames(). `initialHex` pre-fills the
-// input with the current item's name (or its raw hex if unrecognized).
-// `onSelect(hex)` fires when the user picks a result.
-export function createItemSearchInput(itemNames, initialHex, onSelect) {
-  const wrap = document.createElement("div");
-  wrap.className = "item-search";
+export const CATEGORIES = ["weapon", "armor", "shield", "unit", "mag", "tool"];
 
-  const input = document.createElement("input");
-  input.type = "text";
-  input.className = "item-search-input";
-  input.placeholder = "Search item name…";
-  input.value = itemNames.get(initialHex) ?? `(unknown: ${initialHex})`;
-  input.autocomplete = "off";
+export const CATEGORY_LABELS = {
+  weapon: "Weapons",
+  armor: "Armor",
+  shield: "Shields",
+  unit: "Units",
+  mag: "Mags",
+  tool: "Tools",
+};
 
-  const results = document.createElement("div");
-  results.className = "item-search-results";
-  results.hidden = true;
-
-  function showResults(query) {
-    const q = query.trim().toLowerCase();
-    results.innerHTML = "";
-    if (!q) {
-      results.hidden = true;
-      return;
-    }
-    let count = 0;
-    for (const [hex, name] of itemNames) {
-      if (!name.toLowerCase().includes(q)) continue;
-      const row = document.createElement("div");
-      row.className = "item-search-result";
-      row.textContent = name;
-      row.addEventListener("mousedown", (e) => {
-        e.preventDefault();
-        input.value = name;
-        results.hidden = true;
-        onSelect(hex);
-      });
-      results.appendChild(row);
-      count++;
-      if (count >= 40) break;
-    }
-    results.hidden = count === 0;
+// Derives the item category from a 3-byte primary-identifier hex string
+// (data1[0..2]), matching newserv's category byte conventions (see
+// src/ItemData.hh's "QUICK ITEM FORMAT REFERENCE" table).
+export function categoryForIdentifier(hex) {
+  const category = parseInt(hex.slice(0, 2), 16);
+  const subtype = parseInt(hex.slice(2, 4), 16);
+  switch (category) {
+    case 0x00:
+      return "weapon";
+    case 0x01:
+      if (subtype === 0x01) return "armor";
+      if (subtype === 0x02) return "shield";
+      if (subtype === 0x03) return "unit";
+      return null;
+    case 0x02:
+      return "mag";
+    case 0x03:
+      return subtype === 0x02 ? null : "tool"; // 03 02 = tech disks, not in the name list individually
+    default:
+      return null; // meseta (0x04) and anything else isn't in the name-search list
   }
-
-  input.addEventListener("input", () => showResults(input.value));
-  input.addEventListener("focus", () => input.select());
-  input.addEventListener("blur", () => {
-    // Delay so the mousedown handler on a result fires before we hide it.
-    setTimeout(() => (results.hidden = true), 150);
-  });
-
-  wrap.append(input, results);
-  wrap.refresh = (hex) => {
-    input.value = itemNames.get(hex) ?? `(unknown: ${hex})`;
-  };
-  return wrap;
 }
