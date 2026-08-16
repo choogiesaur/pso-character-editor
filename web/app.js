@@ -6,7 +6,7 @@ import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encrypt
 import { loadItemNames, decoratedItemName, ambiguousNameHexes } from "./itemSearch.js";
 import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
-import { WeaponDetailsView, UnitDetailsView, maxToolStackSize } from "../src/itemDetails.js";
+import { WeaponDetailsView, UnitDetailsView, maxToolStackSize, TechDiskDetailsView, techDiskDescription } from "../src/itemDetails.js";
 
 const state = {
   loadedFiles: [], // { name, bytes, sniff }
@@ -499,10 +499,17 @@ function renderBank(c) {
 // GC's own table names 6 different shields "Barrier" and all 6 AGITO
 // variants just "AGITO"), append the item's own hex ID instead, so the row
 // doesn't quietly claim to be one specific thing when it might be several.
+// Tech disks are a similar case but with a real fix available: the raw name
+// table has one single generic "<TECH-DISK>" row for all of them, so this
+// decodes the actual technique/level from the item's own instance data
+// instead (see TechDiskDetailsView).
 function displayNameForSlot(slot) {
   if (!slot.present) return "(empty)";
   if (!state.itemNames) return "loading item names…";
   const hex = slot.data.primaryIdentifierHex;
+  if (slot.data.isTechDisk) {
+    return techDiskDescription(new TechDiskDetailsView(slot.data.buf.bytes, slot.data.o));
+  }
   const baseName = state.itemNames.get(hex) ?? `(unrecognized: ${hex})`;
   let name = baseName;
   if (slot.data.category === 0x00) {

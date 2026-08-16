@@ -6,6 +6,8 @@ import {
   ArmorOrShieldDetailsView,
   UnitDetailsView,
   ToolDetailsView,
+  TechDiskDetailsView,
+  techDiskDescription,
   isSRankWeaponType,
   maxToolStackSize,
 } from "../src/itemDetails.js";
@@ -17,16 +19,17 @@ function bytesFromHex(hex, totalLen = 20) {
 }
 
 // All fixtures below are real items pulled from a user's actual GC save
-// (test/REDACTED_CHARACTER_00.gci, character slot 3 "REDACTED_NAME").
+// (test/REDACTED_CHARACTER_00.gci, character slot 3), with any
+// personally-identifying details (like the owning character's name) kept
+// out of this file.
 
-test("TWIN: an S-rank weapon decodes its custom name, matching the owning character's own name", () => {
+test("TWIN: an S-rank weapon decodes its packed custom name correctly", () => {
   const b = bytesFromHex("007c00fa000084858e608000");
   const w = new WeaponDetailsView(b, 0);
   assert.equal(w.isSRank, true);
   assert.equal(w.grind, 250);
   assert.equal(w.sRankSpecialId, 0);
   assert.equal(w.sRankSpecialName, null);
-  // The owning character is named "REDACTED_NAME" - this is not a coincidence.
   assert.equal(w.customName, "REDACTED");
 });
 
@@ -120,6 +123,46 @@ test("unit equippedSlotIndex round-trips and overwrites the whole byte (matching
   // this is the real game's behavior (newserv overwrites data1[4] wholesale
   // with the slot index), not something to work around here.
   assert.equal(u.isUnidentified, false);
+});
+
+test("tech disk technique/level decode correctly (real disks from a fixture character's bank)", () => {
+  // "Anti" level 6: data1[2]=0x05 (0-indexed level), data1[4]=0x10 (technique 16 = Anti).
+  const anti = new TechDiskDetailsView(bytesFromHex("030205001000000000000000"), 0);
+  assert.equal(anti.techniqueName, "Anti");
+  assert.equal(anti.level, 6);
+  assert.equal(techDiskDescription(anti), "Anti Lv.6");
+
+  // "Megid" level 20: data1[2]=0x13, data1[4]=0x12 (technique 18 = Megid).
+  const megid = new TechDiskDetailsView(bytesFromHex("030213001200000000000000"), 0);
+  assert.equal(techDiskDescription(megid), "Megid Lv.20");
+});
+
+test("tech disk technique/level round-trip through their setters", () => {
+  const b = new Uint8Array(20);
+  const disk = new TechDiskDetailsView(b, 0);
+  disk.technique = 9; // Grants
+  disk.level = 15;
+  assert.equal(disk.techniqueName, "Grants");
+  assert.equal(disk.level, 15);
+  assert.equal(techDiskDescription(disk), "Grants Lv.15");
+});
+
+test("tech disk description hides the level for Ryuker/Reverser at level 1 only, matching newserv's describe_item", () => {
+  const b = new Uint8Array(20);
+  const disk = new TechDiskDetailsView(b, 0);
+  disk.technique = 14; // Ryuker
+  disk.level = 1;
+  assert.equal(techDiskDescription(disk), "Ryuker");
+  disk.level = 2;
+  assert.equal(techDiskDescription(disk), "Ryuker Lv.2");
+
+  disk.technique = 17; // Reverser
+  disk.level = 1;
+  assert.equal(techDiskDescription(disk), "Reverser");
+
+  disk.technique = 15; // Resta - not exempted, always shows the level
+  disk.level = 1;
+  assert.equal(techDiskDescription(disk), "Resta Lv.1");
 });
 
 test("maxToolStackSize matches newserv's DEFAULT_TOOL_LIMITS_V3_V4", () => {

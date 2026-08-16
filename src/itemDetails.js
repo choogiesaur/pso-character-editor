@@ -5,8 +5,7 @@ import { BufferView } from "./binary.js";
 // (see itemData.js). Ported from newserv's src/ItemNameIndex.cc
 // (describe_item) and src/ItemData.cc, and cross-checked against real save
 // data: the S-rank name decode below was verified against an actual
-// player's custom weapon, which decoded to "REDACTED" - exactly the first four
-// letters of that same player's character name.
+// player's custom weapon from a real save file.
 
 // index 0 = no special. Source: name_for_weapon_special in ItemNameIndex.cc.
 export const WEAPON_SPECIAL_NAMES = [
@@ -282,4 +281,54 @@ export class ToolDetailsView {
   set stackCount(v) {
     this.buf.setU8(this.o + 5, v);
   }
+}
+
+// Tech disks (category 0x03, subtype 0x02 - see ItemDataView.isTechDisk) use
+// a different byte layout from ordinary tools: the raw name table has just
+// one generic "<TECH-DISK>" row for all of them (no per-technique entries),
+// so which technique/level a given disk actually is lives entirely in its
+// instance data instead. Source: newserv's StaticGameData.cc
+// (tech_id_to_name) and ItemNameIndex.cc's describe_item.
+export const TECHNIQUE_NAMES = [
+  "Foie", "Gifoie", "Rafoie",
+  "Barta", "Gibarta", "Rabarta",
+  "Zonde", "Gizonde", "Razonde",
+  "Grants", "Deband", "Jellen", "Zalure", "Shifta",
+  "Ryuker", "Resta", "Anti", "Reverser", "Megid",
+];
+
+export class TechDiskDetailsView {
+  constructor(bytes, offset) {
+    this.buf = new BufferView(bytes);
+    this.o = offset;
+  }
+
+  get technique() {
+    return this.buf.u8(this.o + 4);
+  }
+  set technique(v) {
+    this.buf.setU8(this.o + 4, v);
+  }
+  get techniqueName() {
+    return TECHNIQUE_NAMES[this.technique] ?? null;
+  }
+
+  // Stored 0-indexed (0 = level 1); shown 1-indexed to match the in-game
+  // display newserv's describe_item produces.
+  get level() {
+    return this.buf.u8(this.o + 2) + 1;
+  }
+  set level(v) {
+    this.buf.setU8(this.o + 2, Math.max(0, v - 1));
+  }
+}
+
+// Ryuker and Reverser aren't really levelable in solo play, so the real
+// client hides "Lv.1" for those two specifically (any other technique, or
+// either of these at a level other than 1, still shows the level normally) -
+// matches describe_item's own special case exactly.
+export function techDiskDescription(techDisk) {
+  const name = techDisk.techniqueName ?? `Unknown technique (${techDisk.technique})`;
+  const hideLevel = techDisk.level === 1 && (techDisk.technique === 14 || techDisk.technique === 17);
+  return hideLevel ? name : `${name} Lv.${techDisk.level}`;
 }

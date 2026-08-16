@@ -111,17 +111,24 @@ well enough understood:
 - **Weapons**: grind, unidentified flag, special attack (with real names),
   and up to 3 of the 5 percentage bonuses (Native/A.Beast/Machine/Dark/Hit%).
   **S-rank weapons** get their own special-ability list and their packed
-  8-character custom name instead (`src/itemDetails.js` — the name decode was
-  verified against a real player's weapon, which decoded to the first four
-  letters of that same player's character name). The raw item-name table has
-  one row per special-ability ID (17 of them) for every S-rank weapon family,
-  all sharing the same base name — the picker collapses these to one entry
-  and labels it "(S-rank)" so it doesn't look like an ordinary duplicate, and
-  both the picker and the inventory/bank row show the player's custom name
-  once it's set (e.g. "TWIN (S-rank: REDACTED)").
+  8-character custom name instead (`src/itemDetails.js` — the name decode
+  was verified against a real player's weapon from a real save file). The
+  raw item-name table has one row per special-ability ID (17 of them) for
+  every S-rank weapon family, all sharing the same base name — the picker
+  collapses these to one entry and labels it "(S-rank)" so it doesn't look
+  like an ordinary duplicate, and both the picker and the inventory/bank row
+  show the player's custom name once it's set (e.g. "TWIN (S-rank: ABCD)").
 - **Armor/shields**: slot count (armor only), DEF/EVP bonus, unidentified flag.
 - **Units**: modifier, unidentified flag.
-- **Tools**: stack count.
+- **Tools**: stack count. **Tech disks** are a special case: the raw name
+  table has one single generic "<TECH-DISK>" entry for all of them (there's
+  no per-technique row to look up), so which technique/level a disk actually
+  is only exists in its own instance bytes. This editor decodes that
+  directly instead (`TechDiskDetailsView`/`techDiskDescription` in
+  `src/itemDetails.js`, ported from newserv's `tech_id_to_name` and
+  `describe_item`) — inventory/bank rows and the edit dialog show real names
+  like "Grants Lv.15" instead of the generic placeholder, and the dialog
+  offers a technique dropdown plus a level field instead of a stack count.
 - **Mags**: DEF/POW/DEX/MIND, synchro, IQ, color, photon blasts (with real
   names) — see `src/magStats.js`.
 

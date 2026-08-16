@@ -154,17 +154,20 @@ test("real fixture: a character's raw inventory has present-flagged slots past n
   // is bounded by `x < num_items`), but this editor's present-flag-driven
   // UI would otherwise show them as extra/duplicate items and could even
   // bake them into the save via compact() on download.
+  // Slot 3 is the specific fixture character known to reproduce this - found
+  // by inspecting every non-empty character in the fixture, not identified
+  // by name here to avoid keeping a real character name in the repo.
   const raw = rawCharacterFile();
-  const REDACTED_NAME = raw.characters.find((c) => !c.isEmpty && c.name.text === "REDACTED_NAME");
-  assert.ok(REDACTED_NAME, "expected the REDACTED_NAME fixture character to be present");
-  const staleBeyond = REDACTED_NAME.inventory.items.filter((s, i) => i >= REDACTED_NAME.inventory.numItems && s.present);
+  const affectedSlot = raw.characters[3];
+  assert.ok(!affectedSlot.isEmpty, "expected fixture character slot 3 to be present");
+  const staleBeyond = affectedSlot.inventory.items.filter((s, i) => i >= affectedSlot.inventory.numItems && s.present);
   assert.ok(staleBeyond.length > 0, "expected this real character to reproduce the stale-present-beyond-numItems condition");
 
   const sysBytes = loadFixture("REDACTED_SYSTEM_00.gci");
   const seed = seedFromSystemFile(sysBytes);
   const charBytes = loadFixture("REDACTED_CHARACTER_00.gci");
   const { characterFile } = openGciCharacterFile(charBytes, seed);
-  const loaded = characterFile.characters.find((c) => !c.isEmpty && c.name.text === "REDACTED_NAME");
+  const loaded = characterFile.characters[3];
   const staleAfterLoad = loaded.inventory.items.filter((s, i) => i >= loaded.inventory.numItems && s.present);
   assert.equal(staleAfterLoad.length, 0);
   assert.equal(loaded.inventory.items.filter((s) => s.present).length, loaded.inventory.numItems);

@@ -3,7 +3,7 @@
 // pattern in magEditor.js: `commit()` writes the form's current values back
 // into the underlying WeaponDetailsView/ArmorOrShieldDetailsView/etc.
 import { labeledInput, numberField, checkboxField } from "./dialogFields.js";
-import { WEAPON_SPECIAL_NAMES, S_RANK_SPECIAL_NAMES, WeaponDetailsView } from "../src/itemDetails.js";
+import { WEAPON_SPECIAL_NAMES, S_RANK_SPECIAL_NAMES, WeaponDetailsView, TECHNIQUE_NAMES } from "../src/itemDetails.js";
 
 function selectField(label, options, currentIndex) {
   const select = document.createElement("select");
@@ -149,6 +149,28 @@ export function buildUnitSection(unit) {
     commit() {
       unit.isUnidentified = unidentifiedInput.checked;
       unit.modifier = Number(modifierField.querySelector("input").value);
+    },
+  };
+}
+
+export function buildTechDiskSection(techDisk) {
+  const container = document.createElement("div");
+  const grid = document.createElement("div");
+  grid.className = "field-grid";
+
+  const { field: techField, select: techSelect } = selectField("Technique", TECHNIQUE_NAMES, techDisk.technique);
+  grid.appendChild(techField);
+
+  const levelField = numberField("Level", techDisk.level, { min: 1, max: 256 });
+  grid.appendChild(levelField);
+
+  container.appendChild(grid);
+
+  return {
+    element: container,
+    commit() {
+      techDisk.technique = Number(techSelect.value);
+      techDisk.level = Number(levelField.querySelector("input").value);
     },
   };
 }

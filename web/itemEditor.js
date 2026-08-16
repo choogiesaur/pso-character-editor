@@ -5,9 +5,17 @@
 // for mags) for whatever's currently selected.
 import { categoryForIdentifier, CATEGORIES, CATEGORY_LABELS, decoratedItemName, ambiguousNameHexes } from "./itemSearch.js";
 import { buildMagSection } from "./magEditor.js";
-import { buildWeaponSection, buildArmorOrShieldSection, buildUnitSection, buildToolSection } from "./itemDetailSections.js";
+import { buildWeaponSection, buildArmorOrShieldSection, buildUnitSection, buildToolSection, buildTechDiskSection } from "./itemDetailSections.js";
 import { MagStatsView } from "../src/magStats.js";
-import { WeaponDetailsView, ArmorOrShieldDetailsView, UnitDetailsView, ToolDetailsView, isSRankWeaponType } from "../src/itemDetails.js";
+import {
+  WeaponDetailsView,
+  ArmorOrShieldDetailsView,
+  UnitDetailsView,
+  ToolDetailsView,
+  TechDiskDetailsView,
+  techDiskDescription,
+  isSRankWeaponType,
+} from "../src/itemDetails.js";
 
 const RESULTS_PER_GROUP = 100;
 
@@ -154,6 +162,10 @@ export function openItemEditor(slot, itemNames, onSaved) {
       currentSection = subtype === 0x03 ? buildUnitSection(new UnitDetailsView(bytes, offset)) : buildArmorOrShieldSection(new ArmorOrShieldDetailsView(bytes, offset));
     } else if (category === 0x02) {
       currentSection = buildMagSection(new MagStatsView(bytes, offset));
+    } else if (category === 0x03 && slot.data.isTechDisk) {
+      const techDisk = new TechDiskDetailsView(bytes, offset);
+      currentNameEl.textContent = `Current item: ${techDiskDescription(techDisk)}`;
+      currentSection = buildTechDiskSection(techDisk);
     } else if (category === 0x03) {
       currentSection = buildToolSection(new ToolDetailsView(bytes, offset));
     } else {
