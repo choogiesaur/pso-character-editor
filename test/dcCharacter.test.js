@@ -79,13 +79,30 @@ test("DcCharacterView fields round-trip through their setters", () => {
   assert.equal(c.playTimeSeconds, 999);
 });
 
-test("the unmapped regions bracket exactly the guildCard and symbolChats spans, out of 5456 total bytes", () => {
+test("the unmapped regions bracket exactly the networkIdentifier/networkAccountName/guildCard/symbolChats spans, out of 5456 total bytes", () => {
   const c = realCharacter();
-  // Mapped: checksum+inventory+disp+flags/timestamps (0-1080), guildCard
-  // (2956-3081), symbolChats (3083-4139). Everything else is raw hex.
-  assert.equal(c.unmappedBeforeGuildCardHex.length, (2956 - 1080) * 2);
+  // Mapped: checksum+inventory+disp+flags/timestamps (0-1080),
+  // networkIdentifier (1080-1100), networkAccountName (1108-1124),
+  // guildCard (2956-3081), symbolChats (3083-4139). Everything else raw hex.
+  assert.equal(c.unmappedGapAfterNetworkIdentifierHex.length, (1108 - 1100) * 2);
+  assert.equal(c.unmappedBeforeGuildCardHex.length, (2956 - 1124) * 2);
   assert.equal(c.unmappedGapAfterGuildCardHex.length, (3083 - 3081) * 2);
   assert.equal(c.unmappedAfterSymbolChatsHex.length, (5456 - 4139) * 2);
+});
+
+test("real DC fixture: networkIdentifier and networkAccountName decode as plain ASCII text at their fixed offsets", () => {
+  const c = realCharacter();
+  assert.equal(c.networkIdentifier.length, 20);
+  assert.match(c.networkIdentifier, /^[0-9A-Za-z.@]+$/, "expected a plausible printable identifier");
+  assert.equal(c.networkAccountName, "Fake");
+});
+
+test("DcCharacterView networkIdentifier/networkAccountName round-trip through their setters", () => {
+  const c = realCharacter();
+  c.networkIdentifier = "ABCDEF012345@test.dkey";
+  assert.equal(c.networkIdentifier, "ABCDEF012345@test.dk"); // truncated to the 20-byte field
+  c.networkAccountName = "SomeName";
+  assert.equal(c.networkAccountName, "SomeName");
 });
 
 test("real DC fixture: symbolChats decodes named entries with MARKED English text (the classic V1/V2 default chat-shortcut phrases)", () => {

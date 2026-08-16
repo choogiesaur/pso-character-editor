@@ -33,17 +33,24 @@ magic constant documented for GC's own struct all land exactly where that
 layout predicts. This currently covers the checksum, full 30-slot inventory
 (reusing the same item-decoding logic as GC - verified across weapon/armor/
 shield/mag/tool items in a real save), stats, visual config, level/
-experience/meseta, a handful of flag/timestamp fields, and the guild card
-(found by searching for a second copy of the character's own name, then
-confirmed by its section ID/class/language exactly matching the main
-character data's copies) - see `bin/dump-dc-character.js`. The ~1900 bytes
-before the guild card and ~2375 after it (likely chat shortcuts and, based
-on a real save containing what looked like a DC-specific network/mail
-identifier there, some broadband-adapter-related configuration not present
-in the GC/PC structs at all) are still unmapped, exposed as raw hex. The DC
-tab's live editor UI still only
-offers the raw hex view for now; only the JSON dump tooling uses the
-decoded struct so far.
+experience/meseta, a handful of flag/timestamp fields, a 20-byte
+`networkIdentifier` (shaped like a Broadband Adapter network identity used
+by PSO DC's online mail feature - no corresponding newserv struct to check
+this against, inferred from its shape) and 16-byte `networkAccountName`
+right after it, the guild card (found by searching for a second copy of the
+character's own name, then confirmed by its section ID/class/language
+exactly matching the main character data's copies), and a 12-entry
+`symbolChats` array right after that (found the same way - 6 slots carry
+the classic PSO V1/V2 default chat-shortcut phrases as real decoded text,
+the other 6 share byte-for-byte identical placeholder data) - see
+`bin/dump-dc-character.js` for the full field list. A few small gaps around
+those fields, and a larger stretch after `symbolChats` that reads as fully
+zero in the fixture this was checked against (so its structure can't be
+pinned down without a save that actually has data there - see
+`src/dcCharacter.js`'s file comment for what's plausible based on PC's
+struct), are still unmapped, exposed as raw hex. The DC tab's live editor
+UI still only offers the raw hex view for now; only the JSON dump tooling
+uses the decoded struct so far.
 
 Episode III GC character files, GC Guild Card files, and PSOBB are not
 supported (different structs / different cipher).

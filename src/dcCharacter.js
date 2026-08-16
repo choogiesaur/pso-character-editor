@@ -31,12 +31,26 @@ import { InventoryView, DispDataView } from "./gcCharacter.js";
 //   0420 (1056) flags, creationTimestamp, signature, playTimeSeconds,
 //               optionFlags, saveCount (6 x u32 LE, same fields/order as
 //               PSOPCCharacterFile::CharacterEntry::Character)
-//   0438 (1080) unmapped - likely chat shortcuts and (based on a real save
-//               containing what looked like a Dreamcast broadband adapter
-//               network identifier in this region) some DC-specific
-//               network/mail configuration not present in the GC/PC structs
-//               at all. Exposed as raw hex pending further
-//               reverse-engineering.
+//   0438 (1080) networkIdentifier: 20 ASCII bytes. In the real fixture this
+//               was checked against, shaped like `<12 hex chars>@<domain>` -
+//               almost certainly the Dreamcast Broadband Adapter's network
+//               identity (the 12 hex characters read like a MAC address)
+//               used for PSO DC's online mail feature, not present in the
+//               GC/PC structs at all. No corresponding newserv struct to
+//               confirm field name/purpose against - inferred from shape.
+//   044C (1100) 8 unexplained padding bytes
+//   0454 (1108) networkAccountName: 16 ASCII bytes, immediately after the
+//               identifier above - read as a short account/display name
+//               tied to the online mail feature (distinct from the
+//               character's own name, which lives in disp.visual.name).
+//   0464 (1124) unmapped: 1 unexplained non-zero 3-byte value, then zero
+//               padding, then 1 more unexplained non-zero 5-byte value,
+//               then zero padding through to guildCard. No newserv struct
+//               to check these two small values against; likely more
+//               network/mail configuration (a flag and a timestamp are
+//               plausible guesses given their sizes, but unconfirmed).
+//               Exposed as one raw hex blob rather than guessing exact
+//               sub-boundaries with no way to verify them.
 //   0B8C (2956) guildCard (GuildCardDC, 0x7D bytes) - found by searching for
 //               a second copy of the character's own name (guild cards
 //               store a redundant copy of it, same as GC does), then
@@ -91,7 +105,10 @@ OFF.signature = OFF.creation_timestamp + 4;
 OFF.play_time_seconds = OFF.signature + 4;
 OFF.option_flags = OFF.play_time_seconds + 4;
 OFF.save_count = OFF.option_flags + 4;
-OFF.unmapped = OFF.save_count + 4; // 1080
+OFF.network_identifier = OFF.save_count + 4; // 1080
+OFF.network_gap = OFF.network_identifier + 20; // 1100
+OFF.network_account_name = OFF.network_gap + 8; // 1108
+OFF.unmapped = OFF.network_account_name + 16; // 1124
 OFF.guild_card = 2956; // located empirically - see file comment above
 OFF.unmapped_gap = OFF.guild_card + GUILD_CARD_SIZE; // 3081
 OFF.symbol_chats = OFF.unmapped_gap + 2; // 3083
@@ -196,8 +213,19 @@ export class DcCharacterView {
   set optionFlags(v) { this.buf.setU32(OFF.option_flags, v, false); }
   get saveCount() { return this.buf.u32(OFF.save_count, false); }
 
-  // The three still-unmapped regions - not yet mapped to named fields (see
-  // the file-level comment above).
+  // Shaped like `<12 hex chars>@<domain>` in the real fixture this was
+  // checked against - almost certainly the Broadband Adapter's network
+  // identity for PSO DC's online mail feature (see the file-level comment).
+  get networkIdentifier() { return decodeAscii(this.buf.bytes_(OFF.network_identifier, 20)); }
+  set networkIdentifier(v) { this.buf.setBytes(OFF.network_identifier, encodeAscii(v, 20)); }
+  get networkAccountName() { return decodeAscii(this.buf.bytes_(OFF.network_account_name, 16)); }
+  set networkAccountName(v) { this.buf.setBytes(OFF.network_account_name, encodeAscii(v, 16)); }
+
+  // The still-unmapped regions - not yet mapped to named fields (see the
+  // file-level comment above).
+  get unmappedGapAfterNetworkIdentifierHex() {
+    return this.buf.hex(OFF.network_gap, OFF.network_account_name - OFF.network_gap);
+  }
   get unmappedBeforeGuildCardHex() {
     return this.buf.hex(OFF.unmapped, OFF.guild_card - OFF.unmapped);
   }
@@ -218,6 +246,9 @@ export class DcCharacterView {
       saveCount: this.saveCount,
       inventory: this.inventory.toJSON(),
       disp: this.disp.toJSON(),
+      networkIdentifier: this.networkIdentifier,
+      unmappedGapAfterNetworkIdentifierHex: this.unmappedGapAfterNetworkIdentifierHex,
+      networkAccountName: this.networkAccountName,
       unmappedBeforeGuildCardHex: this.unmappedBeforeGuildCardHex,
       guildCard: this.guildCard.toJSON(),
       unmappedGapAfterGuildCardHex: this.unmappedGapAfterGuildCardHex,
