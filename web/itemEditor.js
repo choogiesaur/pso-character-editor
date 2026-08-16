@@ -95,6 +95,7 @@ export function openItemEditor(slot, itemNames, onSaved) {
     for (const cat of CATEGORIES) {
       const items = grouped.get(cat);
       if (!items || items.length === 0) continue;
+      items.sort((a, b) => a[1].localeCompare(b[1]));
       const header = document.createElement("p");
       header.className = "item-picker-group-header";
       header.textContent = `${CATEGORY_LABELS[cat]} (${items.length}${items.length > RESULTS_PER_GROUP ? `, showing ${RESULTS_PER_GROUP}` : ""})`;
