@@ -51,8 +51,10 @@
 
   <section id="dc-editor" class="editor" hidden>
     <p class="hint warning">
-      Field offsets for DC character data aren't confirmed yet, so this is a byte-level editor: every byte is
-      editable and the file re-encrypts and checksums correctly, but there's no Details/Inventory/Bank breakdown.
+      Most of this character's fields are decoded now (name, stats, level/experience/meseta, inventory, guild card,
+      symbol chats — see <code>src/dcCharacter.js</code> and <code>bin/dump-dc-character.js</code>), but that
+      decoder isn't wired into this live editor yet, so below is still a byte-level view: every byte is editable
+      and the file re-encrypts and checksums correctly, but there's no Details/Inventory/Bank breakdown here.
     </p>
     <div id="dc-hex-grid" class="hex-grid"></div>
     <button id="dc-download-button">Download edited .vms</button>
