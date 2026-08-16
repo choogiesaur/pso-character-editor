@@ -413,32 +413,25 @@ function renderLevelExperience(c) {
   return fieldset;
 }
 
+// All 30 slots are always shown - no "how many" input. Which slots count as
+// items is driven by each slot's own present flag (set via "Edit item…",
+// cleared via "Clear"); the actual stored count gets (re)computed from that
+// automatically at download time (see compactInventoryAndBank below), since
+// the game requires items packed contiguously from slot 0 and there's no
+// sane single number to show while the UI allows filling any slot directly.
 function renderInventory(c) {
   const fieldset = document.createElement("fieldset");
   const legend = document.createElement("legend");
-  legend.textContent = `Inventory (${c.inventory.numItems} items)`;
+  const presentCount = c.inventory.items.filter((s) => s.present).length;
+  legend.textContent = `Inventory (${presentCount} item${presentCount === 1 ? "" : "s"})`;
   fieldset.appendChild(legend);
-
-  fieldset.appendChild(
-    field(
-      "Number of items",
-      numberInput(
-        c.inventory.numItems,
-        (v) => {
-          c.inventory.numItems = v;
-          renderSectionContent();
-        },
-        { min: 0, max: 30 }
-      )
-    )
-  );
 
   const table = document.createElement("table");
   table.className = "items";
   table.innerHTML =
     "<thead><tr><th>#</th><th>Equipped</th><th>Item</th><th>data1</th><th>data2</th><th>Meseta</th></tr></thead>";
   const tbody = document.createElement("tbody");
-  c.inventory.items.slice(0, Math.max(c.inventory.numItems, 0)).forEach((slot, i) => {
+  c.inventory.items.forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, true));
   });
   table.appendChild(tbody);
@@ -449,32 +442,20 @@ function renderInventory(c) {
 function renderBank(c) {
   const fieldset = document.createElement("fieldset");
   const legend = document.createElement("legend");
-  legend.textContent = `Bank (${c.bank.numItems} items)`;
+  const presentCount = c.bank.items.filter((s) => s.present).length;
+  legend.textContent = `Bank (${presentCount} item${presentCount === 1 ? "" : "s"})`;
   fieldset.appendChild(legend);
 
   const grid = document.createElement("div");
   grid.className = "field-grid";
   grid.appendChild(field("Bank meseta", numberInput(c.bank.meseta, (v) => (c.bank.meseta = v), { min: 0, max: 999999 })));
-  grid.appendChild(
-    field(
-      "Number of items",
-      numberInput(
-        c.bank.numItems,
-        (v) => {
-          c.bank.numItems = v;
-          renderSectionContent();
-        },
-        { min: 0, max: 200 }
-      )
-    )
-  );
   fieldset.appendChild(grid);
 
   const table = document.createElement("table");
   table.className = "items";
   table.innerHTML = "<thead><tr><th>#</th><th>Amount</th><th>Item</th><th>data1</th><th>data2</th></tr></thead>";
   const tbody = document.createElement("tbody");
-  c.bank.items.slice(0, Math.max(c.bank.numItems, 0)).forEach((slot, i) => {
+  c.bank.items.forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, false));
   });
   table.appendChild(tbody);
@@ -488,6 +469,7 @@ function renderBank(c) {
 // S-rank weapon from another (what the player typed in) is invisible until
 // you open the item editor.
 function displayNameForSlot(slot) {
+  if (!slot.present) return "(empty)";
   if (!state.itemNames) return "loading item names…";
   const baseName = state.itemNames.get(slot.data.primaryIdentifierHex) ?? `(unrecognized: ${slot.data.primaryIdentifierHex})`;
   if (slot.data.category === 0x00) {
@@ -513,13 +495,11 @@ function itemRow(index, slot, isInventorySlot) {
     tr = fresh;
   }
 
-  // There's no "present" checkbox here: every counted slot (0..numItems-1)
-  // is expected to have present=1 - newserv's own debug tooling flags
-  // present=0 within that range as data corruption ("missing present
-  // flag"), so it's not a real per-item toggle a save should ever have off.
-  // It's forced true for all counted slots at download time instead (see
-  // the gc-download-button handler) rather than exposed as an editable
-  // field.
+  // There's no raw "present" checkbox: it's driven by whether a slot has an
+  // item in it at all (via "Edit item…"/"Clear" below), not toggled
+  // directly - newserv's own debug tooling flags present=0 on a slot that's
+  // otherwise counted as an item as data corruption ("missing present
+  // flag"), so leaving it set while emptying an item wouldn't make sense.
   const middleTd = document.createElement("td");
   if (isInventorySlot) {
     const equipCb = document.createElement("input");
@@ -545,6 +525,17 @@ function itemRow(index, slot, isInventorySlot) {
     openItemEditor(slot, state.itemNames, () => rebuild());
   });
   itemTd.appendChild(editItemBtn);
+  if (slot.present) {
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.className = "secondary edit-item-button";
+    clearBtn.textContent = "Clear";
+    clearBtn.addEventListener("click", () => {
+      slot.clear();
+      rebuild();
+    });
+    itemTd.appendChild(clearBtn);
+  }
   itemNameSpan.textContent = displayNameForSlot(slot);
 
   // data1/data2 are fully determined by whichever item is picked above (plus
@@ -580,22 +571,22 @@ function itemRow(index, slot, isInventorySlot) {
 }
 
 document.getElementById("gc-download-button").addEventListener("click", () => {
-  normalizePresentFlags(state.gc.characterFile);
+  compactInventoryAndBank(state.gc.characterFile);
   const newBytes = saveGciCharacterFile(state.gc);
   const name = state.gc.sourceFileName?.replace(/(\.gci)?$/i, "-edited.gci") ?? "character-edited.gci";
   downloadBytes(newBytes, name);
 });
 
-// The UI has no "present" toggle (see itemRow), so make sure every counted
-// slot actually has it set before saving - covers both slots the user never
-// touched and any pre-existing "missing present flag" anomaly in a save
-// loaded from elsewhere. Runs across every character, not just the one
-// currently displayed.
-function normalizePresentFlags(characterFile) {
+// The UI lets any of the 30/200 slots be filled or cleared directly with no
+// "number of items" input, but the game requires items packed contiguously
+// from slot 0 with numItems matching - there's no gaps concept. This moves
+// every present item to the front (preserving order) and recomputes
+// numItems, for every character, not just the one currently displayed.
+function compactInventoryAndBank(characterFile) {
   for (const c of characterFile.characters) {
     if (c.isEmpty) continue;
-    for (const slot of c.inventory.items.slice(0, c.inventory.numItems)) slot.present = true;
-    for (const slot of c.bank.items.slice(0, c.bank.numItems)) slot.present = true;
+    c.inventory.compact();
+    c.bank.compact();
   }
 }
 

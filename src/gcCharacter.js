@@ -221,6 +221,12 @@ export class InventoryItemSlotView {
   get equipped() { return (this.flags & 8) !== 0; }
   set equipped(v) { this.flags = v ? this.flags | 8 : this.flags & ~8; }
 
+  // Resets the whole slot (present flag, equip flags, extension bytes, and
+  // the item itself) back to empty.
+  clear() {
+    this.buf.setBytes(this.o, new Uint8Array(INVENTORY_ITEM_SIZE));
+  }
+
   toJSON() {
     return { present: this.present, equipped: this.equipped, item: this.data.toJSON() };
   }
@@ -240,6 +246,19 @@ export class InventoryView {
   get items() {
     return Array.from({ length: NUM_INVENTORY_ITEMS }, (_, i) => this.slot(i));
   }
+
+  // The game requires items to be packed contiguously from slot 0 with
+  // numItems set to match - there's no "gaps" concept. This moves every
+  // present slot (in its current order) to the front, clears the rest, and
+  // sets numItems accordingly, so slots can be freely filled/cleared in any
+  // order in the UI without the caller having to think about packing.
+  compact() {
+    const present = this.items.filter((s) => s.present).map((s) => this.buf.bytes_(s.o, INVENTORY_ITEM_SIZE).slice());
+    this.buf.bytes.fill(0, this.o + INV_OFF.items, this.o + INV_OFF.items + NUM_INVENTORY_ITEMS * INVENTORY_ITEM_SIZE);
+    present.forEach((bytes, i) => this.buf.setBytes(this.o + INV_OFF.items + i * INVENTORY_ITEM_SIZE, bytes));
+    this.numItems = present.length;
+  }
+
   toJSON() {
     return { numItems: this.numItems, items: this.items.slice(0, this.numItems).map((s) => s.toJSON()) };
   }
@@ -255,6 +274,10 @@ export class BankItemSlotView {
   set amount(v) { this.buf.setU16(this.o + BANK_ITEM_OFF.amount, v, true); }
   get present() { return this.buf.u16(this.o + BANK_ITEM_OFF.present, true) !== 0; }
   set present(v) { this.buf.setU16(this.o + BANK_ITEM_OFF.present, v ? 1 : 0, true); }
+
+  clear() {
+    this.buf.setBytes(this.o, new Uint8Array(BANK_ITEM_SIZE));
+  }
 
   toJSON() {
     return { present: this.present, amount: this.amount, item: this.data.toJSON() };
@@ -277,6 +300,15 @@ export class BankView {
   get items() {
     return Array.from({ length: NUM_BANK_ITEMS }, (_, i) => this.slot(i));
   }
+
+  // See InventoryView.compact() - same idea, applied to the bank's 200 slots.
+  compact() {
+    const present = this.items.filter((s) => s.present).map((s) => this.buf.bytes_(s.o, BANK_ITEM_SIZE).slice());
+    this.buf.bytes.fill(0, this.o + BANK_OFF.items, this.o + BANK_OFF.items + NUM_BANK_ITEMS * BANK_ITEM_SIZE);
+    present.forEach((bytes, i) => this.buf.setBytes(this.o + BANK_OFF.items + i * BANK_ITEM_SIZE, bytes));
+    this.numItems = present.length;
+  }
+
   toJSON() {
     return { numItems: this.numItems, meseta: this.meseta, items: this.items.slice(0, this.numItems).map((s) => s.toJSON()) };
   }

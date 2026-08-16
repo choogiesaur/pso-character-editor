@@ -345,8 +345,9 @@ table.items input[type="checkbox"] {
 }
 
 .edit-item-button {
-  display: block;
+  display: inline-block;
   margin-top: 0.3rem;
+  margin-right: 0.3rem;
   padding: 0.15rem 0.5rem;
   font-size: 0.75rem;
 }
