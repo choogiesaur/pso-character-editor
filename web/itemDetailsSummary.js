@@ -2,6 +2,9 @@
 // same fields the "Edit item…" dialog exposes as controls - see
 // itemDetailSections.js), for the inventory/bank table row. Replaces a raw
 // data1/data2 hex pair that meant nothing without opening the dialog.
+//
+// Style: every value is its own comma-separated entry ("DEF +48, EVP +4",
+// never "DEF+48/EVP+4") with a space between a label and its value.
 import { WeaponDetailsView, ArmorOrShieldDetailsView, UnitDetailsView } from "../src/itemDetails.js";
 import { MagStatsView } from "../src/magStats.js";
 import { PHOTON_BLAST_NAMES } from "./magEditor.js";
@@ -10,6 +13,10 @@ const PERCENTAGE_LABELS = { native: "Native", aBeast: "A.Beast", machine: "Machi
 
 function signed(n) {
   return n > 0 ? `+${n}` : String(n);
+}
+
+function labeled(label, value) {
+  return `${label} ${value}`;
 }
 
 function describeWeapon(bytes, offset) {
@@ -26,11 +33,10 @@ function describeWeapon(bytes, offset) {
   if (weapon.specialName) parts.push(weapon.specialName);
 
   const pct = weapon.percentages;
-  const pctParts = Object.keys(PERCENTAGE_LABELS)
-    .filter((key) => pct[key] !== 0)
-    .map((key) => `${PERCENTAGE_LABELS[key]}${signed(pct[key])}`);
-  if (pctParts.length) parts.push(pctParts.join("/"));
-  if (pct.killCount !== null) parts.push(`Kills:${pct.killCount}`);
+  for (const key of Object.keys(PERCENTAGE_LABELS)) {
+    if (pct[key] !== 0) parts.push(labeled(PERCENTAGE_LABELS[key], `${signed(pct[key])}%`));
+  }
+  if (pct.killCount !== null) parts.push(labeled("Kills:", pct.killCount));
 
   return parts.join(", ");
 }
@@ -39,7 +45,7 @@ function describeArmorShieldOrUnit(bytes, offset, type) {
   if (type === 0x03) {
     const unit = new UnitDetailsView(bytes, offset);
     const parts = [];
-    if (unit.modifier !== 0) parts.push(`Modifier${signed(unit.modifier)}`);
+    if (unit.modifier !== 0) parts.push(labeled("Modifier", signed(unit.modifier)));
     if (unit.isUnidentified) parts.push("Unidentified");
     return parts.join(", ");
   }
@@ -49,8 +55,8 @@ function describeArmorShieldOrUnit(bytes, offset, type) {
   if (!armorOrShield.isShield && armorOrShield.slots > 0) {
     parts.push(`${armorOrShield.slots} slot${armorOrShield.slots === 1 ? "" : "s"}`);
   }
-  if (armorOrShield.defenseBonus !== 0) parts.push(`DEF${signed(armorOrShield.defenseBonus)}`);
-  if (armorOrShield.evasionBonus !== 0) parts.push(`EVP${signed(armorOrShield.evasionBonus)}`);
+  if (armorOrShield.defenseBonus !== 0) parts.push(labeled("DEF", signed(armorOrShield.defenseBonus)));
+  if (armorOrShield.evasionBonus !== 0) parts.push(labeled("EVP", signed(armorOrShield.evasionBonus)));
   if (armorOrShield.isUnidentified) parts.push("Unidentified");
   return parts.join(", ");
 }
@@ -63,12 +69,15 @@ function describeMag(bytes, offset) {
   const mag = new MagStatsView(bytes, offset);
   const parts = [
     `Lv.${mag.level}`,
-    `DEF${formatMagStat(mag.defRaw)}/POW${formatMagStat(mag.powRaw)}/DEX${formatMagStat(mag.dexRaw)}/MIND${formatMagStat(mag.mindRaw)}`,
-    `Sync${mag.synchro}%`,
-    `IQ${mag.iq}`,
+    labeled("DEF", formatMagStat(mag.defRaw)),
+    labeled("POW", formatMagStat(mag.powRaw)),
+    labeled("DEX", formatMagStat(mag.dexRaw)),
+    labeled("MIND", formatMagStat(mag.mindRaw)),
+    labeled("Sync", `${mag.synchro}%`),
+    labeled("IQ", mag.iq),
   ];
   const pbNames = mag.photonBlasts.filter((i) => i !== null).map((i) => PHOTON_BLAST_NAMES[i]);
-  if (pbNames.length) parts.push(pbNames.join("/"));
+  parts.push(...pbNames);
   return parts.join(", ");
 }
 

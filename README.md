@@ -178,9 +178,10 @@ actually matters doesn't look like an arbitrary, indistinguishable pick.
 Instead of raw `data1`/`data2` hex, a **Details** column shows a short text
 summary of the same instance-specific fields the dialog above exposes as
 controls (`web/itemDetailsSummary.js`) - e.g. a weapon shows its grind and
-non-zero percentage bonuses ("+34, A.Beast+25/Machine+15/Dark+55"), an
-armor/shield shows slots/DEF/EVP, a mag shows level/stats/synchro/IQ/photon
-blasts. Tools (including tech disks) and meseta show nothing extra there,
+non-zero percentage bonuses ("+34, A.Beast +25%, Machine +15%, Dark +55%"),
+an armor/shield shows slots/DEF/EVP, a mag shows level/stats/synchro/IQ/
+photon blasts - every value its own comma-separated entry, never
+slash-joined. Tools (including tech disks) and meseta show nothing extra there,
 since their one relevant value already has its own column (Amount/Item
 name/Meseta). Still read-only, for the same reason data1/data2 always were:
 real edits go through the "Edit item…" dialog, since hand-editing easily
