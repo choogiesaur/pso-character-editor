@@ -4,6 +4,14 @@
 // hex - see src/magStats.js for the format details and where they came
 // from.
 
+// pb_num 0-5 -> name, in the order newserv's mag_photon_blast_for_slot uses.
+// Cross-checked two independent community sources against each other and
+// against the bit layout already reverse-engineered from newserv's C++
+// source (center/right/left occupy the same bit positions both describe),
+// which is why this is trusted enough to label the dropdown rather than
+// just show "#0".."#5".
+const PHOTON_BLAST_NAMES = ["Farlla", "Estlla", "Golla", "Pilla", "Leilla", "Mylla & Youlla"];
+
 function pbOptions(select, excludeValues, currentValue) {
   select.innerHTML = "";
   const noneOpt = document.createElement("option");
@@ -14,7 +22,7 @@ function pbOptions(select, excludeValues, currentValue) {
     if (excludeValues.includes(i) && i !== currentValue) continue;
     const opt = document.createElement("option");
     opt.value = String(i);
-    opt.textContent = `Photon Blast #${i}`;
+    opt.textContent = PHOTON_BLAST_NAMES[i];
     select.appendChild(opt);
   }
   select.value = currentValue === null || currentValue === undefined ? "" : String(currentValue);
