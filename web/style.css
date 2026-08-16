@@ -333,7 +333,7 @@ table.items input[type="checkbox"] {
   transform: scale(1.1);
 }
 
-/* Item cell (name + "Edit item…" button that opens the item editor dialog) */
+/* Item cell (just the item name; edit/delete live in .row-actions) */
 .item-search-cell {
   min-width: 12em;
 }
@@ -344,12 +344,34 @@ table.items input[type="checkbox"] {
   font-size: 0.85rem;
 }
 
-.edit-item-button {
-  display: inline-block;
-  margin-top: 0.3rem;
-  margin-right: 0.3rem;
-  padding: 0.15rem 0.5rem;
-  font-size: 0.75rem;
+/* Edit/delete icon buttons at the start of each inventory/bank row */
+.row-actions {
+  display: flex;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.25rem;
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--hover-bg);
+}
+
+.icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .hex-grid {

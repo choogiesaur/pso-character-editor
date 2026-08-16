@@ -429,7 +429,7 @@ function renderInventory(c) {
   const table = document.createElement("table");
   table.className = "items";
   table.innerHTML =
-    "<thead><tr><th>#</th><th>Equipped</th><th>Item</th><th>data1</th><th>data2</th><th>Meseta</th></tr></thead>";
+    '<thead><tr><th class="row-actions-header"></th><th>#</th><th>Equipped</th><th>Item</th><th>data1</th><th>data2</th><th>Meseta</th></tr></thead>';
   const tbody = document.createElement("tbody");
   c.inventory.items.forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, true));
@@ -453,7 +453,8 @@ function renderBank(c) {
 
   const table = document.createElement("table");
   table.className = "items";
-  table.innerHTML = "<thead><tr><th>#</th><th>Amount</th><th>Item</th><th>data1</th><th>data2</th></tr></thead>";
+  table.innerHTML =
+    '<thead><tr><th class="row-actions-header"></th><th>#</th><th>Amount</th><th>Item</th><th>data1</th><th>data2</th></tr></thead>';
   const tbody = document.createElement("tbody");
   c.bank.items.forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, false));
@@ -479,6 +480,24 @@ function displayNameForSlot(slot) {
   return baseName;
 }
 
+const EDIT_ICON_SVG = '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>';
+const DELETE_ICON_SVG =
+  '<polyline points="3 6 5 6 21 6"></polyline>' +
+  '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>' +
+  '<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>';
+
+function iconButton(title, svgInner) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "icon-button";
+  btn.title = title;
+  btn.setAttribute("aria-label", title);
+  btn.innerHTML =
+    `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" ` +
+    `stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${svgInner}</svg>`;
+  return btn;
+}
+
 // Renders one inventory/bank row. Edits that only touch this row's own
 // fields (present/equipped/amount/id/data2/meseta) are applied in place.
 // Edits that change the item's *type* (search select, or typing new data1
@@ -495,11 +514,32 @@ function itemRow(index, slot, isInventorySlot) {
     tr = fresh;
   }
 
+  const actionsTd = document.createElement("td");
+  actionsTd.className = "row-actions";
+  const editItemBtn = iconButton("Edit item", EDIT_ICON_SVG);
+  editItemBtn.disabled = !state.itemNames;
+  editItemBtn.addEventListener("click", () => {
+    openItemEditor(slot, state.itemNames, () => rebuild());
+  });
+  actionsTd.appendChild(editItemBtn);
   // There's no raw "present" checkbox: it's driven by whether a slot has an
-  // item in it at all (via "Edit item…"/"Clear" below), not toggled
-  // directly - newserv's own debug tooling flags present=0 on a slot that's
-  // otherwise counted as an item as data corruption ("missing present
-  // flag"), so leaving it set while emptying an item wouldn't make sense.
+  // item in it at all (via the edit/delete icons here), not toggled directly
+  // - newserv's own debug tooling flags present=0 on a slot that's otherwise
+  // counted as an item as data corruption ("missing present flag"), so
+  // leaving it set while emptying an item wouldn't make sense. The delete
+  // icon only appears once there's actually something to clear.
+  if (slot.present) {
+    const clearBtn = iconButton("Clear item", DELETE_ICON_SVG);
+    clearBtn.addEventListener("click", () => {
+      slot.clear();
+      rebuild();
+    });
+    actionsTd.appendChild(clearBtn);
+  }
+
+  const indexTd = document.createElement("td");
+  indexTd.textContent = String(index + 1);
+
   const middleTd = document.createElement("td");
   if (isInventorySlot) {
     const equipCb = document.createElement("input");
@@ -516,26 +556,6 @@ function itemRow(index, slot, isInventorySlot) {
   const itemNameSpan = document.createElement("span");
   itemNameSpan.className = "item-name-display";
   itemTd.appendChild(itemNameSpan);
-  const editItemBtn = document.createElement("button");
-  editItemBtn.type = "button";
-  editItemBtn.className = "secondary edit-item-button";
-  editItemBtn.textContent = "Edit item…";
-  editItemBtn.disabled = !state.itemNames;
-  editItemBtn.addEventListener("click", () => {
-    openItemEditor(slot, state.itemNames, () => rebuild());
-  });
-  itemTd.appendChild(editItemBtn);
-  if (slot.present) {
-    const clearBtn = document.createElement("button");
-    clearBtn.type = "button";
-    clearBtn.className = "secondary edit-item-button";
-    clearBtn.textContent = "Clear";
-    clearBtn.addEventListener("click", () => {
-      slot.clear();
-      rebuild();
-    });
-    itemTd.appendChild(clearBtn);
-  }
   itemNameSpan.textContent = displayNameForSlot(slot);
 
   // data1/data2 are fully determined by whichever item is picked above (plus
@@ -557,7 +577,7 @@ function itemRow(index, slot, isInventorySlot) {
   data2Td.className = "raw-hex-display";
   data2Td.textContent = slot.data.data2Hex;
 
-  tr.append(document.createTextNode(String(index)), middleTd, itemTd, data1Td, data2Td);
+  tr.append(actionsTd, indexTd, middleTd, itemTd, data1Td, data2Td);
 
   if (isInventorySlot) {
     const meseTd = document.createElement("td");
