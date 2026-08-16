@@ -436,7 +436,7 @@ function renderInventory(c) {
   const table = document.createElement("table");
   table.className = "items";
   table.innerHTML =
-    "<thead><tr><th>#</th><th>Present</th><th>Equipped</th><th>Item</th><th>data1</th><th>id</th><th>data2</th><th>Meseta</th></tr></thead>";
+    "<thead><tr><th>#</th><th>Equipped</th><th>Item</th><th>data1</th><th>id</th><th>data2</th><th>Meseta</th></tr></thead>";
   const tbody = document.createElement("tbody");
   c.inventory.items.slice(0, Math.max(c.inventory.numItems, 0)).forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, true));
@@ -472,7 +472,7 @@ function renderBank(c) {
 
   const table = document.createElement("table");
   table.className = "items";
-  table.innerHTML = "<thead><tr><th>#</th><th>Present</th><th>Amount</th><th>Item</th><th>data1</th><th>id</th><th>data2</th></tr></thead>";
+  table.innerHTML = "<thead><tr><th>#</th><th>Amount</th><th>Item</th><th>data1</th><th>id</th><th>data2</th></tr></thead>";
   const tbody = document.createElement("tbody");
   c.bank.items.slice(0, Math.max(c.bank.numItems, 0)).forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, false));
@@ -498,13 +498,13 @@ function itemRow(index, slot, isInventorySlot) {
     tr = fresh;
   }
 
-  const presentTd = document.createElement("td");
-  const presentCb = document.createElement("input");
-  presentCb.type = "checkbox";
-  presentCb.checked = slot.present;
-  presentCb.addEventListener("change", () => (slot.present = presentCb.checked));
-  presentTd.appendChild(presentCb);
-
+  // There's no "present" checkbox here: every counted slot (0..numItems-1)
+  // is expected to have present=1 - newserv's own debug tooling flags
+  // present=0 within that range as data corruption ("missing present
+  // flag"), so it's not a real per-item toggle a save should ever have off.
+  // It's forced true for all counted slots at download time instead (see
+  // the gc-download-button handler) rather than exposed as an editable
+  // field.
   const middleTd = document.createElement("td");
   if (isInventorySlot) {
     const equipCb = document.createElement("input");
@@ -559,7 +559,7 @@ function itemRow(index, slot, isInventorySlot) {
   data2Td.className = "raw-hex-display";
   data2Td.textContent = slot.data.data2Hex;
 
-  tr.append(document.createTextNode(String(index)), presentTd, middleTd, itemTd, data1Td, idTd, data2Td);
+  tr.append(document.createTextNode(String(index)), middleTd, itemTd, data1Td, idTd, data2Td);
 
   if (isInventorySlot) {
     const meseTd = document.createElement("td");
@@ -573,10 +573,24 @@ function itemRow(index, slot, isInventorySlot) {
 }
 
 document.getElementById("gc-download-button").addEventListener("click", () => {
+  normalizePresentFlags(state.gc.characterFile);
   const newBytes = saveGciCharacterFile(state.gc);
   const name = state.gc.sourceFileName?.replace(/(\.gci)?$/i, "-edited.gci") ?? "character-edited.gci";
   downloadBytes(newBytes, name);
 });
+
+// The UI has no "present" toggle (see itemRow), so make sure every counted
+// slot actually has it set before saving - covers both slots the user never
+// touched and any pre-existing "missing present flag" anomaly in a save
+// loaded from elsewhere. Runs across every character, not just the one
+// currently displayed.
+function normalizePresentFlags(characterFile) {
+  for (const c of characterFile.characters) {
+    if (c.isEmpty) continue;
+    for (const slot of c.inventory.items.slice(0, c.inventory.numItems)) slot.present = true;
+    for (const slot of c.bank.items.slice(0, c.bank.numItems)) slot.present = true;
+  }
+}
 
 // ---------- Dreamcast editor (raw byte editor) ----------
 
