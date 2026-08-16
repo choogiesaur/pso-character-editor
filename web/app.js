@@ -2,6 +2,7 @@ import { GciFile, GciDataType, GCI_HEADER_SIZE } from "../src/gci.js";
 import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
 import { CHAR_CLASS_NAMES, SECTION_ID_NAMES } from "../src/gcCharacter.js";
+import { DcCharacterView } from "../src/dcCharacter.js";
 import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encryption.js";
 import { loadItemNames, loadDcItemNames, decoratedItemName, ambiguousNameHexes } from "./itemSearch.js";
 import { openItemEditor } from "./itemEditor.js";
@@ -25,6 +26,9 @@ loadItemNames().then((m) => {
   if (state.gc && (state.gc.selectedSection === "inventory" || state.gc.selectedSection === "bank")) {
     renderSectionContent();
   }
+  if (state.dc && state.dc.selectedSection === "inventory") {
+    renderDcSectionContent();
+  }
 });
 
 // Loaded separately from the main (GC) item names - only used to label
@@ -40,7 +44,19 @@ fetch("./data/exp-table.json")
     if (state.gc && state.gc.selectedSection === "details") {
       renderSectionContent();
     }
+    if (state.dc && state.dc.selectedSection === "details") {
+      renderDcSectionContent();
+    }
   });
+
+// Re-renders whichever platform's editor is currently showing - used by
+// helpers (item row actions, level/experience inputs) shared between the GC
+// and DC Details/Inventory tabs, which don't know on their own which
+// platform is active.
+function refreshCurrentSection() {
+  if (state.gc) renderSectionContent();
+  else if (state.dc) renderDcSectionContent();
+}
 
 // ---------- generic helpers ----------
 
@@ -387,8 +403,18 @@ function renderDetails(c) {
   basics.appendChild(field("Death count", numberInput(c.deathCount, (v) => (c.deathCount = v), { min: 0 })));
   wrap.appendChild(basics);
 
-  wrap.appendChild(renderLevelExperience(c));
+  wrap.appendChild(renderLevelExperience(c, renderSectionContent));
+  wrap.appendChild(renderStatsFieldset(c));
+  wrap.appendChild(renderGuildCardFieldset(c));
 
+  return wrap;
+}
+
+// Shared between the GC and DC Details tabs - both platforms' character
+// structs use the same CharacterStatsT/guild-card-number layout under the
+// hood (see CharacterStatsView/DcGuildCardView vs. GuildCardView), just at
+// different offsets and endianness, which the view classes already hide.
+function renderStatsFieldset(c) {
   const statsFieldset = document.createElement("fieldset");
   const statsLegend = document.createElement("legend");
   statsLegend.textContent = "Stats";
@@ -401,8 +427,10 @@ function renderDetails(c) {
     );
   }
   statsFieldset.appendChild(statsGrid);
-  wrap.appendChild(statsFieldset);
+  return statsFieldset;
+}
 
+function renderGuildCardFieldset(c) {
   const gcFieldset = document.createElement("fieldset");
   const gcLegend = document.createElement("legend");
   gcLegend.textContent = "Guild card";
@@ -411,9 +439,7 @@ function renderDetails(c) {
   gcGrid.className = "field-grid";
   gcGrid.appendChild(field("Guild card number", numberInput(c.guildCard.guildCardNumber, (v) => (c.guildCard.guildCardNumber = v))));
   gcFieldset.appendChild(gcGrid);
-  wrap.appendChild(gcFieldset);
-
-  return wrap;
+  return gcFieldset;
 }
 
 // Level and experience are tied together: PSO's level-up requirements come
@@ -422,7 +448,7 @@ function renderDetails(c) {
 // the game itself could never produce. Changing level snaps experience to
 // that level's minimum; changing experience recomputes the level the game
 // would consider you at.
-function renderLevelExperience(c) {
+function renderLevelExperience(c, rerender) {
   const fieldset = document.createElement("fieldset");
   const legend = document.createElement("legend");
   legend.textContent = "Level & experience";
@@ -443,7 +469,7 @@ function renderLevelExperience(c) {
     (v) => {
       c.level = v;
       if (state.expTable) c.disp.experience = experienceForLevel(state.expTable, v);
-      renderSectionContent();
+      rerender();
     },
     { min: 0, max: 199 }
   );
@@ -454,7 +480,7 @@ function renderLevelExperience(c) {
     (v) => {
       c.disp.experience = v;
       if (state.expTable) c.level = levelForExperience(state.expTable, v);
-      renderSectionContent();
+      rerender();
     },
     { min: 0 }
   );
@@ -484,7 +510,7 @@ function addItemButton(allSlots, c) {
   btn.disabled = !freeSlot || !state.itemNames;
   if (freeSlot) {
     btn.addEventListener("click", () => {
-      openItemEditor(freeSlot, state.itemNames, state.dcItemNames, () => renderSectionContent());
+      openItemEditor(freeSlot, state.itemNames, state.dcItemNames, () => refreshCurrentSection());
     });
   }
   return btn;
@@ -732,7 +758,7 @@ function itemRow(index, slot, isInventorySlot, c) {
   const clearBtn = iconButton("Clear item", DELETE_ICON_SVG);
   clearBtn.addEventListener("click", () => {
     slot.clear();
-    renderSectionContent();
+    refreshCurrentSection();
   });
   rowActions.appendChild(clearBtn);
 
@@ -753,7 +779,7 @@ function itemRow(index, slot, isInventorySlot, c) {
       // Equipping/unequipping can change other rows too (auto-unequipped
       // sibling of the same category, or units cascaded off with their
       // armor), so redraw the whole section rather than just this row.
-      renderSectionContent();
+      refreshCurrentSection();
     });
     middleTd.appendChild(equipCb);
   } else {
@@ -839,21 +865,105 @@ function compactInventoryAndBank(characterFile) {
   }
 }
 
-// ---------- Dreamcast editor (raw byte editor) ----------
+// ---------- Dreamcast editor ----------
 
 function loadDcCharacter(bytes, seed, sourceFileName) {
   const vms = new VmsFile(bytes);
   const decryptedData = decryptFixedSizeSection(vms.dataSection, seed, false, { skipChecksum: true });
-  state.dc = { vms, decryptedData, round1Seed: seed, sourceFileName };
+  const character = new DcCharacterView(decryptedData);
+  // See InventoryView.discardStaleSlotsBeyondCount (gcCharacter.js) - DC
+  // reuses the exact same inventory layout GC does, so the same real-file-
+  // observed leftover-item-bytes issue applies here too.
+  character.inventory.discardStaleSlotsBeyondCount();
+  state.dc = { vms, decryptedData, round1Seed: seed, sourceFileName, character, selectedSection: "details" };
   state.gc = null;
   gcEditorEl.hidden = true;
   dcEditorEl.hidden = false;
-  renderDcHexGrid();
+  document.querySelectorAll("#dc-section-tabs .vtab").forEach((b) => b.classList.toggle("active", b.dataset.section === "details"));
+  renderDcSectionContent();
 }
 
-function renderDcHexGrid() {
-  const container = document.getElementById("dc-hex-grid");
+for (const btn of document.querySelectorAll("#dc-section-tabs .vtab")) {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#dc-section-tabs .vtab").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.dc.selectedSection = btn.dataset.section;
+    renderDcSectionContent();
+  });
+}
+
+function renderDcSectionContent() {
+  const container = document.getElementById("dc-section-content");
   container.innerHTML = "";
+  const c = state.dc.character;
+  switch (state.dc.selectedSection) {
+    case "inventory":
+      container.appendChild(renderInventory(c));
+      break;
+    case "raw":
+      container.appendChild(renderDcRawHex());
+      break;
+    default:
+      container.appendChild(renderDcDetails(c));
+  }
+}
+
+// DC has no dedicated Level & experience / Stats / Guild card markup of its
+// own - it reuses the exact same fieldset builders as GC (renderLevelExperience,
+// renderStatsFieldset, renderGuildCardFieldset), since CharacterStatsView and
+// DcGuildCardView.guildCardNumber expose the same shape GC's equivalents do.
+// Fields with no GC equivalent (the two online-mail identity strings) get
+// their own fieldset below.
+function renderDcDetails(c) {
+  const wrap = document.createElement("div");
+
+  const basics = document.createElement("div");
+  basics.className = "field-grid";
+  basics.appendChild(field("Name", textInput(c.name.text ?? "", (v) => (c.name = v), 16)));
+  basics.appendChild(field("Class", selectInput(c.disp.visual.charClass, CHAR_CLASS_NAMES, (v) => (c.disp.visual.charClass = v))));
+  basics.appendChild(field("Section ID", selectInput(c.disp.visual.sectionId, SECTION_ID_NAMES, (v) => (c.disp.visual.sectionId = v))));
+  basics.appendChild(field("Meseta", numberInput(c.meseta, (v) => (c.meseta = v), { min: 0, max: 999999 })));
+  basics.appendChild(field("Play time (seconds)", numberInput(c.playTimeSeconds, (v) => (c.playTimeSeconds = v), { min: 0 })));
+  wrap.appendChild(basics);
+
+  wrap.appendChild(renderLevelExperience(c, refreshCurrentSection));
+  wrap.appendChild(renderStatsFieldset(c));
+  wrap.appendChild(renderGuildCardFieldset(c));
+
+  const networkFieldset = document.createElement("fieldset");
+  const networkLegend = document.createElement("legend");
+  networkLegend.textContent = "Online mail identity";
+  networkFieldset.appendChild(networkLegend);
+  const networkHint = document.createElement("p");
+  networkHint.className = "hint";
+  networkHint.textContent =
+    "Broadband Adapter network identity used by PSO DC's online mail feature - shape-inferred rather than confirmed against a documented struct (see README/src/dcCharacter.js).";
+  networkFieldset.appendChild(networkHint);
+  const networkGrid = document.createElement("div");
+  networkGrid.className = "field-grid";
+  networkGrid.appendChild(field("Network identifier", textInput(c.networkIdentifier, (v) => (c.networkIdentifier = v), 20)));
+  networkGrid.appendChild(field("Network account name", textInput(c.networkAccountName, (v) => (c.networkAccountName = v), 16)));
+  networkFieldset.appendChild(networkGrid);
+  wrap.appendChild(networkFieldset);
+
+  return wrap;
+}
+
+function renderDcRawHex() {
+  const wrap = document.createElement("div");
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent =
+    "Every byte of the decrypted character record - the same bytes the Details/Inventory tabs edit, plus the handful of regions (see README) that aren't mapped to named fields yet.";
+  wrap.appendChild(hint);
+  const grid = document.createElement("div");
+  grid.className = "hex-grid";
+  wrap.appendChild(grid);
+  renderDcHexRows(grid);
+  return wrap;
+}
+
+function renderDcHexRows(container) {
   const bytes = state.dc.decryptedData;
   const bytesPerRow = 16;
   for (let rowStart = 0; rowStart < bytes.length; rowStart += bytesPerRow) {
@@ -902,6 +1012,7 @@ function renderDcHexGrid() {
 }
 
 document.getElementById("dc-download-button").addEventListener("click", () => {
+  state.dc.character.inventory.compact();
   const encrypted = encryptFixedSizeSection(state.dc.decryptedData, state.dc.round1Seed, false, { writeChecksum: false });
   const newFileBytes = state.dc.vms.raw.slice();
   const newVms = new VmsFile(newFileBytes);

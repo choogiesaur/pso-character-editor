@@ -48,9 +48,11 @@ those fields, and a larger stretch after `symbolChats` that reads as fully
 zero in the fixture this was checked against (so its structure can't be
 pinned down without a save that actually has data there - see
 `src/dcCharacter.js`'s file comment for what's plausible based on PC's
-struct), are still unmapped, exposed as raw hex. The DC tab's live editor
-UI still only offers the raw hex view for now; only the JSON dump tooling
-uses the decoded struct so far.
+struct), are still unmapped, exposed as raw hex. The DC tab's live editor now
+uses this decoded struct directly (Details/Inventory tabs, same as GC), not
+just the JSON dump tooling - see Usage below. `symbolChats` itself has no
+dedicated editor UI yet (its icon/drawing spec bytes aren't decoded field-by-
+field), so it stays reachable only through the Raw hex tab and the JSON dump.
 
 Episode III GC character files, GC Guild Card files, and PSOBB are not
 supported (different structs / different cipher).
@@ -214,7 +216,14 @@ completely reassigns every time a character joins a lobby or game
 stored in the save file has no effect on anything.
 
 Dreamcast needs its seed/serial number entered manually (see Status above
-for why) and shows a raw hex editor instead of the structured GC view.
+for why), then shows the same kind of vertical-tab layout GC does: Details
+(name, class, section ID, meseta, play time, level/experience, stats, guild
+card number, and the two online-mail identity fields), Inventory (identical
+item picker/Details-column/equip behavior to GC's, since it's the same
+underlying item format), and a Raw hex tab for everything not decoded yet
+(see Status above). Unlike GC there's no Bank tab or multi-character tab
+strip - DC .vms files hold one character each and have no bank section in
+this decoder.
 
 ## Running the test suite
 

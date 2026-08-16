@@ -76,12 +76,17 @@
 
   <section id="dc-editor" class="editor" hidden>
     <p class="hint warning">
-      Most of this character's fields are decoded now (name, stats, level/experience/meseta, inventory, guild card,
-      symbol chats — see <code>src/dcCharacter.js</code> and <code>bin/dump-dc-character.js</code>), but that
-      decoder isn't wired into this live editor yet, so below is still a byte-level view: every byte is editable
-      and the file re-encrypts and checksums correctly, but there's no Details/Inventory/Bank breakdown here.
+      A handful of small regions (see README) aren't mapped to specific fields yet — those stay editable as raw
+      hex under the "Raw hex" tab below. Dreamcast saves don't have a separate bank section like GC does.
     </p>
-    <div id="dc-hex-grid" class="hex-grid"></div>
+    <div class="editor-body">
+      <nav id="dc-section-tabs" class="vertical-tabs">
+        <button class="vtab active" data-section="details">Details</button>
+        <button class="vtab" data-section="inventory">Inventory</button>
+        <button class="vtab" data-section="raw">Raw hex</button>
+      </nav>
+      <div id="dc-section-content" class="section-content"></div>
+    </div>
     <button id="dc-download-button">Download edited .vms</button>
   </section>
 </main>
