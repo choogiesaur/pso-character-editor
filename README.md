@@ -55,10 +55,20 @@ round-1 seed as hex instead.
 
 Once a GC character file loads: a horizontal tab strip across the top
 switches between the 7 character slots, and a vertical tab list (Details /
-Inventory / Bank) switches sections for the selected character. Inventory
-and bank item slots have a searchable item-name dropdown (matched against
-newserv's item name table) alongside the raw data1/id/data2 hex fields for
-anything the name search doesn't cover (grinds, percentages, mag stats).
+Inventory / Bank) switches sections for the selected character.
+
+Level and experience are linked (PSO's level-up thresholds come from a
+fixed table, not a formula — see `src/levelExp.js` for where that table came
+from and its confidence caveats): changing level snaps experience to that
+level's minimum, and changing experience recomputes the level.
+
+Inventory and bank item slots have a searchable item-name dropdown (matched
+against newserv's item name table); the underlying `data1`/`data2` bytes are
+read-only display, since they're meant to be fully determined by whichever
+item is selected. Mags additionally get an "Edit mag…" button (DEF/POW/DEX/
+MIND/synchro/IQ/color/photon blasts), since that's the one item category
+whose instance-specific bytes are understood well enough to expose as real
+controls — see `src/magStats.js`.
 
 Dreamcast needs its seed/serial number entered manually (see Status above
 for why) and shows a raw hex editor instead of the structured GC view.

@@ -6,12 +6,14 @@ import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encrypt
 import { loadItemNames, createItemSearchInput } from "./itemSearch.js";
 import { MagStatsView } from "../src/magStats.js";
 import { openMagEditor } from "./magEditor.js";
+import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
 
 const state = {
   loadedFiles: [], // { name, bytes, sniff }
   gc: null, // { gci, decryptedData, round1Seed, characterFile, sourceFileName, selectedSlot, selectedSection }
   dc: null, // { vms, decryptedData, round1Seed, sourceFileName }
   itemNames: null,
+  expTable: null,
 };
 
 loadItemNames().then((m) => {
@@ -20,6 +22,15 @@ loadItemNames().then((m) => {
     renderSectionContent();
   }
 });
+
+fetch("./data/exp-table.json")
+  .then((r) => r.json())
+  .then((t) => {
+    state.expTable = t;
+    if (state.gc && state.gc.selectedSection === "details") {
+      renderSectionContent();
+    }
+  });
 
 // ---------- generic helpers ----------
 
@@ -320,14 +331,12 @@ function renderDetails(c) {
   basics.appendChild(field("Name", textInput(c.name.text ?? "", (v) => (c.name = v), 16)));
   basics.appendChild(field("Class", selectInput(c.disp.visual.charClass, CHAR_CLASS_NAMES, (v) => (c.disp.visual.charClass = v))));
   basics.appendChild(field("Section ID", selectInput(c.disp.visual.sectionId, SECTION_ID_NAMES, (v) => (c.disp.visual.sectionId = v))));
-  basics.appendChild(
-    field(`Level (stored 0-indexed; in-game level = ${c.level + 1})`, numberInput(c.level, (v) => (c.level = v), { min: 0 }))
-  );
-  basics.appendChild(field("Experience", numberInput(c.disp.experience, (v) => (c.disp.experience = v), { min: 0 })));
   basics.appendChild(field("Meseta", numberInput(c.meseta, (v) => (c.meseta = v), { min: 0, max: 999999 })));
   basics.appendChild(field("Play time (seconds)", numberInput(c.playTimeSeconds, (v) => (c.playTimeSeconds = v), { min: 0 })));
   basics.appendChild(field("Death count", numberInput(c.deathCount, (v) => (c.deathCount = v), { min: 0 })));
   wrap.appendChild(basics);
+
+  wrap.appendChild(renderLevelExperience(c));
 
   const statsFieldset = document.createElement("fieldset");
   const statsLegend = document.createElement("legend");
@@ -354,6 +363,54 @@ function renderDetails(c) {
   wrap.appendChild(gcFieldset);
 
   return wrap;
+}
+
+// Level and experience are tied together: PSO's level-up requirements come
+// from a fixed, class-independent table (see src/levelExp.js), so changing
+// one should update the other rather than let them drift into a combination
+// the game itself could never produce. Changing level snaps experience to
+// that level's minimum; changing experience recomputes the level the game
+// would consider you at.
+function renderLevelExperience(c) {
+  const fieldset = document.createElement("fieldset");
+  const legend = document.createElement("legend");
+  legend.textContent = "Level & experience";
+  fieldset.appendChild(legend);
+
+  if (!state.expTable) {
+    const note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = "Loading the level/experience table…";
+    fieldset.appendChild(note);
+  }
+
+  const grid = document.createElement("div");
+  grid.className = "field-grid";
+
+  const levelInput = numberInput(
+    c.level,
+    (v) => {
+      c.level = v;
+      if (state.expTable) c.disp.experience = experienceForLevel(state.expTable, v);
+      renderSectionContent();
+    },
+    { min: 0, max: 199 }
+  );
+  grid.appendChild(field(`Level (stored 0-indexed; in-game level = ${c.level + 1})`, levelInput));
+
+  const expInput = numberInput(
+    c.disp.experience,
+    (v) => {
+      c.disp.experience = v;
+      if (state.expTable) c.level = levelForExperience(state.expTable, v);
+      renderSectionContent();
+    },
+    { min: 0 }
+  );
+  grid.appendChild(field("Experience", expInput));
+
+  fieldset.appendChild(grid);
+  return fieldset;
 }
 
 function renderInventory(c) {
