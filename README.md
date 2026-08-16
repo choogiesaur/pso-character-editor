@@ -28,10 +28,15 @@ magic constant documented for GC's own struct all land exactly where that
 layout predicts. This currently covers the checksum, full 30-slot inventory
 (reusing the same item-decoding logic as GC - verified across weapon/armor/
 shield/mag/tool items in a real save), stats, visual config, level/
-experience/meseta, and a handful of flag/timestamp fields (see
-`bin/dump-dc-character.js`) - the region after that (likely guild card, chat
-shortcuts, and what looks like DC-specific network/mail configuration) is
-still unmapped, exposed as raw hex. The DC tab's live editor UI still only
+experience/meseta, a handful of flag/timestamp fields, and the guild card
+(found by searching for a second copy of the character's own name, then
+confirmed by its section ID/class/language exactly matching the main
+character data's copies) - see `bin/dump-dc-character.js`. The ~1900 bytes
+before the guild card and ~2375 after it (likely chat shortcuts and, based
+on a real save containing what looked like a DC-specific network/mail
+identifier there, some broadband-adapter-related configuration not present
+in the GC/PC structs at all) are still unmapped, exposed as raw hex. The DC
+tab's live editor UI still only
 offers the raw hex view for now; only the JSON dump tooling uses the
 decoded struct so far.
 

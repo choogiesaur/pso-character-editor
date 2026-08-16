@@ -79,9 +79,29 @@ test("DcCharacterView fields round-trip through their setters", () => {
   assert.equal(c.playTimeSeconds, 999);
 });
 
-test("unmappedHex covers exactly the trailing, not-yet-understood region of the data section", () => {
+test("the two unmapped regions bracket exactly the guildCard span, out of 5456 total bytes", () => {
   const c = realCharacter();
-  // 1080 bytes mapped (checksum + inventory + disp + flags/timestamps), out
-  // of 5456 total.
-  assert.equal(c.unmappedHex.length, (5456 - 1080) * 2);
+  // Mapped: checksum+inventory+disp+flags/timestamps (0-1080), guildCard
+  // (2956-3081). Everything else is exposed as the two unmapped hex blobs.
+  assert.equal(c.unmappedBeforeGuildCardHex.length, (2956 - 1080) * 2);
+  assert.equal(c.unmappedAfterGuildCardHex.length, (5456 - 3081) * 2);
+});
+
+test("real DC fixture: guildCard is a redundant copy of the character's own section_id/char_class/language, matching exactly", () => {
+  const c = realCharacter();
+  assert.equal(c.guildCard.present, true);
+  assert.equal(c.guildCard.name, "Test");
+  assert.equal(c.guildCard.sectionId, c.disp.visual.sectionId);
+  assert.equal(c.guildCard.charClass, c.disp.visual.charClass);
+  assert.equal(c.guildCard.language, 1);
+});
+
+test("DcGuildCardView fields round-trip through their setters", () => {
+  const c = realCharacter();
+  c.guildCard.name = "NewName";
+  assert.equal(c.guildCard.name, "NewName");
+  c.guildCard.guildCardNumber = 42;
+  assert.equal(c.guildCard.guildCardNumber, 42);
+  c.guildCard.sectionId = 5;
+  assert.equal(c.guildCard.sectionId, 5);
 });

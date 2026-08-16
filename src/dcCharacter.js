@@ -1,4 +1,5 @@
 import { BufferView } from "./binary.js";
+import { decodeAscii, encodeAscii, decodeMarked, encodeMarked } from "./text.js";
 import { InventoryView, DispDataView } from "./gcCharacter.js";
 
 // PSO Dreamcast character save data - the decrypted data section of a .vms
@@ -30,15 +31,23 @@ import { InventoryView, DispDataView } from "./gcCharacter.js";
 //   0420 (1056) flags, creationTimestamp, signature, playTimeSeconds,
 //               optionFlags, saveCount (6 x u32 LE, same fields/order as
 //               PSOPCCharacterFile::CharacterEntry::Character)
-//   0438 (1080) unmapped - likely guild card, chat shortcuts, and (based on
-//               a real save containing what looked like a Dreamcast
-//               broadband adapter network identifier in this region) some
-//               DC-specific network/mail configuration not present in the
-//               GC/PC structs at all. Exposed as raw hex pending further
+//   0438 (1080) unmapped - likely chat shortcuts and (based on a real save
+//               containing what looked like a Dreamcast broadband adapter
+//               network identifier in this region) some DC-specific
+//               network/mail configuration not present in the GC/PC structs
+//               at all. Exposed as raw hex pending further
 //               reverse-engineering.
+//   0B8C (2956) guildCard (GuildCardDC, 0x7D bytes) - found by searching for
+//               a second copy of the character's own name (guild cards
+//               store a redundant copy of it, same as GC does), then
+//               confirmed by its section_id/char_class/language fields
+//               exactly matching the main disp.visual copies in the real
+//               fixture this was verified against.
+//   0C09 (3081) unmapped (continues to the end of the data section)
 const CHECKSUM_SIZE = 4;
 const INVENTORY_SIZE = 0x34c;
 const DISP_SIZE = 0xd0;
+const GUILD_CARD_SIZE = 0x7d;
 
 const OFF = {
   checksum: 0,
@@ -52,12 +61,54 @@ OFF.play_time_seconds = OFF.signature + 4;
 OFF.option_flags = OFF.play_time_seconds + 4;
 OFF.save_count = OFF.option_flags + 4;
 OFF.unmapped = OFF.save_count + 4; // 1080
+OFF.guild_card = 2956; // located empirically - see file comment above
+OFF.unmapped2 = OFF.guild_card + GUILD_CARD_SIZE; // 3081
+
+// GuildCardDC (0x7D bytes) - see newserv's src/PlayerSubordinates.hh.
+const GC_OFF = { player_tag: 0, guild_card_number: 4, name: 8, description: 0x20, present: 0x79, language: 0x7a, section_id: 0x7b, char_class: 0x7c };
+
+export class DcGuildCardView {
+  constructor(bytes, offset) {
+    this.buf = new BufferView(bytes);
+    this.o = offset;
+  }
+  get playerTag() { return this.buf.u32(this.o + GC_OFF.player_tag, false); }
+  set playerTag(v) { this.buf.setU32(this.o + GC_OFF.player_tag, v, false); }
+  get guildCardNumber() { return this.buf.u32(this.o + GC_OFF.guild_card_number, false); }
+  set guildCardNumber(v) { this.buf.setU32(this.o + GC_OFF.guild_card_number, v, false); }
+  get name() { return decodeAscii(this.buf.bytes_(this.o + GC_OFF.name, 0x18)); }
+  set name(str) { this.buf.setBytes(this.o + GC_OFF.name, encodeAscii(str, 0x18)); }
+  get description() { return decodeMarked(this.buf.bytes_(this.o + GC_OFF.description, 0x48)); }
+  set description(str) { this.buf.setBytes(this.o + GC_OFF.description, encodeMarked(str, 0x48, "latin1")); }
+  get present() { return this.buf.u8(this.o + GC_OFF.present) !== 0; }
+  set present(v) { this.buf.setU8(this.o + GC_OFF.present, v ? 1 : 0); }
+  get language() { return this.buf.u8(this.o + GC_OFF.language); }
+  set language(v) { this.buf.setU8(this.o + GC_OFF.language, v); }
+  get sectionId() { return this.buf.u8(this.o + GC_OFF.section_id); }
+  set sectionId(v) { this.buf.setU8(this.o + GC_OFF.section_id, v); }
+  get charClass() { return this.buf.u8(this.o + GC_OFF.char_class); }
+  set charClass(v) { this.buf.setU8(this.o + GC_OFF.char_class, v); }
+
+  toJSON() {
+    return {
+      playerTag: this.playerTag.toString(16),
+      guildCardNumber: this.guildCardNumber,
+      name: this.name,
+      description: this.description,
+      present: this.present,
+      language: this.language,
+      sectionId: this.sectionId,
+      charClass: this.charClass,
+    };
+  }
+}
 
 export class DcCharacterView {
   constructor(bytes) {
     this.buf = new BufferView(bytes);
     this.inventory = new InventoryView(bytes, OFF.inventory, false);
     this.disp = new DispDataView(bytes, OFF.disp, false);
+    this.guildCard = new DcGuildCardView(bytes, OFF.guild_card);
   }
 
   get name() { return this.disp.visual.name; }
@@ -78,10 +129,13 @@ export class DcCharacterView {
   set optionFlags(v) { this.buf.setU32(OFF.option_flags, v, false); }
   get saveCount() { return this.buf.u32(OFF.save_count, false); }
 
-  // Everything from here to the end of the data section - not yet mapped
+  // The two still-unmapped regions surrounding guildCard - not yet mapped
   // to named fields (see the file-level comment above).
-  get unmappedHex() {
-    return this.buf.hex(OFF.unmapped, this.buf.bytes.length - OFF.unmapped);
+  get unmappedBeforeGuildCardHex() {
+    return this.buf.hex(OFF.unmapped, OFF.guild_card - OFF.unmapped);
+  }
+  get unmappedAfterGuildCardHex() {
+    return this.buf.hex(OFF.unmapped2, this.buf.bytes.length - OFF.unmapped2);
   }
 
   toJSON() {
@@ -94,7 +148,9 @@ export class DcCharacterView {
       saveCount: this.saveCount,
       inventory: this.inventory.toJSON(),
       disp: this.disp.toJSON(),
-      unmappedHex: this.unmappedHex,
+      unmappedBeforeGuildCardHex: this.unmappedBeforeGuildCardHex,
+      guildCard: this.guildCard.toJSON(),
+      unmappedAfterGuildCardHex: this.unmappedAfterGuildCardHex,
     };
   }
 }
