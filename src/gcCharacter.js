@@ -108,25 +108,33 @@ export const SECTION_ID_NAMES = [
   "Pinkal", "Redria", "Oran", "Yellowboze", "Whitill",
 ];
 
+// CharacterStatsT/PlayerVisualConfigT/PlayerDispDataDCPCV3T are templated in
+// newserv purely on endianness (see src/PlayerSubordinates.hh) - the exact
+// same field layout is shared by GC (big-endian) and DC/PC (little-endian),
+// confirmed against a real decrypted DC character (name, stats, and the
+// 0xA205B064 signature magic constant all landed exactly where this layout
+// predicts). `isBigEndian` defaults to true to preserve the existing GC
+// behavior of every current caller.
 export class CharacterStatsView {
-  constructor(bytes, offset) {
+  constructor(bytes, offset, isBigEndian = true) {
     this.buf = new BufferView(bytes);
     this.o = offset;
+    this.be = isBigEndian;
   }
-  get atp() { return this.buf.u16(this.o + CSTATS_OFF.atp, true); }
-  set atp(v) { this.buf.setU16(this.o + CSTATS_OFF.atp, v, true); }
-  get mst() { return this.buf.u16(this.o + CSTATS_OFF.mst, true); }
-  set mst(v) { this.buf.setU16(this.o + CSTATS_OFF.mst, v, true); }
-  get evp() { return this.buf.u16(this.o + CSTATS_OFF.evp, true); }
-  set evp(v) { this.buf.setU16(this.o + CSTATS_OFF.evp, v, true); }
-  get hp() { return this.buf.u16(this.o + CSTATS_OFF.hp, true); }
-  set hp(v) { this.buf.setU16(this.o + CSTATS_OFF.hp, v, true); }
-  get dfp() { return this.buf.u16(this.o + CSTATS_OFF.dfp, true); }
-  set dfp(v) { this.buf.setU16(this.o + CSTATS_OFF.dfp, v, true); }
-  get ata() { return this.buf.u16(this.o + CSTATS_OFF.ata, true); }
-  set ata(v) { this.buf.setU16(this.o + CSTATS_OFF.ata, v, true); }
-  get lck() { return this.buf.u16(this.o + CSTATS_OFF.lck, true); }
-  set lck(v) { this.buf.setU16(this.o + CSTATS_OFF.lck, v, true); }
+  get atp() { return this.buf.u16(this.o + CSTATS_OFF.atp, this.be); }
+  set atp(v) { this.buf.setU16(this.o + CSTATS_OFF.atp, v, this.be); }
+  get mst() { return this.buf.u16(this.o + CSTATS_OFF.mst, this.be); }
+  set mst(v) { this.buf.setU16(this.o + CSTATS_OFF.mst, v, this.be); }
+  get evp() { return this.buf.u16(this.o + CSTATS_OFF.evp, this.be); }
+  set evp(v) { this.buf.setU16(this.o + CSTATS_OFF.evp, v, this.be); }
+  get hp() { return this.buf.u16(this.o + CSTATS_OFF.hp, this.be); }
+  set hp(v) { this.buf.setU16(this.o + CSTATS_OFF.hp, v, this.be); }
+  get dfp() { return this.buf.u16(this.o + CSTATS_OFF.dfp, this.be); }
+  set dfp(v) { this.buf.setU16(this.o + CSTATS_OFF.dfp, v, this.be); }
+  get ata() { return this.buf.u16(this.o + CSTATS_OFF.ata, this.be); }
+  set ata(v) { this.buf.setU16(this.o + CSTATS_OFF.ata, v, this.be); }
+  get lck() { return this.buf.u16(this.o + CSTATS_OFF.lck, this.be); }
+  set lck(v) { this.buf.setU16(this.o + CSTATS_OFF.lck, v, this.be); }
 
   toJSON() {
     return { atp: this.atp, mst: this.mst, evp: this.evp, hp: this.hp, dfp: this.dfp, ata: this.ata, lck: this.lck };
@@ -134,9 +142,10 @@ export class CharacterStatsView {
 }
 
 export class VisualConfigView {
-  constructor(bytes, offset) {
+  constructor(bytes, offset, isBigEndian = true) {
     this.buf = new BufferView(bytes);
     this.o = offset;
+    this.be = isBigEndian;
   }
   get name() {
     return decodeMarked(this.buf.bytes_(this.o + VISUAL_OFF.name, 0x10));
@@ -144,26 +153,26 @@ export class VisualConfigView {
   set name(str) {
     this.buf.setBytes(this.o + VISUAL_OFF.name, encodeMarked(str, 0x10, "latin1"));
   }
-  get nameColor() { return this.buf.u32(this.o + VISUAL_OFF.name_color, true); }
-  set nameColor(v) { this.buf.setU32(this.o + VISUAL_OFF.name_color, v, true); }
+  get nameColor() { return this.buf.u32(this.o + VISUAL_OFF.name_color, this.be); }
+  set nameColor(v) { this.buf.setU32(this.o + VISUAL_OFF.name_color, v, this.be); }
   get sectionId() { return this.buf.u8(this.o + VISUAL_OFF.section_id); }
   set sectionId(v) { this.buf.setU8(this.o + VISUAL_OFF.section_id, v); }
   get sectionIdName() { return SECTION_ID_NAMES[this.sectionId] ?? `unknown(${this.sectionId})`; }
   get charClass() { return this.buf.u8(this.o + VISUAL_OFF.char_class); }
   set charClass(v) { this.buf.setU8(this.o + VISUAL_OFF.char_class, v); }
   get charClassName() { return CHAR_CLASS_NAMES[this.charClass] ?? `unknown(${this.charClass})`; }
-  get classFlags() { return this.buf.u32(this.o + VISUAL_OFF.class_flags, true); }
-  set classFlags(v) { this.buf.setU32(this.o + VISUAL_OFF.class_flags, v, true); }
-  get costume() { return this.buf.u16(this.o + VISUAL_OFF.costume, true); }
-  set costume(v) { this.buf.setU16(this.o + VISUAL_OFF.costume, v, true); }
-  get skin() { return this.buf.u16(this.o + VISUAL_OFF.skin, true); }
-  set skin(v) { this.buf.setU16(this.o + VISUAL_OFF.skin, v, true); }
-  get face() { return this.buf.u16(this.o + VISUAL_OFF.face, true); }
-  set face(v) { this.buf.setU16(this.o + VISUAL_OFF.face, v, true); }
-  get head() { return this.buf.u16(this.o + VISUAL_OFF.head, true); }
-  set head(v) { this.buf.setU16(this.o + VISUAL_OFF.head, v, true); }
-  get hair() { return this.buf.u16(this.o + VISUAL_OFF.hair, true); }
-  set hair(v) { this.buf.setU16(this.o + VISUAL_OFF.hair, v, true); }
+  get classFlags() { return this.buf.u32(this.o + VISUAL_OFF.class_flags, this.be); }
+  set classFlags(v) { this.buf.setU32(this.o + VISUAL_OFF.class_flags, v, this.be); }
+  get costume() { return this.buf.u16(this.o + VISUAL_OFF.costume, this.be); }
+  set costume(v) { this.buf.setU16(this.o + VISUAL_OFF.costume, v, this.be); }
+  get skin() { return this.buf.u16(this.o + VISUAL_OFF.skin, this.be); }
+  set skin(v) { this.buf.setU16(this.o + VISUAL_OFF.skin, v, this.be); }
+  get face() { return this.buf.u16(this.o + VISUAL_OFF.face, this.be); }
+  set face(v) { this.buf.setU16(this.o + VISUAL_OFF.face, v, this.be); }
+  get head() { return this.buf.u16(this.o + VISUAL_OFF.head, this.be); }
+  set head(v) { this.buf.setU16(this.o + VISUAL_OFF.head, v, this.be); }
+  get hair() { return this.buf.u16(this.o + VISUAL_OFF.hair, this.be); }
+  set hair(v) { this.buf.setU16(this.o + VISUAL_OFF.hair, v, this.be); }
 
   toJSON() {
     return {
@@ -182,20 +191,29 @@ export class VisualConfigView {
 }
 
 export class DispDataView {
-  constructor(bytes, offset) {
+  constructor(bytes, offset, isBigEndian = true) {
     this.buf = new BufferView(bytes);
     this.o = offset;
-    this.stats = new CharacterStatsView(bytes, offset + DISP_OFF.stats + STATS_OFF.char_stats);
-    this.visual = new VisualConfigView(bytes, offset + DISP_OFF.visual);
+    this.be = isBigEndian;
+    this.stats = new CharacterStatsView(bytes, offset + DISP_OFF.stats + STATS_OFF.char_stats, isBigEndian);
+    this.visual = new VisualConfigView(bytes, offset + DISP_OFF.visual, isBigEndian);
   }
-  get esp() { return this.buf.u16(this.o + DISP_OFF.stats + STATS_OFF.esp, true); }
-  set esp(v) { this.buf.setU16(this.o + DISP_OFF.stats + STATS_OFF.esp, v, true); }
-  get level() { return this.buf.u32(this.o + DISP_OFF.stats + STATS_OFF.level, true); }
-  set level(v) { this.buf.setU32(this.o + DISP_OFF.stats + STATS_OFF.level, v, true); }
-  get experience() { return this.buf.u32(this.o + DISP_OFF.stats + STATS_OFF.experience, true); }
-  set experience(v) { this.buf.setU32(this.o + DISP_OFF.stats + STATS_OFF.experience, v, true); }
-  get meseta() { return this.buf.u32(this.o + DISP_OFF.stats + STATS_OFF.meseta, true); }
-  set meseta(v) { this.buf.setU32(this.o + DISP_OFF.stats + STATS_OFF.meseta, v, true); }
+  get esp() { return this.buf.u16(this.o + DISP_OFF.stats + STATS_OFF.esp, this.be); }
+  set esp(v) { this.buf.setU16(this.o + DISP_OFF.stats + STATS_OFF.esp, v, this.be); }
+  get level() { return this.buf.u32(this.o + DISP_OFF.stats + STATS_OFF.level, this.be); }
+  set level(v) { this.buf.setU32(this.o + DISP_OFF.stats + STATS_OFF.level, v, this.be); }
+  get experience() { return this.buf.u32(this.o + DISP_OFF.stats + STATS_OFF.experience, this.be); }
+  set experience(v) { this.buf.setU32(this.o + DISP_OFF.stats + STATS_OFF.experience, v, this.be); }
+  get meseta() { return this.buf.u32(this.o + DISP_OFF.stats + STATS_OFF.meseta, this.be); }
+  set meseta(v) { this.buf.setU32(this.o + DISP_OFF.stats + STATS_OFF.meseta, v, this.be); }
+
+  // 20 bytes, one per technique (see TECHNIQUE_NAMES in itemDetails.js) -
+  // 0xFF conventionally means "not learned". Exposed as raw bytes rather
+  // than structured getters/setters since this editor doesn't have a UI for
+  // it yet on either platform.
+  get techniqueLevelsV1() {
+    return this.buf.hex(this.o + DISP_OFF.technique_levels_v1, 0x14);
+  }
 
   toJSON() {
     return {
@@ -205,20 +223,22 @@ export class DispDataView {
       esp: this.esp,
       stats: this.stats.toJSON(),
       visual: this.visual.toJSON(),
+      techniqueLevelsV1: this.techniqueLevelsV1,
     };
   }
 }
 
 export class InventoryItemSlotView {
-  constructor(bytes, offset) {
+  constructor(bytes, offset, isBigEndian = true) {
     this.buf = new BufferView(bytes);
     this.o = offset;
+    this.be = isBigEndian;
     this.data = new ItemDataView(bytes, offset + INV_ITEM_OFF.data);
   }
   get present() { return this.buf.u8(this.o + INV_ITEM_OFF.present) !== 0; }
   set present(v) { this.buf.setU8(this.o + INV_ITEM_OFF.present, v ? 1 : 0); }
-  get flags() { return this.buf.u32(this.o + INV_ITEM_OFF.flags, true); }
-  set flags(v) { this.buf.setU32(this.o + INV_ITEM_OFF.flags, v, true); }
+  get flags() { return this.buf.u32(this.o + INV_ITEM_OFF.flags, this.be); }
+  set flags(v) { this.buf.setU32(this.o + INV_ITEM_OFF.flags, v, this.be); }
   get equipped() { return (this.flags & 8) !== 0; }
   set equipped(v) { this.flags = v ? this.flags | 8 : this.flags & ~8; }
 
@@ -250,15 +270,16 @@ export class InventoryItemSlotView {
 }
 
 export class InventoryView {
-  constructor(bytes, offset) {
+  constructor(bytes, offset, isBigEndian = true) {
     this.buf = new BufferView(bytes);
     this.o = offset;
+    this.be = isBigEndian;
   }
   get numItems() { return this.buf.u8(this.o + INV_OFF.num_items); }
   set numItems(v) { this.buf.setU8(this.o + INV_OFF.num_items, v); }
   slot(index) {
     if (index < 0 || index >= NUM_INVENTORY_ITEMS) throw new RangeError("inventory slot out of range");
-    return new InventoryItemSlotView(this.buf.bytes, this.o + INV_OFF.items + index * INVENTORY_ITEM_SIZE);
+    return new InventoryItemSlotView(this.buf.bytes, this.o + INV_OFF.items + index * INVENTORY_ITEM_SIZE, this.be);
   }
   get items() {
     return Array.from({ length: NUM_INVENTORY_ITEMS }, (_, i) => this.slot(i));

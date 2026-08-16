@@ -12,16 +12,28 @@ card) are ported directly from [fuzziqersoftware/newserv](https://github.com/fuz
 C++ source and checked byte-for-byte against real save files and newserv's
 own expected test output (see `test/`).
 
-**Dreamcast: container format + encryption verified, character fields not
-yet mapped.** The .vms container (header parsing, CRC-16 checksum) and the
+**Dreamcast: container/encryption verified, character data partially
+mapped.** The .vms container (header parsing, CRC-16 checksum) and the
 underlying stream cipher are confirmed against real files and against
 [psotool](https://github.com/p1pkin/psotool)'s independent implementation.
-But no real DC character save was available to reverse-engineer the byte
-layout *inside* a decrypted record, so the DC tab only offers a raw hex
-editor — every byte is reachable and the file re-encrypts/re-checksums
-correctly, but there's no "Level" or "Name" field yet. If you have a real DC
-character `.vms` (and know values like its level/name to check against),
-that would let this be finished properly.
+The character record's byte layout isn't documented anywhere - newserv
+doesn't implement DC `.vms` character parsing at all (it only needs the
+in-memory network-protocol structs, not this file format), and psotool only
+handles the encryption/checksum layer. `src/dcCharacter.js` reverse-engineers
+it from newserv's PC character struct instead (PC and DC share the same
+little-endian "DCPCV3" display-data format), then confirms it empirically
+against a real decrypted DC character: the visual name, a level-appropriate
+stat spread, a sensible play time, and the exact `0xA205B064` "signature"
+magic constant documented for GC's own struct all land exactly where that
+layout predicts. This currently covers the checksum, full 30-slot inventory
+(reusing the same item-decoding logic as GC - verified across weapon/armor/
+shield/mag/tool items in a real save), stats, visual config, level/
+experience/meseta, and a handful of flag/timestamp fields (see
+`bin/dump-dc-character.js`) - the region after that (likely guild card, chat
+shortcuts, and what looks like DC-specific network/mail configuration) is
+still unmapped, exposed as raw hex. The DC tab's live editor UI still only
+offers the raw hex view for now; only the JSON dump tooling uses the
+decoded struct so far.
 
 Episode III GC character files, GC Guild Card files, and PSOBB are not
 supported (different structs / different cipher).
