@@ -79,12 +79,36 @@ test("DcCharacterView fields round-trip through their setters", () => {
   assert.equal(c.playTimeSeconds, 999);
 });
 
-test("the two unmapped regions bracket exactly the guildCard span, out of 5456 total bytes", () => {
+test("the unmapped regions bracket exactly the guildCard and symbolChats spans, out of 5456 total bytes", () => {
   const c = realCharacter();
   // Mapped: checksum+inventory+disp+flags/timestamps (0-1080), guildCard
-  // (2956-3081). Everything else is exposed as the two unmapped hex blobs.
+  // (2956-3081), symbolChats (3083-4139). Everything else is raw hex.
   assert.equal(c.unmappedBeforeGuildCardHex.length, (2956 - 1080) * 2);
-  assert.equal(c.unmappedAfterGuildCardHex.length, (5456 - 3081) * 2);
+  assert.equal(c.unmappedGapAfterGuildCardHex.length, (3083 - 3081) * 2);
+  assert.equal(c.unmappedAfterSymbolChatsHex.length, (5456 - 4139) * 2);
+});
+
+test("real DC fixture: symbolChats decodes named entries with MARKED English text (the classic V1/V2 default chat-shortcut phrases)", () => {
+  const c = realCharacter();
+  assert.equal(c.symbolChats.length, 12);
+  // Slot 0 has a couple of stray non-null bytes after its name's own null
+  // terminator (real data, not a decode bug - decodeMarked only trims
+  // *trailing* nulls, same convention already used for GC's visual.name
+  // etc.), so check its text starts with "Hello" rather than equals it.
+  assert.ok(c.symbolChats[0].name.text.startsWith("Hello"));
+  assert.equal(c.symbolChats[0].name.language, "latin1");
+  const expectedNames = ["Good-bye", "Hurrah!", "Crying", "I'm angry!", "Help me!"];
+  expectedNames.forEach((name, i) => {
+    assert.equal(c.symbolChats[i + 1].name.text, name);
+  });
+
+  // Slots past the last named one are the game's own untouched defaults:
+  // no name, and every one of them shares the exact same spec bytes -
+  // real per-slot customization would vary, an untouched default wouldn't.
+  const blankSlots = c.symbolChats.slice(6);
+  for (const slot of blankSlots) assert.equal(slot.name.text, "");
+  const specs = new Set(blankSlots.map((s) => s.specHex));
+  assert.equal(specs.size, 1, "expected every blank slot to share one identical default spec");
 });
 
 test("real DC fixture: guildCard is a redundant copy of the character's own section_id/char_class/language, matching exactly", () => {

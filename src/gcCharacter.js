@@ -419,6 +419,13 @@ export class GcCharacterView {
   set deathCount(v) { this.buf.setU32(this.o + OFF.death_count, v, true); }
   get creationTimestamp() { return this.buf.u32(this.o + OFF.creation_timestamp, true); }
   set creationTimestamp(v) { this.buf.setU32(this.o + OFF.creation_timestamp, v, true); }
+  get flags() { return this.buf.u32(this.o + OFF.flags, true); }
+  set flags(v) { this.buf.setU32(this.o + OFF.flags, v, true); }
+  get signature() { return this.buf.u32(this.o + OFF.signature, true); }
+  get optionFlags() { return this.buf.u32(this.o + OFF.option_flags, true); }
+  set optionFlags(v) { this.buf.setU32(this.o + OFF.option_flags, v, true); }
+  get saveCount() { return this.buf.u32(this.o + OFF.save_count, true); }
+  set saveCount(v) { this.buf.setU32(this.o + OFF.save_count, v, true); }
 
   get autoReply() { return decodeMarked(this.buf.bytes_(this.o + OFF.auto_reply, 0xac)); }
   set autoReply(str) { this.buf.setBytes(this.o + OFF.auto_reply, encodeMarked(str, 0xac, "latin1")); }
@@ -432,6 +439,33 @@ export class GcCharacterView {
   setQuestCounter(index, v) {
     this.buf.setU32(this.o + OFF.quest_counters + index * 4, v, true);
   }
+  get questCounters() {
+    return Array.from({ length: 16 }, (_, i) => this.questCounter(i));
+  }
+
+  // Every one of these has a known offset/size (ported directly from
+  // newserv's PSOGCCharacterFile::Character, including its own genuinely
+  // "unknown_aN" placeholder fields), but no semantic decoder in this
+  // project yet - symbol_chats/shortcuts especially are known structures in
+  // newserv (SaveFileSymbolChatEntryGC/SaveFileChatShortcutEntryGC) that
+  // just haven't been ported here. Exposed as raw hex so nothing in the
+  // character struct is silently dropped from the dump.
+  get unknownA2Hex() { return this.buf.hex(this.o + OFF.unknown_a2, 0x1c); }
+  get unknownA3Hex() { return this.buf.hex(this.o + OFF.unknown_a3, 0x10); }
+  get questFlagsHex() { return this.buf.hex(this.o + OFF.quest_flags, 0x200); }
+  get symbolChatsHex() { return this.buf.hex(this.o + OFF.symbol_chats, 0x420); }
+  get shortcutsHex() { return this.buf.hex(this.o + OFF.shortcuts, 0x690); }
+  get battleRecordsHex() { return this.buf.hex(this.o + OFF.battle_records, 0x18); }
+  get unknownA4Hex() { return this.buf.hex(this.o + OFF.unknown_a4, 0x4); }
+  get challengeRecordsHex() { return this.buf.hex(this.o + OFF.challenge_records, 0x100); }
+  get techMenuShortcutsHex() { return this.buf.hex(this.o + OFF.tech_menu_shortcuts, 0x28); }
+  get choiceSearchConfigHex() { return this.buf.hex(this.o + OFF.choice_search_config, 0x18); }
+  get unknownA6Hex() { return this.buf.hex(this.o + OFF.unknown_a6, 0x10); }
+  get offlineBattleRecordsHex() { return this.buf.hex(this.o + OFF.offline_battle_records, 0x18); }
+  get unknownA7Hex() { return this.buf.hex(this.o + OFF.unknown_a7, 0x4); }
+  get unknownF6Hex() { return this.buf.hex(this.o + OFF.unknown_f6, 0x4); }
+  get unknownF7Hex() { return this.buf.hex(this.o + OFF.unknown_f7, 0x4); }
+  get unknownF8Hex() { return this.buf.hex(this.o + OFF.unknown_f8, 0x4); }
 
   get isEmpty() {
     // An all-zero timestamp/signature region is how newserv/the game
@@ -447,10 +481,34 @@ export class GcCharacterView {
       meseta: this.meseta,
       playTimeSeconds: this.playTimeSeconds,
       deathCount: this.deathCount,
+      creationTimestamp: this.creationTimestamp,
+      signature: this.signature.toString(16),
+      flags: this.flags,
+      optionFlags: this.optionFlags.toString(16),
+      saveCount: this.saveCount,
       guildCard: this.guildCard.toJSON(),
       disp: this.disp.toJSON(),
       inventory: this.inventory.toJSON(),
       bank: this.bank.toJSON(),
+      autoReply: this.autoReply,
+      infoBoard: this.infoBoard,
+      questCounters: this.questCounters,
+      unknownA2Hex: this.unknownA2Hex,
+      unknownA3Hex: this.unknownA3Hex,
+      questFlagsHex: this.questFlagsHex,
+      symbolChatsHex: this.symbolChatsHex,
+      shortcutsHex: this.shortcutsHex,
+      battleRecordsHex: this.battleRecordsHex,
+      unknownA4Hex: this.unknownA4Hex,
+      challengeRecordsHex: this.challengeRecordsHex,
+      techMenuShortcutsHex: this.techMenuShortcutsHex,
+      choiceSearchConfigHex: this.choiceSearchConfigHex,
+      unknownA6Hex: this.unknownA6Hex,
+      offlineBattleRecordsHex: this.offlineBattleRecordsHex,
+      unknownA7Hex: this.unknownA7Hex,
+      unknownF6Hex: this.unknownF6Hex,
+      unknownF7Hex: this.unknownF7Hex,
+      unknownF8Hex: this.unknownF8Hex,
     };
   }
 }

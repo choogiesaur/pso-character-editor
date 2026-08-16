@@ -10,7 +10,12 @@ The encryption, .gci container parsing, and full character struct (name,
 class, section ID, level, experience, meseta, stats, inventory, bank, guild
 card) are ported directly from [fuzziqersoftware/newserv](https://github.com/fuzziqersoftware/newserv)'s
 C++ source and checked byte-for-byte against real save files and newserv's
-own expected test output (see `test/`).
+own expected test output (see `test/`). Every field's offset and size is
+known from that source, but a handful of regions (symbol chats, chat
+shortcuts, battle/challenge records, choice search config, and a few
+genuinely-undocumented `unknown_aN` fields in newserv's own struct) don't
+have a semantic decoder in this project yet - `bin/dump-gc-character.js`'s
+JSON output includes them as raw hex rather than silently dropping them.
 
 **Dreamcast: container/encryption verified, character data partially
 mapped.** The .vms container (header parsing, CRC-16 checksum) and the
