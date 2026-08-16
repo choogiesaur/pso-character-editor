@@ -214,7 +214,14 @@ data into this repo — see those files for the path.
 
 - `src/` — platform-agnostic core (works in browser or Node): encryption,
   container parsing, struct field maps.
-- `web/` — the browser app (`index.html` / `app.js` / `style.css`).
+- `web/` — the browser app (`index.html` / `app.js` / `style.css`). A "Switch
+  to Ragol theme" button in the header swaps in `style-ragol.css` (`theme.js`
+  handles the toggle, remembered via localStorage) - a black/navy/cyan CRT
+  scanline look modeled after ragol.co.uk and forums.ragol.co.uk, layered as
+  an override on top of `style.css` rather than a separate copy of it, since
+  nearly everything already flows through that file's `--*` custom
+  properties. `style.css` itself is unmodified by this (aside from
+  positioning the new toggle button).
 - `test/` — Node test-runner tests, verified against real save files, plus
   the (scrubbed) fixture files themselves.
 - `bin/` — standalone CLI scripts: `dump-gc-character.js` and
