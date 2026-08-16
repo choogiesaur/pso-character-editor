@@ -6,6 +6,7 @@ import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encrypt
 import { loadItemNames } from "./itemSearch.js";
 import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
+import { WeaponDetailsView } from "../src/itemDetails.js";
 
 const state = {
   loadedFiles: [], // { name, bytes, sniff }
@@ -481,6 +482,23 @@ function renderBank(c) {
   return fieldset;
 }
 
+// The base item name (from the name table) plus, for S-rank weapons, their
+// player-given custom name - otherwise a weapon like "TWIN" shows the same
+// generic name everywhere and the thing that actually distinguishes one
+// S-rank weapon from another (what the player typed in) is invisible until
+// you open the item editor.
+function displayNameForSlot(slot) {
+  if (!state.itemNames) return "loading item names…";
+  const baseName = state.itemNames.get(slot.data.primaryIdentifierHex) ?? `(unrecognized: ${slot.data.primaryIdentifierHex})`;
+  if (slot.data.category === 0x00) {
+    const weapon = new WeaponDetailsView(slot.data.buf.bytes, slot.data.o);
+    if (weapon.isSRank && weapon.customName) {
+      return `${baseName} (${weapon.customName})`;
+    }
+  }
+  return baseName;
+}
+
 // Renders one inventory/bank row. Edits that only touch this row's own
 // fields (present/equipped/amount/id/data2/meseta) are applied in place.
 // Edits that change the item's *type* (search select, or typing new data1
@@ -529,9 +547,7 @@ function itemRow(index, slot, isInventorySlot) {
     openItemEditor(slot, state.itemNames, () => rebuild());
   });
   itemTd.appendChild(editItemBtn);
-  itemNameSpan.textContent = state.itemNames
-    ? (state.itemNames.get(slot.data.primaryIdentifierHex) ?? `(unrecognized: ${slot.data.primaryIdentifierHex})`)
-    : "loading item names…";
+  itemNameSpan.textContent = displayNameForSlot(slot);
 
   // data1/data2 are fully determined by whichever item is picked above (plus
   // instance-specific bytes - grind, percentages, mag stats, custom names -

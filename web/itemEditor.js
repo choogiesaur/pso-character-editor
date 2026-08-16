@@ -7,7 +7,7 @@ import { categoryForIdentifier, CATEGORIES, CATEGORY_LABELS } from "./itemSearch
 import { buildMagSection } from "./magEditor.js";
 import { buildWeaponSection, buildArmorOrShieldSection, buildUnitSection, buildToolSection } from "./itemDetailSections.js";
 import { MagStatsView } from "../src/magStats.js";
-import { WeaponDetailsView, ArmorOrShieldDetailsView, UnitDetailsView, ToolDetailsView } from "../src/itemDetails.js";
+import { WeaponDetailsView, ArmorOrShieldDetailsView, UnitDetailsView, ToolDetailsView, isSRankWeaponType } from "../src/itemDetails.js";
 
 const RESULTS_PER_GROUP = 100;
 
@@ -64,11 +64,23 @@ export function openItemEditor(slot, itemNames, onSaved) {
     const q = searchInput.value.trim().toLowerCase();
     resultsEl.innerHTML = "";
     const grouped = new Map();
+    const seenSRankFamilies = new Set();
     for (const [hex, name] of itemNames) {
       const cat = categoryForIdentifier(hex);
       if (!cat) continue;
       if (activeCategory !== "all" && cat !== activeCategory) continue;
       if (q && !name.toLowerCase().includes(q)) continue;
+      // S-rank weapons: the raw name table has one row per special-ability
+      // ID (17 of them) sharing the same base name, since that 3rd byte
+      // isn't a distinct item for these - the special ability has its own
+      // dropdown in the weapon detail section instead. Collapse to one
+      // picker entry per weapon family (picking special-ability 0, "none",
+      // as the representative), or every "TWIN" etc. would be listed 17x.
+      if (cat === "weapon" && isSRankWeaponType(parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16))) {
+        const family = hex.slice(0, 4);
+        if (seenSRankFamilies.has(family)) continue;
+        seenSRankFamilies.add(family);
+      }
       if (!grouped.has(cat)) grouped.set(cat, []);
       grouped.get(cat).push([hex, name]);
     }
@@ -108,7 +120,8 @@ export function openItemEditor(slot, itemNames, onSaved) {
 
   function renderDetails() {
     const hex = slot.data.primaryIdentifierHex;
-    currentNameEl.textContent = `Current item: ${itemNames.get(hex) ?? `(unrecognized: ${hex})`}`;
+    const baseName = itemNames.get(hex) ?? `(unrecognized: ${hex})`;
+    currentNameEl.textContent = `Current item: ${baseName}`;
     detailsContainer.innerHTML = "";
     currentSection = null;
 
@@ -117,7 +130,11 @@ export function openItemEditor(slot, itemNames, onSaved) {
     const category = slot.data.category;
 
     if (category === 0x00) {
-      currentSection = buildWeaponSection(new WeaponDetailsView(bytes, offset));
+      const weapon = new WeaponDetailsView(bytes, offset);
+      if (weapon.isSRank && weapon.customName) {
+        currentNameEl.textContent += ` (${weapon.customName})`;
+      }
+      currentSection = buildWeaponSection(weapon);
     } else if (category === 0x01) {
       const subtype = slot.data.buf.u8(offset + 1);
       currentSection = subtype === 0x03 ? buildUnitSection(new UnitDetailsView(bytes, offset)) : buildArmorOrShieldSection(new ArmorOrShieldDetailsView(bytes, offset));

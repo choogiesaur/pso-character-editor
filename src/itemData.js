@@ -1,4 +1,5 @@
 import { BufferView } from "./binary.js";
+import { isSRankWeaponType } from "./itemDetails.js";
 
 // ItemData (0x14 bytes): a 20-byte item record shared by inventory and bank
 // slots on every platform. `id` is always stored little-endian regardless of
@@ -44,8 +45,7 @@ export class ItemDataView {
   // "S-rank" weapon (a custom-named, player-rolled-stats weapon) - see
   // newserv's ItemData::is_s_rank_weapon().
   get isSRankWeapon() {
-    const t = this.buf.u8(this.o + 1);
-    return this.category === 0x00 && ((t > 0x6f && t < 0x89) || (t > 0xa4 && t < 0xaa));
+    return isSRankWeaponType(this.category, this.buf.u8(this.o + 1));
   }
 
   get isTechDisk() {

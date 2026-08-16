@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { WeaponDetailsView, ArmorOrShieldDetailsView, UnitDetailsView, ToolDetailsView } from "../src/itemDetails.js";
+import { readFileSync } from "node:fs";
+import { WeaponDetailsView, ArmorOrShieldDetailsView, UnitDetailsView, ToolDetailsView, isSRankWeaponType } from "../src/itemDetails.js";
 
 function bytesFromHex(hex, totalLen = 20) {
   const out = new Uint8Array(totalLen);
@@ -110,4 +111,40 @@ test("tool stack count round-trips", () => {
   const t = new ToolDetailsView(b, 0);
   t.stackCount = 7;
   assert.equal(t.stackCount, 7);
+});
+
+test("isSRankWeaponType matches known boundaries", () => {
+  assert.equal(isSRankWeaponType(0x00, 0x7c), true); // TWIN
+  assert.equal(isSRankWeaponType(0x00, 0x6f), false); // just below the first range
+  assert.equal(isSRankWeaponType(0x00, 0x89), false); // just above the first range
+  assert.equal(isSRankWeaponType(0x00, 0xa5), true); // inside the second range
+  assert.equal(isSRankWeaponType(0x00, 0xa4), false); // just below the second range
+  assert.equal(isSRankWeaponType(0x00, 0xaa), false); // just above the second range
+  assert.equal(isSRankWeaponType(0x00, 0x02), false); // DRAGON SLAYER - not S-rank
+  assert.equal(isSRankWeaponType(0x01, 0x7c), false); // right type byte, wrong category
+});
+
+// The item-names.json data ships one row per S-rank special-ability ID (17,
+// matching S_RANK_SPECIAL_NAMES.length) for every S-rank weapon family, all
+// sharing the same base name (e.g. 17 rows all named "TWIN") - the item
+// picker (web/itemEditor.js) has to deduplicate these or the same weapon
+// name shows up repeated many times in the list. This locks in the
+// assumption that fix depends on: that the raw data really does have
+// exactly that shape, so a future data-file update doesn't silently break it.
+test("item-names.json has one row per S-rank special ID for each S-rank weapon family", () => {
+  const names = JSON.parse(readFileSync(new URL("../web/data/item-names.json", import.meta.url)));
+  const familyCounts = new Map();
+  for (const hex of Object.keys(names)) {
+    const category = parseInt(hex.slice(0, 2), 16);
+    const type = parseInt(hex.slice(2, 4), 16);
+    if (!isSRankWeaponType(category, type)) continue;
+    const family = hex.slice(0, 4);
+    familyCounts.set(family, (familyCounts.get(family) ?? 0) + 1);
+  }
+  assert.ok(familyCounts.size > 0, "expected at least one S-rank weapon family in the data");
+  for (const [family, count] of familyCounts) {
+    assert.equal(count, 17, `family ${family} has ${count} rows, expected 17`);
+  }
+  // TWIN specifically, since it's the one verified against a real save.
+  assert.equal(familyCounts.get("007C"), 17);
 });

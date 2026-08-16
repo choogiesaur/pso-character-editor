@@ -34,6 +34,17 @@ function bswap16(v) {
   return ((v & 0xff) << 8) | ((v >> 8) & 0xff);
 }
 
+// data1[0]==0 (weapon) with data1[1] in one of two special ranges marks an
+// S-rank weapon - see newserv's ItemData::is_s_rank_weapon(). For these,
+// data1[2] is a special-ID lookup (see S_RANK_SPECIAL_NAMES) rather than a
+// distinct item variant, which is why the raw item-name table has one entry
+// per special ID (17, matching S_RANK_SPECIAL_NAMES.length) all sharing the
+// same base weapon name - callers that walk that name table (the item
+// picker) need this to deduplicate those into a single entry.
+export function isSRankWeaponType(category, type) {
+  return category === 0x00 && ((type > 0x6f && type < 0x89) || (type > 0xa4 && type < 0xaa));
+}
+
 export class WeaponDetailsView {
   constructor(bytes, offset) {
     this.buf = new BufferView(bytes);
@@ -44,8 +55,7 @@ export class WeaponDetailsView {
   // packed custom name, instead of the tier byte + percentage bonuses that
   // position holds for ordinary weapons - see ItemData::is_s_rank_weapon.
   get isSRank() {
-    const t = this.buf.u8(this.o + 1);
-    return (t > 0x6f && t < 0x89) || (t > 0xa4 && t < 0xaa);
+    return isSRankWeaponType(this.buf.u8(this.o), this.buf.u8(this.o + 1));
   }
 
   get grind() {
