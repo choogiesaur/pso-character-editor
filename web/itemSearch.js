@@ -1,3 +1,5 @@
+import { isSRankWeaponType } from "../src/itemDetails.js";
+
 let itemNamesPromise = null;
 
 // Item identifier -> name table for GC-era items (data1[0..2], 3 bytes, hex
@@ -45,6 +47,40 @@ export function categoryForIdentifier(hex) {
     default:
       return null; // meseta (0x04) and anything else isn't in the name-search list
   }
+}
+
+// Real PSO name tables have genuine cases of multiple distinct catalog items
+// sharing one display name with no other in-item field to tell them apart -
+// e.g. GC's own table names 6 different shields "Barrier" (010200, 010234,
+// 010236-010239) while their neighboring IDs each get a unique name (Core
+// Shield, Giga Shield, ...), and all 6 AGITO weapon variants (001001-001006)
+// share that one name too. S-rank weapons have the same raw-table quirk (17
+// rows per family) but already get a real disambiguator - their own custom
+// name - via decoratedItemName, so they're excluded here. For everything
+// else, this returns the set of hex identifiers whose name collides with
+// another item in the same category, so callers can show *something*
+// (their own hex ID) rather than silently presenting indistinguishable
+// choices.
+export function ambiguousNameHexes(itemNames) {
+  const categoryOf = new Map();
+  const countsByCategory = new Map();
+  for (const [hex, name] of itemNames) {
+    const cat = categoryForIdentifier(hex);
+    if (!cat) continue;
+    const category = parseInt(hex.slice(0, 2), 16);
+    const type = parseInt(hex.slice(2, 4), 16);
+    if (category === 0x00 && isSRankWeaponType(category, type)) continue;
+    categoryOf.set(hex, cat);
+    if (!countsByCategory.has(cat)) countsByCategory.set(cat, new Map());
+    const counts = countsByCategory.get(cat);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const result = new Set();
+  for (const [hex, name] of itemNames) {
+    const cat = categoryOf.get(hex);
+    if (cat && countsByCategory.get(cat).get(name) > 1) result.add(hex);
+  }
+  return result;
 }
 
 // Appends an "(S-rank)" marker (and the player's custom name, if known) to a

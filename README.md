@@ -125,6 +125,20 @@ well enough understood:
 - **Mags**: DEF/POW/DEX/MIND, synchro, IQ, color, photon blasts (with real
   names) — see `src/magStats.js`.
 
+Beyond the S-rank case above, GC's own real name table has several other
+items that share one display name with no other field to distinguish them -
+e.g. 6 different shields all named just "Barrier" (their neighboring IDs
+each get a unique name like "Core Shield"/"Giga Shield"), and all 6 AGITO
+weapon variants sharing the name "AGITO". These aren't picker duplicates or
+data errors - they're genuinely different catalog items, verified against
+GC's own name table (`web/data/item-names.json`, sourced from newserv's
+`names-v3.json`). `ambiguousNameHexes` (`web/itemSearch.js`) flags any hex
+identifier whose name collides with another item in the same category
+(S-rank weapons excluded, since those already have a real disambiguator);
+the picker, the "Current item" label, and the inventory/bank row all append
+the item's own hex ID for these (e.g. "AGITO [001003]") so a choice that
+actually matters doesn't look like an arbitrary, indistinguishable pick.
+
 The underlying `data1`/`data2` bytes are still shown, but read-only, since
 they're meant to be fully determined by the item + the fields above, not
 hand-typed hex. There's no `id` field at all: it's a transient per-item

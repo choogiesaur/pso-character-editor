@@ -3,7 +3,7 @@
 // fields (grind/percentages/custom name for weapons, DEF/EVP/slots for
 // armor & shields, modifier for units, stack count for tools, full stats
 // for mags) for whatever's currently selected.
-import { categoryForIdentifier, CATEGORIES, CATEGORY_LABELS, decoratedItemName } from "./itemSearch.js";
+import { categoryForIdentifier, CATEGORIES, CATEGORY_LABELS, decoratedItemName, ambiguousNameHexes } from "./itemSearch.js";
 import { buildMagSection } from "./magEditor.js";
 import { buildWeaponSection, buildArmorOrShieldSection, buildUnitSection, buildToolSection } from "./itemDetailSections.js";
 import { MagStatsView } from "../src/magStats.js";
@@ -12,6 +12,8 @@ import { WeaponDetailsView, ArmorOrShieldDetailsView, UnitDetailsView, ToolDetai
 const RESULTS_PER_GROUP = 100;
 
 export function openItemEditor(slot, itemNames, onSaved) {
+  const ambiguousHexes = ambiguousNameHexes(itemNames);
+
   const dialog = document.createElement("dialog");
   dialog.className = "item-dialog";
 
@@ -103,7 +105,7 @@ export function openItemEditor(slot, itemNames, onSaved) {
       for (const [hex, name, isSRank] of items.slice(0, RESULTS_PER_GROUP)) {
         const row = document.createElement("div");
         row.className = "item-picker-result";
-        row.textContent = decoratedItemName(name, { isSRank });
+        row.textContent = labelWithDisambiguator(hex, decoratedItemName(name, { isSRank }));
         row.addEventListener("click", () => selectItem(hex));
         resultsEl.appendChild(row);
       }
@@ -120,10 +122,21 @@ export function openItemEditor(slot, itemNames, onSaved) {
 
   let currentSection = null; // { element, commit } | null
 
+  // AGITO, Barrier, and several other real items share their display name
+  // with other catalog entries and have no other field to tell them apart
+  // (see ambiguousNameHexes) - append the item's own hex ID in that case, so
+  // "Current item" doesn't quietly claim to be one thing when it might be
+  // any of several. S-rank weapons get a real disambiguator instead (their
+  // player-set custom name), so they're excluded from ambiguousHexes and
+  // this suffix never doubles up with that.
+  function labelWithDisambiguator(hex, name) {
+    return ambiguousHexes.has(hex) ? `${name} [${hex}]` : name;
+  }
+
   function renderDetails() {
     const hex = slot.data.primaryIdentifierHex;
     const baseName = itemNames.get(hex) ?? `(unrecognized: ${hex})`;
-    currentNameEl.textContent = `Current item: ${baseName}`;
+    currentNameEl.textContent = `Current item: ${labelWithDisambiguator(hex, baseName)}`;
     detailsContainer.innerHTML = "";
     currentSection = null;
 
@@ -133,7 +146,8 @@ export function openItemEditor(slot, itemNames, onSaved) {
 
     if (category === 0x00) {
       const weapon = new WeaponDetailsView(bytes, offset);
-      currentNameEl.textContent = `Current item: ${decoratedItemName(baseName, { isSRank: weapon.isSRank, customName: weapon.customName })}`;
+      const decorated = decoratedItemName(baseName, { isSRank: weapon.isSRank, customName: weapon.customName });
+      currentNameEl.textContent = `Current item: ${labelWithDisambiguator(hex, decorated)}`;
       currentSection = buildWeaponSection(weapon);
     } else if (category === 0x01) {
       const subtype = slot.data.buf.u8(offset + 1);

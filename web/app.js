@@ -3,7 +3,7 @@ import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
 import { CHAR_CLASS_NAMES, SECTION_ID_NAMES } from "../src/gcCharacter.js";
 import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encryption.js";
-import { loadItemNames, decoratedItemName } from "./itemSearch.js";
+import { loadItemNames, decoratedItemName, ambiguousNameHexes } from "./itemSearch.js";
 import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
 import { WeaponDetailsView, UnitDetailsView, maxToolStackSize } from "../src/itemDetails.js";
@@ -13,11 +13,13 @@ const state = {
   gc: null, // { gci, decryptedData, round1Seed, characterFile, sourceFileName, selectedSlot, selectedSection }
   dc: null, // { vms, decryptedData, round1Seed, sourceFileName }
   itemNames: null,
+  ambiguousItemHexes: null,
   expTable: null,
 };
 
 loadItemNames().then((m) => {
   state.itemNames = m;
+  state.ambiguousItemHexes = ambiguousNameHexes(m);
   if (state.gc && (state.gc.selectedSection === "inventory" || state.gc.selectedSection === "bank")) {
     renderSectionContent();
   }
@@ -492,16 +494,22 @@ function renderBank(c) {
 // player-given custom name - otherwise a weapon like "TWIN" shows the same
 // generic name everywhere and the thing that actually distinguishes one
 // S-rank weapon from another (what the player typed in) is invisible until
-// you open the item editor.
+// you open the item editor. For the handful of non-S-rank items that share
+// a name with no other distinguishing field (see ambiguousNameHexes - e.g.
+// GC's own table names 6 different shields "Barrier" and all 6 AGITO
+// variants just "AGITO"), append the item's own hex ID instead, so the row
+// doesn't quietly claim to be one specific thing when it might be several.
 function displayNameForSlot(slot) {
   if (!slot.present) return "(empty)";
   if (!state.itemNames) return "loading item names…";
-  const baseName = state.itemNames.get(slot.data.primaryIdentifierHex) ?? `(unrecognized: ${slot.data.primaryIdentifierHex})`;
+  const hex = slot.data.primaryIdentifierHex;
+  const baseName = state.itemNames.get(hex) ?? `(unrecognized: ${hex})`;
+  let name = baseName;
   if (slot.data.category === 0x00) {
     const weapon = new WeaponDetailsView(slot.data.buf.bytes, slot.data.o);
-    return decoratedItemName(baseName, { isSRank: weapon.isSRank, customName: weapon.customName });
+    name = decoratedItemName(baseName, { isSRank: weapon.isSRank, customName: weapon.customName });
   }
-  return baseName;
+  return state.ambiguousItemHexes?.has(hex) ? `${name} [${hex}]` : name;
 }
 
 // Only tools stack past 1, and different tool types cap at different sizes
