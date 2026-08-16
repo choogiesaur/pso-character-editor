@@ -62,7 +62,13 @@ fixed table, not a formula — see `src/levelExp.js` for where that table came
 from and its confidence caveats): changing level snaps experience to that
 level's minimum, and changing experience recomputes the level.
 
-Inventory and bank item slots have an "Edit item…" button opening a dialog
+Inventory (30 slots) and bank (200 slots) always show every slot - there's no
+"number of items" field to set. A slot counts as an item once you fill it
+(via "Edit item…") and stops once you empty it ("Clear"); the actual stored
+count and packing are recomputed automatically at download time, since the
+save format requires items packed contiguously from slot 0 with no gaps.
+
+Each item slot has an "Edit item…" button opening a dialog
 (`web/itemEditor.js`) with a category-grouped, searchable picker (Weapons /
 Armor / Shields / Units / Mags / Tools) to change what the slot holds, plus
 structured fields for that item's instance-specific data where the format is
