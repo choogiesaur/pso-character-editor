@@ -1,0 +1,80 @@
+import { BufferView } from "./binary.js";
+
+// ItemData (0x14 bytes): a 20-byte item record shared by inventory and bank
+// slots on every platform. `id` is always stored little-endian regardless of
+// the container's overall endianness; `data1`/`data2` are raw byte blocks
+// whose interpretation depends on item category (weapon/armor/unit/mag/tool/
+// meseta) - see newserv's src/ItemData.hh for the full decode table. This
+// editor exposes them as raw hex plus a couple of generically-safe fields
+// (meseta amount, equip flag lives one level up in the inventory slot).
+export const ITEM_DATA_SIZE = 0x14;
+
+export class ItemDataView {
+  constructor(bytes, offset) {
+    this.buf = new BufferView(bytes);
+    this.o = offset;
+  }
+
+  get data1Hex() {
+    return this.buf.hex(this.o, 12);
+  }
+  set data1Hex(hex) {
+    this.buf.setHex(this.o, 12, hex);
+  }
+
+  get id() {
+    return this.buf.u32(this.o + 12, false);
+  }
+  set id(v) {
+    this.buf.setU32(this.o + 12, v, false);
+  }
+
+  get data2Hex() {
+    return this.buf.hex(this.o + 16, 4);
+  }
+  set data2Hex(hex) {
+    this.buf.setHex(this.o + 16, 4, hex);
+  }
+
+  get category() {
+    return this.buf.u8(this.o);
+  }
+
+  // The first 3 bytes of data1 (category/type/variant) identify an item's
+  // "kind" independent of its instance-specific data (grind, percentages,
+  // mag stats, etc.) - this is what newserv's item name tables key on.
+  get primaryIdentifierHex() {
+    return this.buf.hex(this.o, 3).toUpperCase();
+  }
+
+  // Resets this slot to a fresh, unmodified item of the given kind: zeroes
+  // data1/data2 (clearing any grind/percentages/mag-stats from whatever was
+  // there before) and sets the 3-byte identifier. `id` is left untouched.
+  setItemByPrimaryIdentifier(hex) {
+    this.buf.setHex(this.o, 12, "000000000000000000000000");
+    this.buf.setHex(this.o + 16, 4, "00000000");
+    this.buf.setHex(this.o, 3, hex);
+  }
+
+  get isMeseta() {
+    return this.category === 0x04;
+  }
+
+  get meseta() {
+    return this.isMeseta ? this.buf.u32(this.o + 16, false) : null;
+  }
+  set meseta(v) {
+    if (!this.isMeseta) throw new Error("not a meseta item");
+    this.buf.setU32(this.o + 16, v, false);
+  }
+
+  toJSON() {
+    return {
+      data1: this.data1Hex,
+      primaryIdentifier: this.primaryIdentifierHex,
+      id: this.id,
+      data2: this.data2Hex,
+      meseta: this.meseta,
+    };
+  }
+}

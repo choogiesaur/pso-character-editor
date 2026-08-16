@@ -1,0 +1,395 @@
+import { BufferView } from "./binary.js";
+import { decodeMarked, encodeMarked, decodeAscii, encodeAscii } from "./text.js";
+import { ItemDataView } from "./itemData.js";
+
+// Field layout for PSOGCCharacterFile and PSOGCCharacterFile::Character, as
+// documented in newserv's src/SaveFileFormats.hh, src/PlayerInventory.hh and
+// src/PlayerSubordinates.hh (fuzziqersoftware/newserv). All multi-byte
+// integers in this file are big-endian, since this is the GameCube layout.
+// Offsets below are relative to the start of the structure named in the
+// section header.
+
+export const CHARACTER_SIZE = 0x2798;
+export const CHARACTER_FILE_SIZE = 0x1156c;
+const NUM_CHARACTER_SLOTS = 7;
+const CHARACTERS_OFFSET = 4;
+
+const INVENTORY_ITEM_SIZE = 0x1c;
+const NUM_INVENTORY_ITEMS = 30;
+const BANK_ITEM_SIZE = 0x18;
+const NUM_BANK_ITEMS = 200;
+
+// Offsets within Character (0x2798 bytes total)
+const OFF = {
+  inventory: 0x0000,
+  disp: 0x034c,
+  flags: 0x041c,
+  creation_timestamp: 0x0420,
+  signature: 0x0424,
+  play_time_seconds: 0x0428,
+  option_flags: 0x042c,
+  save_count: 0x0430,
+  unknown_a2: 0x0434, // 0x1C
+  unknown_a3: 0x0450, // 0x10
+  quest_flags: 0x0460, // 0x200
+  death_count: 0x0660,
+  bank: 0x0664, // 0x12C8
+  guild_card: 0x192c, // 0x90
+  symbol_chats: 0x19bc, // 0x420
+  shortcuts: 0x1ddc, // 0x690
+  auto_reply: 0x246c, // 0xAC, MARKED text
+  info_board: 0x2518, // 0xAC, MARKED text
+  battle_records: 0x25c4, // 0x18
+  unknown_a4: 0x25dc, // 0x4
+  challenge_records: 0x25e0, // 0x100
+  tech_menu_shortcuts: 0x26e0, // 0x28
+  choice_search_config: 0x2708, // 0x18
+  unknown_a6: 0x2720, // 0x10
+  quest_counters: 0x2730, // 0x40 (16 x u32)
+  offline_battle_records: 0x2770, // 0x18
+  unknown_a7: 0x2788, // 0x4
+  unknown_f6: 0x278c,
+  unknown_f7: 0x2790,
+  unknown_f8: 0x2794,
+};
+
+// Offsets within PlayerInventoryT (0x34C bytes)
+const INV_OFF = { num_items: 0, hp_from_materials: 1, tp_from_materials: 2, language: 3, items: 4 };
+// Offsets within PlayerInventoryItemT (0x1C bytes)
+const INV_ITEM_OFF = { present: 0, unknown_a1: 1, extension_data1: 2, extension_data2: 3, flags: 4, data: 8 };
+
+// Offsets within PlayerDispDataDCPCV3T (0xD0 bytes)
+const DISP_OFF = { stats: 0x00, visual: 0x24, config: 0x74, technique_levels_v1: 0xbc };
+// Offsets within PlayerStatsT (0x24 bytes)
+const STATS_OFF = { char_stats: 0, esp: 0x0e, height: 0x10, unknown_a3: 0x14, level: 0x18, experience: 0x1c, meseta: 0x20 };
+// Offsets within CharacterStatsT (0x0E bytes)
+const CSTATS_OFF = { atp: 0, mst: 2, evp: 4, hp: 6, dfp: 8, ata: 0x0a, lck: 0x0c };
+// Offsets within PlayerVisualConfigT (0x50 bytes)
+const VISUAL_OFF = {
+  name: 0x00, // 0x10, MARKED
+  unknown_a2: 0x10, // 8
+  name_color: 0x18,
+  extra_model: 0x1c,
+  unused: 0x1d, // 0xF
+  name_color_checksum: 0x2c,
+  section_id: 0x30,
+  char_class: 0x31,
+  validation_flags: 0x32,
+  version: 0x33,
+  class_flags: 0x34,
+  costume: 0x38,
+  skin: 0x3a,
+  face: 0x3c,
+  head: 0x3e,
+  hair: 0x40,
+  hair_r: 0x42,
+  hair_g: 0x44,
+  hair_b: 0x46,
+  proportion_x: 0x48,
+  proportion_y: 0x4c,
+};
+
+// Offsets within PlayerBankT (0x12C8 bytes)
+const BANK_OFF = { num_items: 0, meseta: 4, items: 8 };
+// Offsets within PlayerBankItemT (0x18 bytes)
+const BANK_ITEM_OFF = { data: 0, amount: 0x14, present: 0x16 };
+
+// Offsets within GuildCardGCT (0x90 bytes)
+const GC_OFF = { player_tag: 0, guild_card_number: 4, name: 8, description: 0x20, present: 0x8c, language: 0x8d, section_id: 0x8e, char_class: 0x8f };
+
+export const CHAR_CLASS_NAMES = [
+  "HUmar", "HUnewearl", "HUcast", "RAmar", "RAcast", "RAcaseal",
+  "FOmarl", "FOnewm", "FOnewearl", "HUcaseal", "FOmar", "RAmarl",
+];
+
+export const SECTION_ID_NAMES = [
+  "Viridia", "Greenill", "Skyly", "Bluefull", "Purplenum",
+  "Pinkal", "Redria", "Oran", "Yellowboze", "Whitill",
+];
+
+export class CharacterStatsView {
+  constructor(bytes, offset) {
+    this.buf = new BufferView(bytes);
+    this.o = offset;
+  }
+  get atp() { return this.buf.u16(this.o + CSTATS_OFF.atp, true); }
+  set atp(v) { this.buf.setU16(this.o + CSTATS_OFF.atp, v, true); }
+  get mst() { return this.buf.u16(this.o + CSTATS_OFF.mst, true); }
+  set mst(v) { this.buf.setU16(this.o + CSTATS_OFF.mst, v, true); }
+  get evp() { return this.buf.u16(this.o + CSTATS_OFF.evp, true); }
+  set evp(v) { this.buf.setU16(this.o + CSTATS_OFF.evp, v, true); }
+  get hp() { return this.buf.u16(this.o + CSTATS_OFF.hp, true); }
+  set hp(v) { this.buf.setU16(this.o + CSTATS_OFF.hp, v, true); }
+  get dfp() { return this.buf.u16(this.o + CSTATS_OFF.dfp, true); }
+  set dfp(v) { this.buf.setU16(this.o + CSTATS_OFF.dfp, v, true); }
+  get ata() { return this.buf.u16(this.o + CSTATS_OFF.ata, true); }
+  set ata(v) { this.buf.setU16(this.o + CSTATS_OFF.ata, v, true); }
+  get lck() { return this.buf.u16(this.o + CSTATS_OFF.lck, true); }
+  set lck(v) { this.buf.setU16(this.o + CSTATS_OFF.lck, v, true); }
+
+  toJSON() {
+    return { atp: this.atp, mst: this.mst, evp: this.evp, hp: this.hp, dfp: this.dfp, ata: this.ata, lck: this.lck };
+  }
+}
+
+export class VisualConfigView {
+  constructor(bytes, offset) {
+    this.buf = new BufferView(bytes);
+    this.o = offset;
+  }
+  get name() {
+    return decodeMarked(this.buf.bytes_(this.o + VISUAL_OFF.name, 0x10));
+  }
+  set name(str) {
+    this.buf.setBytes(this.o + VISUAL_OFF.name, encodeMarked(str, 0x10, "latin1"));
+  }
+  get nameColor() { return this.buf.u32(this.o + VISUAL_OFF.name_color, true); }
+  set nameColor(v) { this.buf.setU32(this.o + VISUAL_OFF.name_color, v, true); }
+  get sectionId() { return this.buf.u8(this.o + VISUAL_OFF.section_id); }
+  set sectionId(v) { this.buf.setU8(this.o + VISUAL_OFF.section_id, v); }
+  get sectionIdName() { return SECTION_ID_NAMES[this.sectionId] ?? `unknown(${this.sectionId})`; }
+  get charClass() { return this.buf.u8(this.o + VISUAL_OFF.char_class); }
+  set charClass(v) { this.buf.setU8(this.o + VISUAL_OFF.char_class, v); }
+  get charClassName() { return CHAR_CLASS_NAMES[this.charClass] ?? `unknown(${this.charClass})`; }
+  get classFlags() { return this.buf.u32(this.o + VISUAL_OFF.class_flags, true); }
+  set classFlags(v) { this.buf.setU32(this.o + VISUAL_OFF.class_flags, v, true); }
+  get costume() { return this.buf.u16(this.o + VISUAL_OFF.costume, true); }
+  set costume(v) { this.buf.setU16(this.o + VISUAL_OFF.costume, v, true); }
+  get skin() { return this.buf.u16(this.o + VISUAL_OFF.skin, true); }
+  set skin(v) { this.buf.setU16(this.o + VISUAL_OFF.skin, v, true); }
+  get face() { return this.buf.u16(this.o + VISUAL_OFF.face, true); }
+  set face(v) { this.buf.setU16(this.o + VISUAL_OFF.face, v, true); }
+  get head() { return this.buf.u16(this.o + VISUAL_OFF.head, true); }
+  set head(v) { this.buf.setU16(this.o + VISUAL_OFF.head, v, true); }
+  get hair() { return this.buf.u16(this.o + VISUAL_OFF.hair, true); }
+  set hair(v) { this.buf.setU16(this.o + VISUAL_OFF.hair, v, true); }
+
+  toJSON() {
+    return {
+      name: this.name,
+      nameColor: this.nameColor.toString(16),
+      sectionId: this.sectionId,
+      charClass: this.charClass,
+      charClassName: this.charClassName,
+      costume: this.costume,
+      skin: this.skin,
+      face: this.face,
+      head: this.head,
+      hair: this.hair,
+    };
+  }
+}
+
+export class DispDataView {
+  constructor(bytes, offset) {
+    this.buf = new BufferView(bytes);
+    this.o = offset;
+    this.stats = new CharacterStatsView(bytes, offset + DISP_OFF.stats + STATS_OFF.char_stats);
+    this.visual = new VisualConfigView(bytes, offset + DISP_OFF.visual);
+  }
+  get esp() { return this.buf.u16(this.o + DISP_OFF.stats + STATS_OFF.esp, true); }
+  set esp(v) { this.buf.setU16(this.o + DISP_OFF.stats + STATS_OFF.esp, v, true); }
+  get level() { return this.buf.u32(this.o + DISP_OFF.stats + STATS_OFF.level, true); }
+  set level(v) { this.buf.setU32(this.o + DISP_OFF.stats + STATS_OFF.level, v, true); }
+  get experience() { return this.buf.u32(this.o + DISP_OFF.stats + STATS_OFF.experience, true); }
+  set experience(v) { this.buf.setU32(this.o + DISP_OFF.stats + STATS_OFF.experience, v, true); }
+  get meseta() { return this.buf.u32(this.o + DISP_OFF.stats + STATS_OFF.meseta, true); }
+  set meseta(v) { this.buf.setU32(this.o + DISP_OFF.stats + STATS_OFF.meseta, v, true); }
+
+  toJSON() {
+    return {
+      level: this.level,
+      experience: this.experience,
+      meseta: this.meseta,
+      esp: this.esp,
+      stats: this.stats.toJSON(),
+      visual: this.visual.toJSON(),
+    };
+  }
+}
+
+export class InventoryItemSlotView {
+  constructor(bytes, offset) {
+    this.buf = new BufferView(bytes);
+    this.o = offset;
+    this.data = new ItemDataView(bytes, offset + INV_ITEM_OFF.data);
+  }
+  get present() { return this.buf.u8(this.o + INV_ITEM_OFF.present) !== 0; }
+  set present(v) { this.buf.setU8(this.o + INV_ITEM_OFF.present, v ? 1 : 0); }
+  get flags() { return this.buf.u32(this.o + INV_ITEM_OFF.flags, true); }
+  set flags(v) { this.buf.setU32(this.o + INV_ITEM_OFF.flags, v, true); }
+  get equipped() { return (this.flags & 8) !== 0; }
+  set equipped(v) { this.flags = v ? this.flags | 8 : this.flags & ~8; }
+
+  toJSON() {
+    return { present: this.present, equipped: this.equipped, item: this.data.toJSON() };
+  }
+}
+
+export class InventoryView {
+  constructor(bytes, offset) {
+    this.buf = new BufferView(bytes);
+    this.o = offset;
+  }
+  get numItems() { return this.buf.u8(this.o + INV_OFF.num_items); }
+  set numItems(v) { this.buf.setU8(this.o + INV_OFF.num_items, v); }
+  slot(index) {
+    if (index < 0 || index >= NUM_INVENTORY_ITEMS) throw new RangeError("inventory slot out of range");
+    return new InventoryItemSlotView(this.buf.bytes, this.o + INV_OFF.items + index * INVENTORY_ITEM_SIZE);
+  }
+  get items() {
+    return Array.from({ length: NUM_INVENTORY_ITEMS }, (_, i) => this.slot(i));
+  }
+  toJSON() {
+    return { numItems: this.numItems, items: this.items.slice(0, this.numItems).map((s) => s.toJSON()) };
+  }
+}
+
+export class BankItemSlotView {
+  constructor(bytes, offset) {
+    this.buf = new BufferView(bytes);
+    this.o = offset;
+    this.data = new ItemDataView(bytes, offset + BANK_ITEM_OFF.data);
+  }
+  get amount() { return this.buf.u16(this.o + BANK_ITEM_OFF.amount, true); }
+  set amount(v) { this.buf.setU16(this.o + BANK_ITEM_OFF.amount, v, true); }
+  get present() { return this.buf.u16(this.o + BANK_ITEM_OFF.present, true) !== 0; }
+  set present(v) { this.buf.setU16(this.o + BANK_ITEM_OFF.present, v ? 1 : 0, true); }
+
+  toJSON() {
+    return { present: this.present, amount: this.amount, item: this.data.toJSON() };
+  }
+}
+
+export class BankView {
+  constructor(bytes, offset) {
+    this.buf = new BufferView(bytes);
+    this.o = offset;
+  }
+  get numItems() { return this.buf.u32(this.o + BANK_OFF.num_items, true); }
+  set numItems(v) { this.buf.setU32(this.o + BANK_OFF.num_items, v, true); }
+  get meseta() { return this.buf.u32(this.o + BANK_OFF.meseta, true); }
+  set meseta(v) { this.buf.setU32(this.o + BANK_OFF.meseta, v, true); }
+  slot(index) {
+    if (index < 0 || index >= NUM_BANK_ITEMS) throw new RangeError("bank slot out of range");
+    return new BankItemSlotView(this.buf.bytes, this.o + BANK_OFF.items + index * BANK_ITEM_SIZE);
+  }
+  get items() {
+    return Array.from({ length: NUM_BANK_ITEMS }, (_, i) => this.slot(i));
+  }
+  toJSON() {
+    return { numItems: this.numItems, meseta: this.meseta, items: this.items.slice(0, this.numItems).map((s) => s.toJSON()) };
+  }
+}
+
+export class GuildCardView {
+  constructor(bytes, offset) {
+    this.buf = new BufferView(bytes);
+    this.o = offset;
+  }
+  get guildCardNumber() { return this.buf.u32(this.o + GC_OFF.guild_card_number, true); }
+  set guildCardNumber(v) { this.buf.setU32(this.o + GC_OFF.guild_card_number, v, true); }
+  get name() { return decodeAscii(this.buf.bytes_(this.o + GC_OFF.name, 0x18)); }
+  set name(str) { this.buf.setBytes(this.o + GC_OFF.name, encodeAscii(str, 0x18)); }
+  get sectionId() { return this.buf.u8(this.o + GC_OFF.section_id); }
+  set sectionId(v) { this.buf.setU8(this.o + GC_OFF.section_id, v); }
+  get charClass() { return this.buf.u8(this.o + GC_OFF.char_class); }
+  set charClass(v) { this.buf.setU8(this.o + GC_OFF.char_class, v); }
+
+  toJSON() {
+    return { guildCardNumber: this.guildCardNumber, name: this.name, sectionId: this.sectionId, charClass: this.charClass };
+  }
+}
+
+export class GcCharacterView {
+  constructor(bytes, offset) {
+    this.buf = new BufferView(bytes);
+    this.o = offset;
+    this.inventory = new InventoryView(bytes, offset + OFF.inventory);
+    this.disp = new DispDataView(bytes, offset + OFF.disp);
+    this.bank = new BankView(bytes, offset + OFF.bank);
+    this.guildCard = new GuildCardView(bytes, offset + OFF.guild_card);
+  }
+
+  get name() { return this.disp.visual.name; }
+  set name(v) { this.disp.visual.name = v; }
+  get level() { return this.disp.level; }
+  set level(v) { this.disp.level = v; }
+  get meseta() { return this.disp.meseta; }
+  set meseta(v) { this.disp.meseta = v; }
+
+  get playTimeSeconds() { return this.buf.u32(this.o + OFF.play_time_seconds, true); }
+  set playTimeSeconds(v) { this.buf.setU32(this.o + OFF.play_time_seconds, v, true); }
+  get deathCount() { return this.buf.u32(this.o + OFF.death_count, true); }
+  set deathCount(v) { this.buf.setU32(this.o + OFF.death_count, v, true); }
+  get creationTimestamp() { return this.buf.u32(this.o + OFF.creation_timestamp, true); }
+  set creationTimestamp(v) { this.buf.setU32(this.o + OFF.creation_timestamp, v, true); }
+
+  get autoReply() { return decodeMarked(this.buf.bytes_(this.o + OFF.auto_reply, 0xac)); }
+  set autoReply(str) { this.buf.setBytes(this.o + OFF.auto_reply, encodeMarked(str, 0xac, "latin1")); }
+  get infoBoard() { return decodeMarked(this.buf.bytes_(this.o + OFF.info_board, 0xac)); }
+  set infoBoard(str) { this.buf.setBytes(this.o + OFF.info_board, encodeMarked(str, 0xac, "latin1")); }
+
+  questCounter(index) {
+    if (index < 0 || index >= 16) throw new RangeError("quest counter index out of range");
+    return this.buf.u32(this.o + OFF.quest_counters + index * 4, true);
+  }
+  setQuestCounter(index, v) {
+    this.buf.setU32(this.o + OFF.quest_counters + index * 4, v, true);
+  }
+
+  get isEmpty() {
+    // An all-zero timestamp/signature region is how newserv/the game
+    // distinguishes an unused character slot.
+    return this.buf.u32(this.o + OFF.signature, true) === 0;
+  }
+
+  toJSON() {
+    if (this.isEmpty) return { empty: true };
+    return {
+      name: this.name,
+      level: this.level,
+      meseta: this.meseta,
+      playTimeSeconds: this.playTimeSeconds,
+      deathCount: this.deathCount,
+      guildCard: this.guildCard.toJSON(),
+      disp: this.disp.toJSON(),
+      inventory: this.inventory.toJSON(),
+      bank: this.bank.toJSON(),
+    };
+  }
+}
+
+export class GcCharacterFileView {
+  constructor(bytes) {
+    if (bytes.length !== CHARACTER_FILE_SIZE) {
+      throw new Error(`expected ${CHARACTER_FILE_SIZE} bytes for a GC character file, got ${bytes.length}`);
+    }
+    this.buf = new BufferView(bytes);
+  }
+
+  get checksum() { return this.buf.u32(0, true); }
+  set checksum(v) { this.buf.setU32(0, v, true); }
+
+  character(index) {
+    if (index < 0 || index >= NUM_CHARACTER_SLOTS) throw new RangeError("character slot out of range");
+    return new GcCharacterView(this.buf.bytes, CHARACTERS_OFFSET + index * CHARACTER_SIZE);
+  }
+  get characters() {
+    return Array.from({ length: NUM_CHARACTER_SLOTS }, (_, i) => this.character(i));
+  }
+
+  get serialNumber() { return decodeAscii(this.buf.bytes_(0x1152c, 0x10)); }
+  set serialNumber(v) { this.buf.setBytes(0x1152c, encodeAscii(v, 0x10)); }
+  get accessKey() { return decodeAscii(this.buf.bytes_(0x1153c, 0x10)); }
+  set accessKey(v) { this.buf.setBytes(0x1153c, encodeAscii(v, 0x10)); }
+  get password() { return decodeAscii(this.buf.bytes_(0x1154c, 0x10)); }
+  set password(v) { this.buf.setBytes(0x1154c, encodeAscii(v, 0x10)); }
+
+  toJSON() {
+    return {
+      serialNumber: this.serialNumber,
+      characters: this.characters.map((c) => c.toJSON()),
+    };
+  }
+}

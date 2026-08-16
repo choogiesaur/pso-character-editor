@@ -1,0 +1,13 @@
+{
+  "name": "pso-save-editor",
+  "version": "0.1.0",
+  "description": "Editor for Phantasy Star Online GameCube (.gci) and Dreamcast (.vms) save files",
+  "type": "module",
+  "bin": {
+    "pso-save": "./bin/cli.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT"
+}

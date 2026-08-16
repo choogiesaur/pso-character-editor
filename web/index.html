@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PSO Save Editor</title>
+<link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+<header>
+  <h1>PSO Save Editor</h1>
+  <p class="subtitle">Edit Phantasy Star Online GameCube (.gci) and Dreamcast (.vms) save files, entirely in your browser. Nothing is uploaded anywhere.</p>
+</header>
+
+<main>
+  <section id="upload-panel" class="panel">
+    <h2>Load save files</h2>
+    <p class="hint">
+      Drop your save file(s) here — GameCube and Dreamcast are detected automatically. On GC, drop both the
+      <strong>system</strong> file (unencrypted; supplies the encryption seed) and the <strong>character</strong>
+      file together, or drop just the character file and enter its seed below.
+    </p>
+    <div id="drop-zone" class="drop-zone" tabindex="0">
+      <span>Drag files here, or click to choose</span>
+      <input type="file" id="file-input" multiple hidden />
+    </div>
+    <div id="loaded-files-list" class="loaded-files"></div>
+    <div id="seed-row" class="file-row" hidden>
+      <label>Round-1 seed / serial number (hex)
+        <input type="text" id="seed-override" placeholder="e.g. 1705B11E" />
+      </label>
+    </div>
+    <p id="load-status" class="status"></p>
+    <p id="load-error" class="error"></p>
+  </section>
+
+  <section id="gc-editor" class="editor" hidden>
+    <div id="char-tabs" class="char-tabs"></div>
+    <div class="editor-body">
+      <nav id="section-tabs" class="vertical-tabs">
+        <button class="vtab active" data-section="details">Details</button>
+        <button class="vtab" data-section="inventory">Inventory</button>
+        <button class="vtab" data-section="bank">Bank</button>
+      </nav>
+      <div id="section-content" class="section-content"></div>
+    </div>
+    <button id="gc-download-button">Download edited .gci</button>
+  </section>
+
+  <section id="dc-editor" class="editor" hidden>
+    <p class="hint warning">
+      Field offsets for DC character data aren't confirmed yet, so this is a byte-level editor: every byte is
+      editable and the file re-encrypts and checksums correctly, but there's no Details/Inventory/Bank breakdown.
+    </p>
+    <div id="dc-hex-grid" class="hex-grid"></div>
+    <button id="dc-download-button">Download edited .vms</button>
+  </section>
+</main>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

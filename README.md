@@ -1,0 +1,83 @@
+# PSO Save Editor
+
+A browser-based editor for Phantasy Star Online save files. Everything runs
+client-side — no file is ever uploaded anywhere.
+
+## Status
+
+**GameCube (Episode I & II character files): fully supported and verified.**
+The encryption, .gci container parsing, and full character struct (name,
+class, section ID, level, experience, meseta, stats, inventory, bank, guild
+card) are ported directly from [fuzziqersoftware/newserv](https://github.com/fuzziqersoftware/newserv)'s
+C++ source and checked byte-for-byte against real save files and newserv's
+own expected test output (see `test/`).
+
+**Dreamcast: container format + encryption verified, character fields not
+yet mapped.** The .vms container (header parsing, CRC-16 checksum) and the
+underlying stream cipher are confirmed against real files and against
+[psotool](https://github.com/p1pkin/psotool)'s independent implementation.
+But no real DC character save was available to reverse-engineer the byte
+layout *inside* a decrypted record, so the DC tab only offers a raw hex
+editor — every byte is reachable and the file re-encrypts/re-checksums
+correctly, but there's no "Level" or "Name" field yet. If you have a real DC
+character `.vms` (and know values like its level/name to check against),
+that would let this be finished properly.
+
+Episode III GC character files, GC Guild Card files, and PSOBB are not
+supported (different structs / different cipher).
+
+## Running it
+
+This is a plain set of ES modules with no build step, but browsers block
+`file://` module imports, so serve the directory over HTTP. Serve from the
+**project root**, not `web/` — `web/app.js` imports from `../src/`, which is
+outside `web/` and most static servers (including Python's) refuse to serve
+paths that traverse above the directory they were started in:
+
+```sh
+python3 -m http.server 8000
+# or: npx serve .
+```
+
+Then open `http://localhost:8000/web/`.
+
+## Usage
+
+Drop your save file(s) onto the page — GameCube vs. Dreamcast, and which
+role each GC file plays (system/character/guild card), are all detected
+automatically from file contents, not extension.
+
+PSO GC stores three separate files per memory card slot: a **system** file
+(unencrypted; holds the encryption seed), a **character** file, and a guild
+card file. Drop the system file and the character file together and it
+decrypts automatically; if you only have the character file, enter its
+round-1 seed as hex instead.
+
+Once a GC character file loads: a horizontal tab strip across the top
+switches between the 7 character slots, and a vertical tab list (Details /
+Inventory / Bank) switches sections for the selected character. Inventory
+and bank item slots have a searchable item-name dropdown (matched against
+newserv's item name table) alongside the raw data1/id/data2 hex fields for
+anything the name search doesn't cover (grinds, percentages, mag stats).
+
+Dreamcast needs its seed/serial number entered manually (see Status above
+for why) and shows a raw hex editor instead of the structured GC view.
+
+## Running the test suite
+
+Requires Node.js (18+):
+
+```sh
+npm test
+```
+
+The tests read real fixture `.gci`/`.vms` files that ship inside the
+`newserv` checkout this was developed against (see `test/*.test.js` for the
+path) rather than duplicating copyrighted save data into this repo.
+
+## Layout
+
+- `src/` — platform-agnostic core (works in browser or Node): encryption,
+  container parsing, struct field maps.
+- `web/` — the browser app (`index.html` / `app.js` / `style.css`).
+- `test/` — Node test-runner tests, verified against real save files.
