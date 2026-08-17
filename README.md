@@ -91,8 +91,11 @@ decrypts automatically; if you only have the character file, enter its
 round-1 seed as hex instead.
 
 Once a GC character file loads: a horizontal tab strip across the top
-switches between the 7 character slots, and a vertical tab list (Details /
-Inventory / Bank) switches sections for the selected character.
+switches between the 4 character slots (the character-file container has
+physical room for 7, matching the struct newserv shares across platforms,
+but GC itself only ever shows/uses 4 per memory card block), and a vertical
+tab list (Details / Inventory / Bank) switches sections for the selected
+character.
 
 Level and experience are linked (PSO's level-up thresholds come from a
 fixed table, not a formula — see `src/levelExp.js` for where that table came

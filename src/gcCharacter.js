@@ -12,7 +12,15 @@ import { ToolDetailsView, maxToolStackSize } from "./itemDetails.js";
 
 export const CHARACTER_SIZE = 0x2798;
 export const CHARACTER_FILE_SIZE = 0x1156c;
-const NUM_CHARACTER_SLOTS = 7;
+// The character-file container has physical room for 7 character structs
+// (matching the shared struct newserv uses across platforms), but PSO GC
+// itself only ever shows/uses 4 character slots per memory card block -
+// confirmed empirically across every real GC save examined so far, where
+// slots 4-6 are always empty (signature field zero). Capped here rather
+// than left at 7 so the live editor's tab strip and the JSON dump both
+// reflect what GC actually supports, instead of exposing 3 slots the game
+// itself never populates.
+const NUM_CHARACTER_SLOTS = 4;
 const CHARACTERS_OFFSET = 4;
 
 const INVENTORY_ITEM_SIZE = 0x1c;
