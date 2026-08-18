@@ -27,7 +27,7 @@ loadItemNames().then((m) => {
   if (state.gc && (state.gc.selectedSection === "inventory" || state.gc.selectedSection === "bank")) {
     renderSectionContent();
   }
-  if (state.dc && state.dc.selectedSection === "inventory") {
+  if (state.dc && (state.dc.selectedSection === "inventory" || state.dc.selectedSection === "bank")) {
     renderDcSectionContent();
   }
 });
@@ -567,7 +567,7 @@ function addItemButton(allSlots, c) {
   btn.disabled = !freeSlot || !state.itemNames;
   if (freeSlot) {
     btn.addEventListener("click", () => {
-      openItemEditor(freeSlot, state.itemNames, state.dcItemNames, () => refreshCurrentSection());
+      openItemEditor(freeSlot, state.itemNames, state.dcItemNames, () => refreshCurrentSection(), !!state.dc);
     });
   }
   return btn;
@@ -636,20 +636,26 @@ function renderBank(c) {
 // table has one single generic "<TECH-DISK>" row for all of them, so this
 // decodes the actual technique/level from the item's own instance data
 // instead (see TechDiskDetailsView).
+// DC's real item catalog has diverged from GC's in places (e.g. "Hit
+// Material" only exists pre-GC, which shifts every Material hex after it),
+// so a DC item's raw hex can collide with an unrelated GC entry - always
+// look DC items up in the DC-era table, not GC's, or they can silently
+// resolve to the wrong name instead of just being unrecognized.
 function displayNameForSlot(slot) {
   if (!slot.present) return "(empty)";
-  if (!state.itemNames) return "loading item names…";
+  const table = state.dc ? state.dcItemNames : state.itemNames;
+  if (!table) return "loading item names…";
   const hex = slot.data.primaryIdentifierHex;
   if (slot.data.isTechDisk) {
     return techDiskDescription(new TechDiskDetailsView(slot.data.buf.bytes, slot.data.o));
   }
-  const baseName = state.itemNames.get(hex) ?? `(unrecognized: ${hex})`;
+  const baseName = table.get(hex) ?? `(unrecognized: ${hex})`;
   let name = baseName;
   if (slot.data.category === 0x00) {
     const weapon = new WeaponDetailsView(slot.data.buf.bytes, slot.data.o);
     name = decoratedItemName(baseName, { isSRank: weapon.isSRank, customName: weapon.customName });
   }
-  return state.ambiguousItemHexes?.has(hex) ? `${name}${ambiguousNameSuffix(hex)}` : name;
+  return !state.dc && state.ambiguousItemHexes?.has(hex) ? `${name}${ambiguousNameSuffix(hex)}` : name;
 }
 
 // Only tools stack past 1, and different tool types cap at different sizes
@@ -802,7 +808,7 @@ function itemRow(index, slot, isInventorySlot, c) {
   const editItemBtn = iconButton("Edit item", EDIT_ICON_SVG);
   editItemBtn.disabled = !state.itemNames;
   editItemBtn.addEventListener("click", () => {
-    openItemEditor(slot, state.itemNames, state.dcItemNames, () => rebuild());
+    openItemEditor(slot, state.itemNames, state.dcItemNames, () => rebuild(), !!state.dc);
   });
   rowActions.appendChild(editItemBtn);
   // There's no raw "present" checkbox: it's driven by whether a slot has an
@@ -884,7 +890,7 @@ function itemRow(index, slot, isInventorySlot, c) {
   // effect on anything.
   const detailsTd = document.createElement("td");
   detailsTd.className = "item-details-display";
-  detailsTd.textContent = describeItemDetails(slot);
+  detailsTd.textContent = describeItemDetails(slot, !!state.dc);
 
   if (isInventorySlot) {
     tr.append(indexTd, actionsTd, middleTd, inventoryAmountTd, typeTd, itemTd, detailsTd);
@@ -932,6 +938,7 @@ function loadDcCharacter(vms, seed, sourceFileName, vmuSource) {
   // reuses the exact same inventory layout GC does, so the same real-file-
   // observed leftover-item-bytes issue applies here too.
   character.inventory.discardStaleSlotsBeyondCount();
+  character.bank.discardStaleSlotsBeyondCount();
   state.dc = { vms, decryptedData, round1Seed: seed, sourceFileName, character, selectedSection: "details", vmuSource };
   state.gc = null;
   gcEditorEl.hidden = true;
@@ -957,6 +964,9 @@ function renderDcSectionContent() {
   switch (state.dc.selectedSection) {
     case "inventory":
       container.appendChild(renderInventory(c));
+      break;
+    case "bank":
+      container.appendChild(renderBank(c));
       break;
     default:
       container.appendChild(renderDcDetails(c));
@@ -1006,6 +1016,7 @@ function renderDcDetails(c) {
 
 function buildEditedVmsBytes() {
   state.dc.character.inventory.compact();
+  state.dc.character.bank.compact();
   state.dc.character.disp.visual.unknownA2Hex = VISUAL_A2_STAMP_HEX;
   const encrypted = encryptFixedSizeSection(state.dc.decryptedData, state.dc.round1Seed, false);
   const newFileBytes = state.dc.vms.raw.slice();

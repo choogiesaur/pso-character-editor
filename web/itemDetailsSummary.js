@@ -6,7 +6,7 @@
 // Style: every value is its own comma-separated entry ("DEF +48, EVP +4",
 // never "DEF+48/EVP+4") with a space between a label and its value.
 import { WeaponDetailsView, ArmorOrShieldDetailsView, UnitDetailsView } from "../src/itemDetails.js";
-import { MagStatsView } from "../src/magStats.js";
+import { MagStatsView, DcMagStatsView } from "../src/magStats.js";
 import { PHOTON_BLAST_NAMES } from "./magEditor.js";
 
 const PERCENTAGE_LABELS = { native: "Native", aBeast: "A.Beast", machine: "Machine", dark: "Dark", hit: "Hit" };
@@ -65,8 +65,8 @@ function formatMagStat(raw) {
   return (raw / 100).toFixed(2).replace(/\.00$/, "");
 }
 
-function describeMag(bytes, offset) {
-  const mag = new MagStatsView(bytes, offset);
+function describeMag(bytes, offset, isDc) {
+  const mag = isDc ? new DcMagStatsView(bytes, offset) : new MagStatsView(bytes, offset);
   const parts = [
     `Lv.${mag.level}`,
     labeled("DEF", formatMagStat(mag.defRaw)),
@@ -84,7 +84,7 @@ function describeMag(bytes, offset) {
 // Tools (including tech disks, whose technique/level already show in the
 // Item column via techDiskDescription) and meseta (whose amount already
 // shows in the Meseta column) have nothing further to add here.
-export function describeItemDetails(slot) {
+export function describeItemDetails(slot, isDc = false) {
   if (!slot.present) return "";
   const bytes = slot.data.buf.bytes;
   const offset = slot.data.o;
@@ -94,7 +94,7 @@ export function describeItemDetails(slot) {
     case 0x01:
       return describeArmorShieldOrUnit(bytes, offset, slot.data.type);
     case 0x02:
-      return describeMag(bytes, offset);
+      return describeMag(bytes, offset, isDc);
     default:
       return "";
   }

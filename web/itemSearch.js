@@ -45,7 +45,7 @@ export function isGcExclusive(hex, dcItemNames) {
   return !dcItemNames.has(hex);
 }
 
-export const CATEGORIES = ["weapon", "armor", "shield", "unit", "mag", "tool"];
+export const CATEGORIES = ["weapon", "armor", "shield", "unit", "mag", "tool", "techDisk"];
 
 export const CATEGORY_LABELS = {
   weapon: "Weapons",
@@ -54,6 +54,7 @@ export const CATEGORY_LABELS = {
   unit: "Units",
   mag: "Mags",
   tool: "Tools",
+  techDisk: "Tech Disks",
 };
 
 // Derives the item category from a 3-byte primary-identifier hex string
@@ -73,7 +74,12 @@ export function categoryForIdentifier(hex) {
     case 0x02:
       return "mag";
     case 0x03:
-      return subtype === 0x02 ? null : "tool"; // 03 02 = tech disks, not in the name list individually
+      // 03 02 = tech disks: the raw name table has one generic "<TECH-DISK>"
+      // row shared by every technique (see itemDetails.js), so it's
+      // excluded here rather than shown as a single indistinguishable
+      // catalog entry - the item picker (itemEditor.js) injects its own
+      // per-technique "techDisk" category entries instead.
+      return subtype === 0x02 ? null : "tool";
     default:
       return null; // meseta (0x04) and anything else isn't in the name-search list
   }

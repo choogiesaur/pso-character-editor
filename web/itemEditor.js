@@ -6,7 +6,7 @@
 import { categoryForIdentifier, CATEGORIES, CATEGORY_LABELS, decoratedItemName, ambiguousNameHexes, ambiguousNameSuffix, isGcExclusive } from "./itemSearch.js";
 import { buildMagSection } from "./magEditor.js";
 import { buildWeaponSection, buildArmorOrShieldSection, buildUnitSection, buildToolSection, buildTechDiskSection } from "./itemDetailSections.js";
-import { MagStatsView } from "../src/magStats.js";
+import { MagStatsView, DcMagStatsView } from "../src/magStats.js";
 import {
   WeaponDetailsView,
   ArmorOrShieldDetailsView,
@@ -15,11 +15,29 @@ import {
   TechDiskDetailsView,
   techDiskDescription,
   isSRankWeaponType,
+  TECHNIQUE_NAMES,
 } from "../src/itemDetails.js";
 
 const RESULTS_PER_GROUP = 100;
 
-export function openItemEditor(slot, itemNames, dcItemNames, onSaved) {
+// Tech disks all share one generic "<TECH-DISK>" raw-table entry (030200 -
+// see categoryForIdentifier), so there's nothing meaningful to pick by hex
+// alone - the picker instead offers one synthetic entry per technique,
+// keyed by this prefix + the technique index (see selectItem below), and
+// setting the technique on selection so what gets added is immediately a
+// real, correctly-named disk rather than a blank one needing a follow-up
+// edit. Level always starts at 1 - "Edit item" already covers changing it.
+const TECH_DISK_HEX_PREFIX = "techdisk:";
+
+export function openItemEditor(slot, itemNames, dcItemNames, onSaved, isDc = false) {
+  // The picker below always searches the GC catalog regardless of platform
+  // (see loadDcItemNames' own comment - DC has no structured item picker of
+  // its own yet), but the *current* item already in the slot needs its name
+  // looked up in whichever catalog actually matches its raw on-disk
+  // identifier - DC's real catalog has diverged from GC's in places (e.g.
+  // "Hit Material" only exists pre-GC, which shifts every Material hex
+  // after it), so a DC item's hex can collide with an unrelated GC entry.
+  const currentItemNames = isDc ? dcItemNames : itemNames;
   const ambiguousHexes = ambiguousNameHexes(itemNames);
 
   const dialog = document.createElement("dialog");
@@ -95,6 +113,13 @@ export function openItemEditor(slot, itemNames, dcItemNames, onSaved) {
       if (!grouped.has(cat)) grouped.set(cat, []);
       grouped.get(cat).push([hex, name, isSRank]);
     }
+    if (activeCategory === "all" || activeCategory === "techDisk") {
+      TECHNIQUE_NAMES.forEach((name, technique) => {
+        if (q && !name.toLowerCase().includes(q)) return;
+        if (!grouped.has("techDisk")) grouped.set("techDisk", []);
+        grouped.get("techDisk").push([`${TECH_DISK_HEX_PREFIX}${technique}`, name, false]);
+      });
+    }
     if (grouped.size === 0) {
       const empty = document.createElement("p");
       empty.className = "item-picker-empty";
@@ -106,11 +131,15 @@ export function openItemEditor(slot, itemNames, dcItemNames, onSaved) {
       const items = grouped.get(cat);
       if (!items || items.length === 0) continue;
       items.sort((a, b) => a[1].localeCompare(b[1]));
+      // The per-group cap exists to keep the "All" view from dumping
+      // hundreds of rows at once - once the user has filtered down to one
+      // category tab, that's no longer a risk, so show every match.
+      const cap = activeCategory === "all" ? RESULTS_PER_GROUP : items.length;
       const header = document.createElement("p");
       header.className = "item-picker-group-header";
-      header.textContent = `${CATEGORY_LABELS[cat]} (${items.length}${items.length > RESULTS_PER_GROUP ? `, showing ${RESULTS_PER_GROUP}` : ""})`;
+      header.textContent = `${CATEGORY_LABELS[cat]} (${items.length}${items.length > cap ? `, showing ${cap}` : ""})`;
       resultsEl.appendChild(header);
-      for (const [hex, name, isSRank] of items.slice(0, RESULTS_PER_GROUP)) {
+      for (const [hex, name, isSRank] of items.slice(0, cap)) {
         const row = document.createElement("div");
         row.className = "item-picker-result";
         row.textContent = labelWithDisambiguator(hex, decoratedItemName(name, { isSRank }), isSRank);
@@ -152,14 +181,18 @@ export function openItemEditor(slot, itemNames, dcItemNames, onSaved) {
   // (0x01-0x10) for any weapon-type family, only ordinary 0x00 ones.
   function labelWithDisambiguator(hex, name, isSRank = false) {
     let label = ambiguousHexes.has(hex) ? `${name}${ambiguousNameSuffix(hex)}` : name;
-    const gcOnly = isSRank || (dcItemNames && isGcExclusive(hex, dcItemNames));
+    // Tech disks are synthetic picker entries (see TECH_DISK_HEX_PREFIX),
+    // not real hex IDs - isGcExclusive would misread them as unrecognized-
+    // on-DC, when every technique is actually available on both platforms.
+    const isTechDisk = hex.startsWith(TECH_DISK_HEX_PREFIX);
+    const gcOnly = !isTechDisk && (isSRank || (dcItemNames && isGcExclusive(hex, dcItemNames)));
     if (gcOnly) label += " (GC only)";
     return label;
   }
 
   function renderDetails() {
     const hex = slot.data.primaryIdentifierHex;
-    const baseName = itemNames.get(hex) ?? `(unrecognized: ${hex})`;
+    const baseName = currentItemNames?.get(hex) ?? `(unrecognized: ${hex})`;
     currentNameEl.textContent = `Current item: ${labelWithDisambiguator(hex, baseName)}`;
     detailsContainer.innerHTML = "";
     currentSection = null;
@@ -177,7 +210,7 @@ export function openItemEditor(slot, itemNames, dcItemNames, onSaved) {
       const subtype = slot.data.buf.u8(offset + 1);
       currentSection = subtype === 0x03 ? buildUnitSection(new UnitDetailsView(bytes, offset)) : buildArmorOrShieldSection(new ArmorOrShieldDetailsView(bytes, offset));
     } else if (category === 0x02) {
-      currentSection = buildMagSection(new MagStatsView(bytes, offset));
+      currentSection = buildMagSection(isDc ? new DcMagStatsView(bytes, offset) : new MagStatsView(bytes, offset));
     } else if (category === 0x03 && slot.data.isTechDisk) {
       const techDisk = new TechDiskDetailsView(bytes, offset);
       currentNameEl.textContent = `Current item: ${techDiskDescription(techDisk)}`;
@@ -195,7 +228,13 @@ export function openItemEditor(slot, itemNames, dcItemNames, onSaved) {
   }
 
   function selectItem(hex) {
-    slot.data.setItemByPrimaryIdentifier(hex);
+    if (hex.startsWith(TECH_DISK_HEX_PREFIX)) {
+      const technique = Number(hex.slice(TECH_DISK_HEX_PREFIX.length));
+      slot.data.setItemByPrimaryIdentifier("030200");
+      new TechDiskDetailsView(slot.data.buf.bytes, slot.data.o).technique = technique;
+    } else {
+      slot.data.setItemByPrimaryIdentifier(hex);
+    }
     slot.present = true;
     renderDetails();
   }
