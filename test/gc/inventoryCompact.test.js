@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { GciFile, GciSystemFile, decryptGciCharacterData } from "../src/gci.js";
-import { GcCharacterFileView } from "../src/gcCharacter.js";
-import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
+import { GciFile, GciSystemFile, decryptGciCharacterData } from "../../src/gci.js";
+import { GcCharacterFileView } from "../../src/gcCharacter.js";
+import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../../src/gcSaveEditor.js";
 
-const FIXTURES = "test";
+const FIXTURES = "test/gc";
 
 function loadFixture(name) {
   return new Uint8Array(readFileSync(`${FIXTURES}/${name}`));

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { VmsFile } from "../src/vms.js";
+import { VmsFile } from "../../src/vms.js";
 
 const FIXTURES = "[external psoserver checkout]/tests/saves-vms-quest";
 

@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { VmsFile } from "../src/vms.js";
-import { decryptFixedSizeSection } from "../src/encryption.js";
-import { DcCharacterView } from "../src/dcCharacter.js";
+import { VmsFile } from "../../src/vms.js";
+import { decryptFixedSizeSection } from "../../src/encryption.js";
+import { DcCharacterView } from "../../src/dcCharacter.js";
 
 const FIXTURE_SEED = 0x17dfa62b;
 
 function realCharacter() {
-  const bytes = new Uint8Array(readFileSync("test/dc-character-fixture.vms"));
+  const bytes = new Uint8Array(readFileSync("test/dc/dc-character-fixture.vms"));
   const vms = new VmsFile(bytes);
   const decrypted = decryptFixedSizeSection(vms.dataSection, FIXTURE_SEED, false, { skipChecksum: false });
   return new DcCharacterView(decrypted);
@@ -79,30 +79,48 @@ test("DcCharacterView fields round-trip through their setters", () => {
   assert.equal(c.playTimeSeconds, 999);
 });
 
-test("the unmapped regions bracket exactly the networkIdentifier/networkAccountName/guildCard/symbolChats spans, out of 5456 total bytes", () => {
+test("the known regions bracket exactly the pppUsername/pppPassword/bank/guildCard/symbolChats/shortcuts spans, out of 5456 total bytes", () => {
   const c = realCharacter();
   // Mapped: checksum+inventory+disp+flags/timestamps (0-1080),
-  // networkIdentifier (1080-1100), networkAccountName (1108-1124),
-  // guildCard (2956-3081), symbolChats (3083-4139). Everything else raw hex.
-  assert.equal(c.unmappedGapAfterNetworkIdentifierHex.length, (1108 - 1100) * 2);
-  assert.equal(c.unmappedBeforeGuildCardHex.length, (2956 - 1124) * 2);
-  assert.equal(c.unmappedGapAfterGuildCardHex.length, (3083 - 3081) * 2);
-  assert.equal(c.unmappedAfterSymbolChatsHex.length, (5456 - 4139) * 2);
+  // pppUsername (1080-1108), pppPassword (1108-1124), questFlags (1124-1508),
+  // bank (1508-2956), guildCard (2956-3081), guildCardTailGap (3081-3084),
+  // symbolChats (3084-4140), shortcuts (4140-5420),
+  // serialNumber/accessKey/round2 seed (5420-5456).
+  assert.equal(c.questFlagsHex.length, (1508 - 1124) * 2);
+  assert.equal(c.guildCardTailGapHex.length, (3084 - 3081) * 2);
+  assert.equal(c.shortcutsHex.length, (5456 - 0x24 - 4140) * 2);
 });
 
-test("real DC fixture: networkIdentifier and networkAccountName decode as plain ASCII text at their fixed offsets", () => {
+test("serialNumber/accessKey decode as ASCII and round-trip", () => {
   const c = realCharacter();
-  assert.equal(c.networkIdentifier.length, 20);
-  assert.match(c.networkIdentifier, /^[0-9A-Za-z.@]+$/, "expected a plausible printable identifier");
-  assert.equal(c.networkAccountName, "Fake");
+  assert.equal(c.serialNumber, "");
+  assert.equal(c.accessKey, "");
+  c.serialNumber = "AB123456";
+  c.accessKey = "test1234";
+  assert.equal(c.serialNumber, "AB123456");
+  assert.equal(c.accessKey, "test1234");
 });
 
-test("DcCharacterView networkIdentifier/networkAccountName round-trip through their setters", () => {
+test("bank decodes cleanly for this (empty-bank) fixture", () => {
   const c = realCharacter();
-  c.networkIdentifier = "ABCDEF012345@test.dkey";
-  assert.equal(c.networkIdentifier, "ABCDEF012345@test.dk"); // truncated to the 20-byte field
-  c.networkAccountName = "SomeName";
-  assert.equal(c.networkAccountName, "SomeName");
+  assert.equal(c.bank.numItems, 0);
+  assert.equal(c.bank.meseta, 0);
+  assert.equal(c.bank.items.length, 60);
+  assert.ok(c.bank.items.every((slot) => !slot.present));
+});
+
+test("real DC fixture: pppUsername and pppPassword decode as plain ASCII text at their fixed offsets", () => {
+  const c = realCharacter();
+  assert.match(c.pppUsername, /^[0-9A-Za-z.@]+$/, "expected a plausible printable identifier");
+  assert.equal(c.pppPassword, "Fake");
+});
+
+test("DcCharacterView pppUsername/pppPassword round-trip through their setters", () => {
+  const c = realCharacter();
+  c.pppUsername = "ABCDEF012345@test.dkey";
+  assert.equal(c.pppUsername, "ABCDEF012345@test.dkey"); // fits within the 28-byte field, no truncation
+  c.pppPassword = "SomeName";
+  assert.equal(c.pppPassword, "SomeName");
 });
 
 test("real DC fixture: symbolChats decodes named entries with MARKED English text (the classic V1/V2 default chat-shortcut phrases)", () => {
@@ -118,6 +136,12 @@ test("real DC fixture: symbolChats decodes named entries with MARKED English tex
   expectedNames.forEach((name, i) => {
     assert.equal(c.symbolChats[i + 1].name.text, name);
   });
+
+  // present (newserv's own field name) reads cleanly as 1 for every named
+  // slot and 0 for every blank one - confirms the guildCard-to-symbolChats
+  // gap size (and this field's own offset within each entry) are correct;
+  // a 1-byte error here previously made this read a meaningless value.
+  assert.deepEqual(c.symbolChats.map((s) => s.present), [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
 
   // Slots past the last named one are the game's own untouched defaults:
   // no name, and every one of them shares the exact same spec bytes -

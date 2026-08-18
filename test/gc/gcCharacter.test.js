@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { GciFile, GciSystemFile, decryptGciCharacterData } from "../src/gci.js";
-import { GcCharacterFileView } from "../src/gcCharacter.js";
+import { GciFile, GciSystemFile, decryptGciCharacterData } from "../../src/gci.js";
+import { GcCharacterFileView } from "../../src/gcCharacter.js";
 
 function realCharacter() {
-  const sysBytes = new Uint8Array(readFileSync("test/gc-system-fixture.gci"));
+  const sysBytes = new Uint8Array(readFileSync("test/gc/gc-system-fixture.gci"));
   const seed = new GciSystemFile(new GciFile(sysBytes).dataSection).round1Seed;
-  const charBytes = new Uint8Array(readFileSync("test/gc-character-fixture.gci"));
+  const charBytes = new Uint8Array(readFileSync("test/gc/gc-character-fixture.gci"));
   const gci = new GciFile(charBytes);
   const decrypted = decryptGciCharacterData(gci.dataSection, seed);
   return new GcCharacterFileView(decrypted).characters.find((c) => !c.isEmpty);

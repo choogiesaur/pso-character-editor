@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { GciFile, GciSystemFile, decryptGciCharacterData, encryptGciCharacterData, GCI_HEADER_SIZE } from "../src/gci.js";
-import { GcCharacterFileView } from "../src/gcCharacter.js";
+import { GciFile, GciSystemFile, decryptGciCharacterData, encryptGciCharacterData, GCI_HEADER_SIZE } from "../../src/gci.js";
+import { GcCharacterFileView } from "../../src/gcCharacter.js";
 
 const FIXTURES = "[external psoserver checkout]/tests/saves-gci";
 
