@@ -3,7 +3,7 @@
 // pattern in magEditor.js: `commit()` writes the form's current values back
 // into the underlying WeaponDetailsView/ArmorOrShieldDetailsView/etc.
 import { labeledInput, numberField, checkboxField } from "./dialogFields.js";
-import { WEAPON_SPECIAL_NAMES, S_RANK_SPECIAL_NAMES, WeaponDetailsView, TECHNIQUE_NAMES } from "../src/itemDetails.js";
+import { WEAPON_SPECIAL_NAMES, WEAPON_SPECIAL_GROUPS, S_RANK_SPECIAL_NAMES, WeaponDetailsView, TECHNIQUE_NAMES } from "../src/itemDetails.js";
 
 function selectField(label, options, currentIndex) {
   const select = document.createElement("select");
@@ -15,6 +15,35 @@ function selectField(label, options, currentIndex) {
     if (i === currentIndex) opt.selected = true;
     select.appendChild(opt);
   });
+  return { field: labeledInput(label, select), select };
+}
+
+// Same idea as selectField, but for a flat name array that's more useful to
+// browse grouped (see WEAPON_SPECIAL_GROUPS) - options are still valued by
+// their index into `allNames` (what actually gets written back to the item),
+// just presented under <optgroup>s ordered per `groups` instead of in raw
+// index order.
+function groupedSelectField(label, groups, allNames, currentIndex) {
+  const select = document.createElement("select");
+  const noneOpt = document.createElement("option");
+  noneOpt.value = "0";
+  noneOpt.textContent = "(none)";
+  if (currentIndex === 0) noneOpt.selected = true;
+  select.appendChild(noneOpt);
+
+  for (const { label: groupLabel, names } of groups) {
+    const optgroup = document.createElement("optgroup");
+    optgroup.label = groupLabel;
+    for (const name of names) {
+      const i = allNames.indexOf(name);
+      const opt = document.createElement("option");
+      opt.value = String(i);
+      opt.textContent = name;
+      if (i === currentIndex) opt.selected = true;
+      optgroup.appendChild(opt);
+    }
+    select.appendChild(optgroup);
+  }
   return { field: labeledInput(label, select), select };
 }
 
@@ -58,7 +87,12 @@ export function buildWeaponSection(weapon) {
     grid.appendChild(unidentifiedField);
     const unidentifiedInput = unidentifiedField.querySelector("input");
 
-    const { field: specialField, select: specialSelect } = selectField("Special attack", WEAPON_SPECIAL_NAMES, weapon.specialId);
+    const { field: specialField, select: specialSelect } = groupedSelectField(
+      "Special attack",
+      WEAPON_SPECIAL_GROUPS,
+      WEAPON_SPECIAL_NAMES,
+      weapon.specialId
+    );
     grid.appendChild(specialField);
 
     const pct = weapon.percentages;

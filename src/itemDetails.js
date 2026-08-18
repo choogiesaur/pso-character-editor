@@ -17,6 +17,26 @@ export const WEAPON_SPECIAL_NAMES = [
   "Demon's",
 ];
 
+// WEAPON_SPECIAL_NAMES grouped by attack type for the picker dropdown,
+// groups ordered alphabetically by label and each group's own names ordered
+// weakest -> strongest (matching the tiering the game itself uses - this is
+// also already WEAPON_SPECIAL_NAMES' own index order within each group, so
+// these are just that array's 40 entries partitioned and relabeled, not a
+// separate data source).
+export const WEAPON_SPECIAL_GROUPS = [
+  { label: "Confuse", names: ["Panic", "Riot", "Havoc", "Chaos"] },
+  { label: "EXP steal", names: ["Master's", "Lord's", "King's"] },
+  { label: "Fire", names: ["Heat", "Fire", "Flame", "Burning"] },
+  { label: "Freeze", names: ["Ice", "Frost", "Freeze", "Blizzard"] },
+  { label: "HP cut", names: ["Devil's", "Demon's"] },
+  { label: "HP drain", names: ["Draw", "Drain", "Fill", "Gush"] },
+  { label: "Instant kill", names: ["Dim", "Shadow", "Dark", "Hell"] },
+  { label: "Lightning", names: ["Shock", "Thunder", "Storm", "Tempest"] },
+  { label: "Paralysis", names: ["Bind", "Hold", "Seize", "Arrest"] },
+  { label: "Sacrificial", names: ["Charge", "Spirit", "Berserk"] },
+  { label: "TP drain", names: ["Heart", "Mind", "Soul", "Geist"] },
+];
+
 // index 0 = no special. Source: name_for_s_rank_special in ItemNameIndex.cc.
 export const S_RANK_SPECIAL_NAMES = [
   null, "Jellen", "Zalure", "HP-Revival", "TP-Revival", "Burning", "Tempest",
