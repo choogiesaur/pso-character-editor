@@ -17,42 +17,48 @@ genuinely-undocumented `unknown_aN` fields in newserv's own struct) don't
 have a semantic decoder in this project yet - `bin/dump-gc-character.js`'s
 JSON output includes them as raw hex rather than silently dropping them.
 
-**Dreamcast: container/encryption verified, character data partially
-mapped.** The .vms container (header parsing, CRC-16 checksum) and the
-underlying stream cipher are confirmed against real files and against
+**Dreamcast: container/encryption verified, character data mapped and
+confirmed against a real newserv struct.** The .vms container (header
+parsing, CRC-16 checksum) and the underlying stream cipher are confirmed
+against real files and against
 [psotool](https://github.com/p1pkin/psotool)'s independent implementation.
-The character record's byte layout isn't documented anywhere - newserv
-doesn't implement DC `.vms` character parsing at all (it only needs the
-in-memory network-protocol structs, not this file format), and psotool only
-handles the encryption/checksum layer. `src/dcCharacter.js` reverse-engineers
-it from newserv's PC character struct instead (PC and DC share the same
-little-endian "DCPCV3" display-data format), then confirms it empirically
-against a real decrypted DC character: the visual name, a level-appropriate
-stat spread, a sensible play time, and the exact `0xA205B064` "signature"
-magic constant documented for GC's own struct all land exactly where that
-layout predicts. This currently covers the checksum, full 30-slot inventory
-(reusing the same item-decoding logic as GC - verified across weapon/armor/
-shield/mag/tool items in a real save), stats, visual config, level/
-experience/meseta, a handful of flag/timestamp fields, a 20-byte
-`networkIdentifier` (shaped like a Broadband Adapter network identity used
-by PSO DC's online mail feature - no corresponding newserv struct to check
-this against, inferred from its shape) and 16-byte `networkAccountName`
-right after it, the guild card (found by searching for a second copy of the
-character's own name, then confirmed by its section ID/class/language
-exactly matching the main character data's copies), and a 12-entry
-`symbolChats` array right after that (found the same way - 6 slots carry
-the classic PSO V1/V2 default chat-shortcut phrases as real decoded text,
-the other 6 share byte-for-byte identical placeholder data) - see
-`bin/dump-dc-character.js` for the full field list. A few small gaps around
-those fields, and a larger stretch after `symbolChats` that reads as fully
-zero in the fixture this was checked against (so its structure can't be
-pinned down without a save that actually has data there - see
-`src/dcCharacter.js`'s file comment for what's plausible based on PC's
-struct), are still unmapped, exposed as raw hex. The DC tab's live editor now
-uses this decoded struct directly (Details/Inventory tabs, same as GC), not
-just the JSON dump tooling - see Usage below. `symbolChats` itself has no
-dedicated editor UI yet (its icon/drawing spec bytes aren't decoded field-by-
-field), so it stays reachable only through the Raw hex tab and the JSON dump.
+`src/dcCharacter.js`'s layout was originally reverse-engineered blind (at
+the time, newserv had no DC `.vms` character parsing at all - only the
+in-memory network-protocol structs - and psotool only handles the
+encryption/checksum layer), starting from newserv's PC character struct
+(PC and DC share the same little-endian "DCPCV3" display-data format) and
+verified empirically against a real decrypted DC character. newserv has
+since added real `PSODCV1CharacterFile`/`PSODCV2CharacterFile` structs of
+its own; this project's real captured saves match `PSODCV1CharacterFile`
+exactly (confirmed field-by-field, same total size), which is now the
+source of truth and caught two real bugs in the earlier reverse-engineered
+layout (see `src/dcCharacter.js`'s file comment for the details). This
+covers the checksum, full 30-slot inventory (reusing the same item-decoding
+logic as GC - verified across weapon/armor/shield/mag/tool items in a real
+save), stats, visual config, level/experience/meseta, a handful of flag/
+timestamp fields, the 28-byte `pppUsername`/16-byte `pppPassword` (the
+Dreamcast Broadband Adapter's PPP dial-up credentials - confirmed against
+newserv's own field names), a 60-slot **bank** (`num_items`/`meseta`/item
+array - the same shape GC's own bank uses, just little-endian and 60 slots
+instead of 200), the guild card, a 12-entry `symbolChats` array (6 slots
+carry the classic PSO V1/V2 default chat-shortcut phrases as real decoded
+text, the other 6 share byte-for-byte identical placeholder data), and a
+384-byte `questFlagsHex` region right before the bank - confirmed to be
+newserv's `QuestFlagsV1` (three 128-byte, 1,024-bit per-difficulty
+quest-completion bitmaps), though not decoded into individual flags here -
+see `bin/dump-dc-character.js` for the full field list. A 20-entry,
+1,280-byte `shortcutsHex` region right after `symbolChats` is confirmed to
+be newserv's `SaveFileShortcutEntryDC` array (customizable chat shortcuts -
+text/word-select/symbol-chat, tagged by a type field) but isn't decoded
+per-entry yet; it's empty in this project's own committed fixture, but has
+been shown to hold real, sensitive free-form text - including what looked
+like a real email address - in an actual online-active character's save,
+so this project deliberately leaves it as raw hex rather than decoding and
+potentially surfacing that. The DC tab's live editor uses this decoded
+struct directly (Details/Inventory tabs, same as GC), not just the JSON
+dump tooling - see Usage below. Bank, `symbolChats`, and `shortcutsHex`
+don't have dedicated editor UI, so they're only reachable through the JSON
+dump (`bin/dump-dc-character.js`); there's no raw hex editing in the web UI.
 
 Episode III GC character files, GC Guild Card files, and PSOBB are not
 supported (different structs / different cipher).
@@ -221,12 +227,15 @@ stored in the save file has no effect on anything.
 Dreamcast needs its seed/serial number entered manually (see Status above
 for why), then shows the same kind of vertical-tab layout GC does: Details
 (name, class, section ID, meseta, play time, level/experience, stats, guild
-card number, and the two online-mail identity fields), Inventory (identical
-item picker/Details-column/equip behavior to GC's, since it's the same
-underlying item format), and a Raw hex tab for everything not decoded yet
-(see Status above). Unlike GC there's no Bank tab or multi-character tab
-strip - DC .vms files hold one character each and have no bank section in
-this decoder.
+card number, and the two online-mail identity fields) and Inventory
+(identical item picker/Details-column/equip behavior to GC's, since it's the
+same underlying item format). There's no raw hex editing tab - anything not
+decoded into a field stays reachable only through the JSON dump
+(`bin/dump-dc-character.js`), not the live editor. Unlike GC there's no
+multi-character tab strip - DC .vms files hold one character each. There's
+also no dedicated Bank tab yet even though the bank is decoded (see Status
+above) - it's reachable via the JSON dump only, not the structured
+Inventory-style view GC's bank gets.
 
 ## Running the test suite
 
@@ -236,14 +245,19 @@ Requires Node.js (18+):
 npm test
 ```
 
-Most tests read the project's own fixture files committed in `test/`
-(`gc-character-fixture.gci`/`gc-system-fixture.gci`/`dc-character-fixture.vms`)
-— real save data with every character name, account identifier, and other
-personal field replaced with generic placeholders before being committed
-(see the git history for how). A couple of tests (`gci.test.js`, `vms.test.js`)
-additionally read real fixture files that ship inside the `newserv` checkout
-this was developed against, rather than duplicating that copyrighted save
-data into this repo — see those files for the path.
+Most tests read the project's own fixture files committed in `test/gc/`
+(`gc-character-fixture.gci`/`gc-system-fixture.gci`) and `test/dc/`
+(`dc-character-fixture.vms`) — real save data with every character name,
+account identifier, and other personal field replaced with generic
+placeholders before being committed (see the git history for how). A couple
+of tests (`test/gc/gci.test.js`, `test/dc/vms.test.js`) additionally read
+real fixture files that ship inside the `newserv` checkout this was
+developed against, rather than duplicating that copyrighted save data into
+this repo — see those files for the path. Tests that aren't specific to
+either platform (item data, mag stats, level/experience, item search) stay
+directly under `test/`; `npm test` (`node --test`) relies on Node's own
+recursive test-file discovery, so nothing needs to enumerate the
+subdirectories explicitly.
 
 ## Layout
 
@@ -258,9 +272,30 @@ data into this repo — see those files for the path.
   properties. `style.css` itself is unmodified by this (aside from
   positioning the new toggle button).
 - `test/` — Node test-runner tests, verified against real save files, plus
-  the (scrubbed) fixture files themselves.
-- `bin/` — standalone CLI scripts: `dump-gc-character.js` and
-  `dump-dc-character.js` decrypt a save and print its fully decoded
-  structure as JSON (see `src/gcCharacter.js`/`src/dcCharacter.js` for what's
-  decoded vs. still raw hex); `find-dc-seed.js` brute-forces a DC save's
-  round-1 seed, since unlike GC it isn't stored anywhere in the file itself.
+  the (scrubbed) fixture files themselves. `test/gc/` and `test/dc/` hold
+  each platform's own tests and fixtures; tests that exercise shared,
+  platform-agnostic code (items, mags, level/experience) stay directly
+  under `test/`.
+- `bin/` — standalone CLI scripts:
+  - `dump-gc-character.js` / `dump-dc-character.js` decrypt a save and print
+    its fully decoded structure as JSON (see `src/gcCharacter.js`/
+    `src/dcCharacter.js` for what's decoded vs. still raw hex).
+  - `find-dc-seed.js` finds a DC save's round-1 seed, since unlike GC it
+    isn't stored anywhere in the file itself. PSO's "serial number" isn't an
+    arbitrary 32-bit value - psotool (see Status above) reveals it's the
+    product of 3 specific primes run through a nibble-substitution cipher,
+    which shrinks the real search space by about 80x versus a blind 2^32
+    search (confirmed by reproducing two independently-known-correct seeds
+    exactly via this scheme). Tries that generated space first, falls back
+    to a blind full-space search only if nothing matches, and checkpoints
+    progress every 15s to `<path>.seed-checkpoint.json` so an interrupted
+    run resumes instead of restarting.
+  - `list-vmu-files.js` / `extract-vmu-file.js` (see `src/vmu.js`) read a
+    raw 128KB Dreamcast VMU flash image - a whole memory unit, not a single
+    save - list its directory contents, or pull one named file out of it as
+    a standalone `.vms`-shaped file (root block → FAT → directory → block
+    chain, not just concatenating bytes).
+  - `pair-gc-saves.js <directory>...` works out which GC SYSTEM file's seed
+    actually decrypts which CHARACTER file in a pile of `.gci` files, by
+    content rather than filename/folder layout - useful when backups have
+    been reorganized and it's no longer obvious what pairs with what.
