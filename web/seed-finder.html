@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PSO Save Editor — DC Seed Finder</title>
+<link rel="stylesheet" href="./style.css" />
+<link rel="stylesheet" href="./style-ragol.css" id="ragol-theme-stylesheet" disabled />
+</head>
+<body>
+<header>
+  <div class="header-actions">
+    <button type="button" id="close-tab-button" class="secondary">← Back to editor</button>
+    <button type="button" id="theme-toggle-button" class="secondary">Switch to Ragol theme</button>
+  </div>
+  <h1>Dreamcast Seed Finder</h1>
+  <p class="subtitle">
+    Finds a DC character save's round-1 seed by brute force, entirely in this tab. Nothing is uploaded anywhere.
+  </p>
+</header>
+
+<main>
+  <section id="load-panel" class="panel">
+    <h2>Load a DC save</h2>
+    <p class="hint">
+      Drop the character <strong>.vms</strong> file, or a whole <strong>VMU memory card image</strong>
+      (.bin/.vmd/.VMU).
+    </p>
+    <div id="drop-zone" class="drop-zone" tabindex="0">
+      <span class="drop-zone-placeholder">Drag a DC file here, or click to choose</span>
+      <input type="file" id="file-input" hidden />
+    </div>
+    <p id="load-status" class="status"></p>
+    <p id="load-error" class="error" hidden></p>
+  </section>
+
+  <section id="search-panel" class="panel" hidden>
+    <h2 id="search-panel-heading">Search</h2>
+    <div class="field-grid">
+      <div class="field slider-field">
+        <label for="throttle-slider">CPU usage limit (<span id="throttle-value">50</span>%)</label>
+        <input type="range" id="throttle-slider" min="1" max="100" value="50" />
+      </div>
+    </div>
+    <p class="hint">
+      Runs across <span id="worker-count"></span> worker threads. Lower the slider if this tab is making your
+      machine too hot or slow to use for anything else while it runs.
+    </p>
+    <div class="search-buttons">
+      <button type="button" id="toggle-button">Start search</button>
+      <button type="button" id="pause-button" class="secondary" disabled>Pause</button>
+    </div>
+    <div id="progress-readout" class="progress-readout" hidden>
+      <progress id="progress-bar" max="1000" value="0"></progress>
+      <p class="status">
+        <span id="progress-phase"></span> —
+        <span id="progress-count"></span> (<span id="progress-percent"></span>%) at
+        <span id="progress-rate"></span>/sec, ETA <span id="progress-eta"></span>
+      </p>
+    </div>
+  </section>
+
+  <section id="result-panel" class="panel" hidden>
+    <h2>Found it</h2>
+    <p>Round-1 seed: <strong id="result-seed" class="result-seed"></strong></p>
+    <button type="button" id="copy-seed-button" class="secondary">Copy</button>
+    <p class="hint">Paste this into the "Round-1 seed / serial number" field back in the editor.</p>
+  </section>
+</main>
+
+<script type="module" src="./theme.js"></script>
+<script type="module" src="./seedFinder.js"></script>
+</body>
+</html>
