@@ -113,6 +113,50 @@ export function ambiguousNameHexes(itemNames) {
   return result;
 }
 
+// A handful of the ambiguousNameHexes cases are genuinely distinct,
+// individually documented items - not just raw-table duplicates - per PSO's
+// community-run item wikis (e.g. wiki.pioneer2.net names these "Agito
+// (1977)", "DB's Saber (3069 Chris)", etc). Sourced from newserv's own
+// system/tables/names-v4.json, which has these exact labels as reference
+// comments (present there but not in names-v3.json, the table this project
+// actually uses); spot-verified directly against wiki.pioneer2.net for 5 of
+// these 15 (Agito 1977/1980, both "3069" DB's Sabers, and DB's Saber 3067)
+// with zero discrepancies, the rest trusted from the same source without
+// independently re-checking each one. This project's own name table
+// (item-names.json) is deliberately left untouched/matching newserv's
+// source exactly (see loadItemNames above) - this is a separate, clearly-
+// sourced display-only overlay, not a correction to that table. Doesn't
+// cover the ~29 other ambiguousNameHexes groups (Barrier, the weapon-
+// special-suffix families, etc.) - not because those aren't real distinct
+// items too, just because no equivalent documented label was found.
+export const AMBIGUOUS_NAME_LABELS = new Map([
+  ["001001", "1975"],
+  ["001002", "1983"],
+  ["001003", "2001"],
+  ["001004", "1991"],
+  ["001005", "1977"],
+  ["001006", "1980"],
+  ["009000", "3062"],
+  ["009001", "3067"],
+  ["009002", "3069 Chris"],
+  ["009003", "3064"],
+  ["009004", "3069 Torato"],
+  ["009005", "3073"],
+  ["009006", "3070"],
+  ["009007", "3075"],
+  ["009008", "3077"],
+]);
+
+// The suffix to append to an ambiguous item's name - a known documented
+// label when there is one (see AMBIGUOUS_NAME_LABELS), otherwise the raw
+// hex ID as a last resort so at least something distinguishes it. Callers
+// are expected to only call this once they've already checked
+// ambiguousNameHexes.has(hex).
+export function ambiguousNameSuffix(hex) {
+  const label = AMBIGUOUS_NAME_LABELS.get(hex);
+  return label ? ` (${label})` : ` [${hex}]`;
+}
+
 // Appends an "(S-rank)" marker (and the player's custom name, if known) to a
 // base item name. S-rank weapons all share their base name with 16 other
 // entries in the name table (see itemDetails.js's isSRankWeaponType), so

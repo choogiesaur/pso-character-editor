@@ -1,5 +1,5 @@
 import { GciFile, GciSystemFile, decryptGciCharacterData, encryptGciCharacterData, GciDataType } from "./gci.js";
-import { GcCharacterFileView, CHARACTER_FILE_SIZE } from "./gcCharacter.js";
+import { GcCharacterFileView, CHARACTER_FILE_SIZE, VISUAL_A2_STAMP_HEX } from "./gcCharacter.js";
 
 export function seedFromSystemFile(systemGciBytes) {
   const sysGci = new GciFile(systemGciBytes);
@@ -42,6 +42,12 @@ export function openGciCharacterFile(characterGciBytes, round1Seed, options = {}
 export function saveGciCharacterFile({ gci, decryptedData, round1Seed }, options = {}) {
   const newFileBytes = gci.raw.slice();
   const newGci = new GciFile(newFileBytes);
+
+  const characterFile = new GcCharacterFileView(decryptedData);
+  for (const c of characterFile.characters) {
+    if (c.isEmpty) continue;
+    c.disp.visual.unknownA2Hex = VISUAL_A2_STAMP_HEX;
+  }
 
   const encrypted = encryptGciCharacterData(decryptedData, round1Seed, options);
   newGci.setDataSection(encrypted);

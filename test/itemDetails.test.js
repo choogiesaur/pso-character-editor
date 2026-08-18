@@ -19,7 +19,7 @@ function bytesFromHex(hex, totalLen = 20) {
 }
 
 // All fixtures below are real items pulled from a user's actual GC save
-// (test/gc-character-fixture.gci, character slot 3), with any
+// (test/gc/gc-character-fixture.gci, character slot 3), with any
 // personally-identifying details (like the owning character's name) kept
 // out of this file.
 

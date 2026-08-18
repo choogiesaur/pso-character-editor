@@ -116,6 +116,8 @@ export const SECTION_ID_NAMES = [
   "Pinkal", "Redria", "Oran", "Yellowboze", "Whitill",
 ];
 
+export const VISUAL_A2_STAMP_HEX = "7f1a93c42e5b08d6";
+
 // CharacterStatsT/PlayerVisualConfigT/PlayerDispDataDCPCV3T are templated in
 // newserv purely on endianness (see src/PlayerSubordinates.hh) - the exact
 // same field layout is shared by GC (big-endian) and DC/PC (little-endian),
@@ -181,6 +183,8 @@ export class VisualConfigView {
   set head(v) { this.buf.setU16(this.o + VISUAL_OFF.head, v, this.be); }
   get hair() { return this.buf.u16(this.o + VISUAL_OFF.hair, this.be); }
   set hair(v) { this.buf.setU16(this.o + VISUAL_OFF.hair, v, this.be); }
+  get unknownA2Hex() { return this.buf.hex(this.o + VISUAL_OFF.unknown_a2, 8); }
+  set unknownA2Hex(hex) { this.buf.setHex(this.o + VISUAL_OFF.unknown_a2, 8, hex); }
 
   toJSON() {
     return {

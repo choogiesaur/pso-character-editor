@@ -1,10 +1,11 @@
 import { GciFile, GciDataType, GCI_HEADER_SIZE } from "../src/gci.js";
 import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
-import { CHAR_CLASS_NAMES, SECTION_ID_NAMES } from "../src/gcCharacter.js";
+import { CHAR_CLASS_NAMES, SECTION_ID_NAMES, VISUAL_A2_STAMP_HEX } from "../src/gcCharacter.js";
 import { DcCharacterView } from "../src/dcCharacter.js";
+import { VmuImage } from "../src/vmu.js";
 import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encryption.js";
-import { loadItemNames, loadDcItemNames, decoratedItemName, ambiguousNameHexes } from "./itemSearch.js";
+import { loadItemNames, loadDcItemNames, decoratedItemName, ambiguousNameHexes, ambiguousNameSuffix } from "./itemSearch.js";
 import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
 import { WeaponDetailsView, UnitDetailsView, maxToolStackSize, TechDiskDetailsView, techDiskDescription } from "../src/itemDetails.js";
@@ -81,6 +82,22 @@ function parseHexSeed(str) {
 // ---------- file loading / auto-detection ----------
 
 function sniffBytes(bytes) {
+  if (bytes.length === 128 * 1024) {
+    try {
+      const vmu = new VmuImage(bytes);
+      if (vmu.formatMagicOk) {
+        const sysFile = vmu.files.find((f) => f.filename === "PSO______SYS");
+        if (sysFile) {
+          const vms = new VmsFile(sysFile.extract());
+          if (vms.numIcons < 8 && vms.dataOffset + vms.dataSize <= vms.raw.length) {
+            return { platform: "dc", vms, vmuSource: { imageBytes: bytes, filename: sysFile.filename } };
+          }
+        }
+      }
+    } catch {
+      /* fall through */
+    }
+  }
   if (bytes.length > GCI_HEADER_SIZE) {
     const dev = String.fromCharCode(bytes[4], bytes[5]);
     if (dev === "8P") {
@@ -121,7 +138,7 @@ function describeSniff(entry) {
     }
   }
   if (sniff.platform === "dc") {
-    return "Dreamcast save file (.vms)";
+    return sniff.vmuSource ? "Dreamcast VMU image (PSO save found)" : "Dreamcast save file (.vms)";
   }
   return "Unrecognized file format";
 }
@@ -145,7 +162,13 @@ const statusEl = document.getElementById("load-status");
 const errorEl = document.getElementById("load-error");
 
 function wireDropZone(zoneEl, inputEl, zone) {
-  zoneEl.addEventListener("click", () => inputEl.click());
+  zoneEl.addEventListener("click", (e) => {
+    // Once the zone has files loaded, its own loaded-files list (Remove
+    // buttons) lives inside this same element - without this check, a
+    // click on "Remove" would bubble up and also reopen the file picker.
+    if (e.target.closest(".loaded-files")) return;
+    inputEl.click();
+  });
   zoneEl.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") inputEl.click();
   });
@@ -189,10 +212,34 @@ clearFilesButton.addEventListener("click", () => {
   tryAutoLoad();
 });
 
+// What "slot" a file occupies - used to decide whether a new drop replaces
+// an already-loaded file or sits alongside it. GC system and character
+// files are separate slots (you're meant to drop both together, one
+// shouldn't evict the other); everything else is a single slot per column,
+// since only one DC save (or one not-yet-classified GC file) makes sense
+// loaded at a time.
+function slotKeyFor(sniff, zone) {
+  if (sniff.platform === "gc") {
+    if (sniff.gci.dataType === GciDataType.SYSTEM) return "gc-system";
+    if (sniff.gci.dataType === GciDataType.CHARACTER) return "gc-character";
+    return "gc-other";
+  }
+  if (sniff.platform === "dc") return "dc";
+  return zone === "dc" ? "dc-other" : "gc-other";
+}
+
 async function addFiles(fileList, zone) {
   for (const file of fileList) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const sniff = sniffBytes(bytes);
+    const key = slotKeyFor(sniff, zone);
+    const existingIndex = state.loadedFiles.findIndex((f) => slotKeyFor(f.sniff, f.zone) === key);
+    if (existingIndex !== -1) {
+      const existing = state.loadedFiles[existingIndex];
+      const confirmed = confirm(`Replace "${existing.name}" with "${file.name}"? Any edits you haven't downloaded yet will be lost.`);
+      if (!confirmed) continue;
+      state.loadedFiles.splice(existingIndex, 1);
+    }
     state.loadedFiles.push({ name: file.name, bytes, sniff, zone });
   }
   renderLoadedFiles();
@@ -224,12 +271,18 @@ function renderLoadedFiles() {
     const label = document.createElement("span");
     label.textContent = `${entry.name} — ${describeSniff(entry)}`;
     const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
     removeBtn.className = "secondary";
     removeBtn.textContent = "Remove";
-    removeBtn.addEventListener("click", () => removeFile(i));
+    removeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      removeFile(i);
+    });
     row.append(label, removeBtn);
     loadedFileListFor(entry).appendChild(row);
   });
+  gcDropZone.classList.toggle("has-files", gcLoadedFilesList.children.length > 0);
+  dcDropZone.classList.toggle("has-files", dcLoadedFilesList.children.length > 0);
 }
 
 function tryAutoLoad() {
@@ -253,6 +306,8 @@ function tryAutoLoad() {
       loadGcCharacter(gcCharacter.bytes, seed, gcCharacter.name);
     } catch (e) {
       errorEl.textContent = e.message;
+      state.gc = null;
+      gcEditorEl.hidden = true;
     }
     return;
   }
@@ -263,9 +318,11 @@ function tryAutoLoad() {
       return;
     }
     try {
-      loadDcCharacter(dcFile.bytes, seedOverride, dcFile.name);
+      loadDcCharacter(dcFile.sniff.vms, seedOverride, dcFile.name, dcFile.sniff.vmuSource);
     } catch (e) {
       errorEl.textContent = e.message;
+      state.dc = null;
+      dcEditorEl.hidden = true;
     }
     return;
   }
@@ -572,7 +629,8 @@ function renderBank(c) {
 // you open the item editor. For the handful of non-S-rank items that share
 // a name with no other distinguishing field (see ambiguousNameHexes - e.g.
 // GC's own table names 6 different shields "Barrier" and all 6 AGITO
-// variants just "AGITO"), append the item's own hex ID instead, so the row
+// variants just "AGITO"), append a real documented label when one's known
+// (see AMBIGUOUS_NAME_LABELS) or the item's own hex ID otherwise, so the row
 // doesn't quietly claim to be one specific thing when it might be several.
 // Tech disks are a similar case but with a real fix available: the raw name
 // table has one single generic "<TECH-DISK>" row for all of them, so this
@@ -591,7 +649,7 @@ function displayNameForSlot(slot) {
     const weapon = new WeaponDetailsView(slot.data.buf.bytes, slot.data.o);
     name = decoratedItemName(baseName, { isSRank: weapon.isSRank, customName: weapon.customName });
   }
-  return state.ambiguousItemHexes?.has(hex) ? `${name} [${hex}]` : name;
+  return state.ambiguousItemHexes?.has(hex) ? `${name}${ambiguousNameSuffix(hex)}` : name;
 }
 
 // Only tools stack past 1, and different tool types cap at different sizes
@@ -867,19 +925,19 @@ function compactInventoryAndBank(characterFile) {
 
 // ---------- Dreamcast editor ----------
 
-function loadDcCharacter(bytes, seed, sourceFileName) {
-  const vms = new VmsFile(bytes);
-  const decryptedData = decryptFixedSizeSection(vms.dataSection, seed, false, { skipChecksum: true });
+function loadDcCharacter(vms, seed, sourceFileName, vmuSource) {
+  const decryptedData = decryptFixedSizeSection(vms.dataSection, seed, false);
   const character = new DcCharacterView(decryptedData);
   // See InventoryView.discardStaleSlotsBeyondCount (gcCharacter.js) - DC
   // reuses the exact same inventory layout GC does, so the same real-file-
   // observed leftover-item-bytes issue applies here too.
   character.inventory.discardStaleSlotsBeyondCount();
-  state.dc = { vms, decryptedData, round1Seed: seed, sourceFileName, character, selectedSection: "details" };
+  state.dc = { vms, decryptedData, round1Seed: seed, sourceFileName, character, selectedSection: "details", vmuSource };
   state.gc = null;
   gcEditorEl.hidden = true;
   dcEditorEl.hidden = false;
   document.querySelectorAll("#dc-section-tabs .vtab").forEach((b) => b.classList.toggle("active", b.dataset.section === "details"));
+  document.getElementById("dc-download-button").textContent = vmuSource ? "Download edited VMU image" : "Download edited .vms";
   renderDcSectionContent();
 }
 
@@ -899,9 +957,6 @@ function renderDcSectionContent() {
   switch (state.dc.selectedSection) {
     case "inventory":
       container.appendChild(renderInventory(c));
-      break;
-    case "raw":
-      container.appendChild(renderDcRawHex());
       break;
     default:
       container.appendChild(renderDcDetails(c));
@@ -932,92 +987,46 @@ function renderDcDetails(c) {
 
   const networkFieldset = document.createElement("fieldset");
   const networkLegend = document.createElement("legend");
-  networkLegend.textContent = "Online mail identity";
+  networkLegend.textContent = "PPP dial-up credentials";
   networkFieldset.appendChild(networkLegend);
   const networkHint = document.createElement("p");
   networkHint.className = "hint";
   networkHint.textContent =
-    "Broadband Adapter network identity used by PSO DC's online mail feature - shape-inferred rather than confirmed against a documented struct (see README/src/dcCharacter.js).";
+    "The Dreamcast Broadband Adapter's PPP username/password (see README/src/dcCharacter.js).";
   networkFieldset.appendChild(networkHint);
   const networkGrid = document.createElement("div");
   networkGrid.className = "field-grid";
-  networkGrid.appendChild(field("Network identifier", textInput(c.networkIdentifier, (v) => (c.networkIdentifier = v), 20)));
-  networkGrid.appendChild(field("Network account name", textInput(c.networkAccountName, (v) => (c.networkAccountName = v), 16)));
+  networkGrid.appendChild(field("PPP username", textInput(c.pppUsername, (v) => (c.pppUsername = v), 28)));
+  networkGrid.appendChild(field("PPP password", textInput(c.pppPassword, (v) => (c.pppPassword = v), 16)));
   networkFieldset.appendChild(networkGrid);
   wrap.appendChild(networkFieldset);
 
   return wrap;
 }
 
-function renderDcRawHex() {
-  const wrap = document.createElement("div");
-  const hint = document.createElement("p");
-  hint.className = "hint";
-  hint.textContent =
-    "Every byte of the decrypted character record - the same bytes the Details/Inventory tabs edit, plus the handful of regions (see README) that aren't mapped to named fields yet.";
-  wrap.appendChild(hint);
-  const grid = document.createElement("div");
-  grid.className = "hex-grid";
-  wrap.appendChild(grid);
-  renderDcHexRows(grid);
-  return wrap;
-}
-
-function renderDcHexRows(container) {
-  const bytes = state.dc.decryptedData;
-  const bytesPerRow = 16;
-  for (let rowStart = 0; rowStart < bytes.length; rowStart += bytesPerRow) {
-    const row = document.createElement("div");
-    row.className = "hex-row";
-
-    const offsetSpan = document.createElement("span");
-    offsetSpan.className = "hex-offset";
-    offsetSpan.textContent = rowStart.toString(16).padStart(6, "0");
-    row.appendChild(offsetSpan);
-
-    const rowLen = Math.min(bytesPerRow, bytes.length - rowStart);
-    for (let i = 0; i < rowLen; i++) {
-      const input = document.createElement("input");
-      input.className = "hex-byte";
-      input.maxLength = 2;
-      input.value = bytes[rowStart + i].toString(16).padStart(2, "0");
-      input.addEventListener("change", () => {
-        const v = parseInt(input.value, 16);
-        if (!Number.isNaN(v) && v >= 0 && v <= 255) {
-          bytes[rowStart + i] = v;
-          input.value = v.toString(16).padStart(2, "0");
-        } else {
-          input.value = bytes[rowStart + i].toString(16).padStart(2, "0");
-        }
-        asciiSpan.textContent = asciiForRow();
-      });
-      row.appendChild(input);
-    }
-
-    const asciiSpan = document.createElement("span");
-    asciiSpan.className = "hex-ascii";
-    function asciiForRow() {
-      let s = "";
-      for (let i = 0; i < rowLen; i++) {
-        const b = bytes[rowStart + i];
-        s += b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : ".";
-      }
-      return s;
-    }
-    asciiSpan.textContent = asciiForRow();
-    row.appendChild(asciiSpan);
-
-    container.appendChild(row);
-  }
-}
-
-document.getElementById("dc-download-button").addEventListener("click", () => {
+function buildEditedVmsBytes() {
   state.dc.character.inventory.compact();
-  const encrypted = encryptFixedSizeSection(state.dc.decryptedData, state.dc.round1Seed, false, { writeChecksum: false });
+  state.dc.character.disp.visual.unknownA2Hex = VISUAL_A2_STAMP_HEX;
+  const encrypted = encryptFixedSizeSection(state.dc.decryptedData, state.dc.round1Seed, false);
   const newFileBytes = state.dc.vms.raw.slice();
   const newVms = new VmsFile(newFileBytes);
   newVms.setDataSection(encrypted);
   newVms.recomputeChecksum();
+  return newFileBytes;
+}
+
+document.getElementById("dc-download-button").addEventListener("click", () => {
+  const editedVmsBytes = buildEditedVmsBytes();
+
+  if (state.dc.vmuSource) {
+    const imageBytes = state.dc.vmuSource.imageBytes.slice();
+    const vmu = new VmuImage(imageBytes);
+    vmu.writeFile(state.dc.vmuSource.filename, editedVmsBytes);
+    const name = state.dc.sourceFileName?.replace(/(\.\w+)?$/, "-edited$1") ?? "vmu-edited.bin";
+    downloadBytes(imageBytes, name);
+    return;
+  }
+
   const name = state.dc.sourceFileName?.replace(/(\.vms)?$/i, "-edited.vms") ?? "character-edited.vms";
-  downloadBytes(newFileBytes, name);
+  downloadBytes(editedVmsBytes, name);
 });

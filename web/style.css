@@ -34,6 +34,10 @@
   box-sizing: border-box;
 }
 
+a {
+  color: var(--accent);
+}
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -49,10 +53,12 @@ header {
   position: relative;
 }
 
-#theme-toggle-button {
+.header-actions {
   position: absolute;
   top: 2rem;
   right: 1.5rem;
+  display: flex;
+  gap: 0.5rem;
 }
 
 h1 {
@@ -149,11 +155,27 @@ main {
   color: var(--text);
 }
 
+/* Once a file is loaded, the zone itself shows it (see .loaded-files below)
+   instead of the "drag a file here" placeholder - dropping another file
+   still works the same way (still the same element/listeners), it just
+   replaces what's shown instead of appending below an unchanged placeholder. */
+.drop-zone.has-files {
+  padding: 0.75rem;
+  text-align: left;
+}
+
+.drop-zone.has-files .drop-zone-placeholder {
+  display: none;
+}
+
 .loaded-files {
-  display: flex;
+  display: none;
   flex-direction: column;
   gap: 0.4rem;
-  margin: 0.75rem 0;
+}
+
+.drop-zone.has-files .loaded-files {
+  display: flex;
 }
 
 .loaded-file {
@@ -186,6 +208,42 @@ main {
   gap: 0.3rem;
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+/* Seed finder page */
+.slider-field {
+  grid-column: 1 / -1;
+  max-width: 48rem;
+}
+
+.slider-field label {
+  font-size: 0.85rem;
+  color: var(--muted);
+  display: block;
+  margin-bottom: 0.4rem;
+}
+
+.slider-field input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.search-buttons {
+  display: flex;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.progress-readout progress {
+  width: 100%;
+  height: 0.6rem;
+  accent-color: var(--accent);
+}
+
+.result-seed {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.2rem;
+  color: var(--accent);
 }
 
 input[type="text"],
@@ -413,52 +471,6 @@ table.items input.amount-input {
 .icon-button:disabled {
   opacity: 0.4;
   cursor: default;
-}
-
-.hex-grid {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.78rem;
-  overflow-x: auto;
-  white-space: pre;
-  max-height: 60vh;
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.hex-row {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.hex-row .hex-offset {
-  color: var(--muted);
-  width: 6.5em;
-  flex-shrink: 0;
-}
-
-.hex-row input.hex-byte {
-  width: 1.9em;
-  padding: 0.05rem;
-  text-align: center;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text);
-}
-
-.hex-row input.hex-byte:hover,
-.hex-row input.hex-byte:focus {
-  border-color: var(--border);
-  background: var(--input-bg);
-}
-
-.hex-row .hex-ascii {
-  color: var(--muted);
-  width: 17em;
-  flex-shrink: 0;
 }
 
 .status {

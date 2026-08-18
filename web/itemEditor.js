@@ -3,7 +3,7 @@
 // fields (grind/percentages/custom name for weapons, DEF/EVP/slots for
 // armor & shields, modifier for units, stack count for tools, full stats
 // for mags) for whatever's currently selected.
-import { categoryForIdentifier, CATEGORIES, CATEGORY_LABELS, decoratedItemName, ambiguousNameHexes, isGcExclusive } from "./itemSearch.js";
+import { categoryForIdentifier, CATEGORIES, CATEGORY_LABELS, decoratedItemName, ambiguousNameHexes, ambiguousNameSuffix, isGcExclusive } from "./itemSearch.js";
 import { buildMagSection } from "./magEditor.js";
 import { buildWeaponSection, buildArmorOrShieldSection, buildUnitSection, buildToolSection, buildTechDiskSection } from "./itemDetailSections.js";
 import { MagStatsView } from "../src/magStats.js";
@@ -151,7 +151,7 @@ export function openItemEditor(slot, itemNames, dcItemNames, onSaved) {
   // against DC's own item table: it has zero S-rank subtype rows
   // (0x01-0x10) for any weapon-type family, only ordinary 0x00 ones.
   function labelWithDisambiguator(hex, name, isSRank = false) {
-    let label = ambiguousHexes.has(hex) ? `${name} [${hex}]` : name;
+    let label = ambiguousHexes.has(hex) ? `${name}${ambiguousNameSuffix(hex)}` : name;
     const gcOnly = isSRank || (dcItemNames && isGcExclusive(hex, dcItemNames));
     if (gcOnly) label += " (GC only)";
     return label;

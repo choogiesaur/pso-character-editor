@@ -9,7 +9,9 @@
 </head>
 <body>
 <header>
-  <button type="button" id="theme-toggle-button" class="secondary">Switch to Ragol theme</button>
+  <div class="header-actions">
+    <button type="button" id="theme-toggle-button" class="secondary">Switch to Ragol theme</button>
+  </div>
   <h1>PSO Save Editor</h1>
   <p class="subtitle">Edit Phantasy Star Online GameCube (.gci) and Dreamcast (.vms) save files, entirely in your browser. Nothing is uploaded anywhere.</p>
 </header>
@@ -32,27 +34,31 @@
       </div>
       <div class="upload-column">
         <h3>Dreamcast</h3>
-        <p class="hint">Drop the character <strong>.vms</strong> file, then enter its seed/serial number below.</p>
+        <p class="hint">
+          Drop the character <strong>.vms</strong> file, or a whole <strong>VMU memory card image</strong>
+          (.bin/.vmd/.VMU), then enter its seed/serial number below.
+        </p>
       </div>
     </div>
     <div class="upload-columns">
       <div class="upload-column">
         <div id="gc-drop-zone" class="drop-zone" tabindex="0">
-          <span>Drag GC files here, or click to choose</span>
+          <span class="drop-zone-placeholder">Drag GC files here, or click to choose</span>
+          <div id="gc-loaded-files-list" class="loaded-files"></div>
           <input type="file" id="gc-file-input" multiple hidden />
         </div>
-        <div id="gc-loaded-files-list" class="loaded-files"></div>
       </div>
       <div class="upload-column">
         <div id="dc-drop-zone" class="drop-zone" tabindex="0">
-          <span>Drag a DC file here, or click to choose</span>
+          <span class="drop-zone-placeholder">Drag a DC file here, or click to choose</span>
+          <div id="dc-loaded-files-list" class="loaded-files"></div>
           <input type="file" id="dc-file-input" hidden />
         </div>
-        <div id="dc-loaded-files-list" class="loaded-files"></div>
         <div id="seed-row" class="file-row" hidden>
           <label>Round-1 seed / serial number (hex)
             <input type="text" id="seed-override" placeholder="e.g. 1705B11E" />
           </label>
+          <a href="./seed-finder.html" target="_blank" rel="noopener">Don't know it? Brute-force it in a new tab</a>
         </div>
       </div>
     </div>
@@ -75,15 +81,10 @@
   </section>
 
   <section id="dc-editor" class="editor" hidden>
-    <p class="hint warning">
-      A handful of small regions (see README) aren't mapped to specific fields yet — those stay editable as raw
-      hex under the "Raw hex" tab below. Dreamcast saves don't have a separate bank section like GC does.
-    </p>
     <div class="editor-body">
       <nav id="dc-section-tabs" class="vertical-tabs">
         <button class="vtab active" data-section="details">Details</button>
         <button class="vtab" data-section="inventory">Inventory</button>
-        <button class="vtab" data-section="raw">Raw hex</button>
       </nav>
       <div id="dc-section-content" class="section-content"></div>
     </div>
