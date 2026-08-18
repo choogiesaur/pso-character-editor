@@ -294,7 +294,13 @@ subdirectories explicitly.
     raw 128KB Dreamcast VMU flash image - a whole memory unit, not a single
     save - list its directory contents, or pull one named file out of it as
     a standalone `.vms`-shaped file (root block → FAT → directory → block
-    chain, not just concatenating bytes).
+    chain, not just concatenating bytes). Extracting and decoding a
+    character from a raw VMU image:
+    ```sh
+    node bin/extract-vmu-file.js <vmu-image>.bin PSO______SYS character.vms
+    node bin/dump-dc-character.js character.vms --seed=<hex-seed>
+    ```
+    (`find-dc-seed.js` above finds `<hex-seed>` if it isn't already known.)
   - `pair-gc-saves.js <directory>...` works out which GC SYSTEM file's seed
     actually decrypts which CHARACTER file in a pile of `.gci` files, by
     content rather than filename/folder layout - useful when backups have
