@@ -29,14 +29,16 @@
         <p class="hint">
           Drop both the <strong>system</strong> file (unencrypted; supplies the encryption seed) and the
           <strong>character</strong> file together, or drop just the character file and enter its round-1 seed in
-          the seed field on the Dreamcast side (shared between both platforms).
+          the seed field on the Dreamcast side (shared between both platforms). GameCube saves still need the
+          seed; only Dreamcast saves can supply their own.
         </p>
       </div>
       <div class="upload-column">
         <h3>Dreamcast</h3>
         <p class="hint">
           Drop the character <strong>.vms</strong> file, or a whole <strong>VMU memory card image</strong>
-          (.bin/.vmd/.VMU), then enter its seed/serial number below.
+          (.bin/.vmd/.VMU). The seed is recovered from the save itself &mdash; you don't need the serial
+          number.
         </p>
       </div>
     </div>
@@ -55,8 +57,8 @@
           <input type="file" id="dc-file-input" hidden />
         </div>
         <div id="seed-row" class="file-row" hidden>
-          <label>Round-1 seed / serial number (hex)
-            <input type="text" id="seed-override" placeholder="e.g. 1705B11E" />
+          <label>Round-1 seed / serial number (hex, optional)
+            <input type="text" id="seed-override" placeholder="usually not needed" />
           </label>
           <a href="./seed-finder.html" target="_blank" rel="noopener">Don't know it? Brute-force it in a new tab</a>
         </div>

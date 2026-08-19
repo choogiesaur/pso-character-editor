@@ -1,6 +1,7 @@
 import { GciFile, GciDataType, GCI_HEADER_SIZE } from "../src/gci.js";
 import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
+import { recoverDcEncryption } from "../src/dcSeedRecovery.js";
 import { CHAR_CLASS_NAMES, SECTION_ID_NAMES, VISUAL_A2_STAMP_HEX } from "../src/gcCharacter.js";
 import { DcCharacterView } from "../src/dcCharacter.js";
 import { VmuImage } from "../src/vmu.js";
@@ -313,12 +314,21 @@ function tryAutoLoad() {
   }
 
   if (dcFile) {
+    // Dreamcast saves carry everything needed to decrypt themselves, so don't
+    // ask for a seed: recover it from the file. This is also the only way to
+    // open a save whose shuffle seed differs from its keystream seed, where no
+    // seed the user could type would be enough (see src/dcSeedRecovery.js).
+    let recovered = null;
     if (seedOverride === null) {
-      statusEl.textContent = "Dreamcast save loaded — enter its seed/serial number above to decrypt.";
-      return;
+      recovered = recoverDcEncryption(dcFile.sniff.vms.dataSection);
+      if (recovered === null) {
+        statusEl.textContent =
+          "Dreamcast save loaded, but its seed couldn't be recovered automatically — enter it above to decrypt.";
+        return;
+      }
     }
     try {
-      loadDcCharacter(dcFile.sniff.vms, seedOverride, dcFile.name, dcFile.sniff.vmuSource);
+      loadDcCharacter(dcFile.sniff.vms, recovered?.round1Seed ?? seedOverride, dcFile.name, dcFile.sniff.vmuSource, recovered?.shuffleTables ?? null);
     } catch (e) {
       errorEl.textContent = e.message;
       state.dc = null;
@@ -931,15 +941,15 @@ function compactInventoryAndBank(characterFile) {
 
 // ---------- Dreamcast editor ----------
 
-function loadDcCharacter(vms, seed, sourceFileName, vmuSource) {
-  const decryptedData = decryptFixedSizeSection(vms.dataSection, seed, false);
+function loadDcCharacter(vms, seed, sourceFileName, vmuSource, shuffleTables = null) {
+  const decryptedData = decryptFixedSizeSection(vms.dataSection, seed, false, { shuffleTables });
   const character = new DcCharacterView(decryptedData);
   // See InventoryView.discardStaleSlotsBeyondCount (gcCharacter.js) - DC
   // reuses the exact same inventory layout GC does, so the same real-file-
   // observed leftover-item-bytes issue applies here too.
   character.inventory.discardStaleSlotsBeyondCount();
   character.bank.discardStaleSlotsBeyondCount();
-  state.dc = { vms, decryptedData, round1Seed: seed, sourceFileName, character, selectedSection: "details", vmuSource };
+  state.dc = { vms, decryptedData, round1Seed: seed, shuffleTables, sourceFileName, character, selectedSection: "details", vmuSource };
   state.gc = null;
   gcEditorEl.hidden = true;
   dcEditorEl.hidden = false;
@@ -1018,7 +1028,9 @@ function buildEditedVmsBytes() {
   state.dc.character.inventory.compact();
   state.dc.character.bank.compact();
   state.dc.character.disp.visual.unknownA2Hex = VISUAL_A2_STAMP_HEX;
-  const encrypted = encryptFixedSizeSection(state.dc.decryptedData, state.dc.round1Seed, false);
+  const encrypted = encryptFixedSizeSection(state.dc.decryptedData, state.dc.round1Seed, false, {
+    shuffleTables: state.dc.shuffleTables,
+  });
   const newFileBytes = state.dc.vms.raw.slice();
   const newVms = new VmsFile(newFileBytes);
   newVms.setDataSection(encrypted);

@@ -224,8 +224,9 @@ completely reassigns every time a character joins a lobby or game
 (newserv's `Lobby::assign_inventory_and_bank_item_ids`), so whatever's
 stored in the save file has no effect on anything.
 
-Dreamcast needs its seed/serial number entered manually (see Status above
-for why), then shows the same kind of vertical-tab layout GC does: Details
+Dreamcast recovers its own encryption seed from the save, so nothing needs
+to be entered (the seed field stays available as a fallback). It then shows
+the same kind of vertical-tab layout GC does: Details
 (name, class, section ID, meseta, play time, level/experience, stats, guild
 card number, and the two online-mail identity fields) and Inventory
 (identical item picker/Details-column/equip behavior to GC's, since it's the
@@ -280,16 +281,21 @@ subdirectories explicitly.
   - `dump-gc-character.js` / `dump-dc-character.js` decrypt a save and print
     its fully decoded structure as JSON (see `src/gcCharacter.js`/
     `src/dcCharacter.js` for what's decoded vs. still raw hex).
-  - `find-dc-seed.js` finds a DC save's round-1 seed, since unlike GC it
-    isn't stored anywhere in the file itself. PSO's "serial number" isn't an
-    arbitrary 32-bit value - psotool (see Status above) reveals it's the
-    product of 3 specific primes run through a nibble-substitution cipher,
-    which shrinks the real search space by about 80x versus a blind 2^32
-    search (confirmed by reproducing two independently-known-correct seeds
-    exactly via this scheme). Tries that generated space first, falls back
-    to a blind full-space search only if nothing matches, and checkpoints
-    progress every 15s to `<path>.seed-checkpoint.json` so an interrupted
-    run resumes instead of restarting.
+  - `find-dc-seed.js` searches for a DC save's round-1 seed by brute force.
+    PSO's "serial number" isn't an arbitrary 32-bit value - psotool (see
+    Status above) reveals it's the product of 3 specific primes run through
+    a nibble-substitution cipher, which shrinks that space by about 80x
+    versus a blind 2^32 search. Tries the generated space first, falls back
+    to a blind full-space search, and checkpoints progress every 15s to
+    `<path>.seed-checkpoint.json` so an interrupted run resumes.
+
+    Mostly superseded by `src/dcSeedRecovery.js`, which derives the seed
+    directly from the ciphertext in about 50ms and needs no search at all.
+    Searching also cannot succeed on every save: the cipher takes two
+    independent seeds - one for the byte-shuffle table, one for the round-1
+    keystream - and where a console's two values differ, a 32-bit search
+    covers only the diagonal of a 64-bit space. See
+    `tools/dc-seed-recovery/README.md`.
   - `list-vmu-files.js` / `extract-vmu-file.js` (see `src/vmu.js`) read a
     raw 128KB Dreamcast VMU flash image - a whole memory unit, not a single
     save - list its directory contents, or pull one named file out of it as

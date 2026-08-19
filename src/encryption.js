@@ -52,6 +52,19 @@ export class PSOV2Encryption {
 }
 
 export class ShuffleTables {
+  // Builds the tables from an already-known reverse table, for saves whose
+  // shuffle seed isn't known. The shuffle seed and the round-1 keystream seed
+  // are separate values (see src/dcSeedRecovery.js), and when they differ the
+  // shuffle seed can't be searched for - but the table itself can be solved
+  // from the data, which is just as good since only the table is ever used.
+  static fromReverse(reverse) {
+    const tables = Object.create(ShuffleTables.prototype);
+    tables.reverse = Uint8Array.from(reverse);
+    tables.forward = new Uint8Array(0x100);
+    for (let x = 0; x < 0x100; x++) tables.forward[tables.reverse[x]] = x;
+    return tables;
+  }
+
   constructor(crypt) {
     this.forward = new Uint8Array(0x100);
     this.reverse = new Uint8Array(0x100);
@@ -124,11 +137,14 @@ function roundUp4(n) {
   return (n + 3) & ~3;
 }
 
-export function decryptDataSection(dataSection, round1Seed, isBigEndian, maxDecryptBytes = 0) {
+// `shuffleTables` overrides the tables that would otherwise be derived from
+// `round1Seed`. The shuffle and the round-1 keystream are seeded separately by
+// the game, and passing the same seed for both is only correct when a console's
+// two values happen to coincide - see src/dcSeedRecovery.js.
+export function decryptDataSection(dataSection, round1Seed, isBigEndian, maxDecryptBytes = 0, shuffleTables = null) {
   const size = maxDecryptBytes === 0 ? dataSection.length : Math.min(maxDecryptBytes, dataSection.length);
 
-  const shufCrypt = new PSOV2Encryption(round1Seed);
-  const shuf = new ShuffleTables(shufCrypt);
+  const shuf = shuffleTables ?? new ShuffleTables(new PSOV2Encryption(round1Seed));
   let decrypted = shuf.shuffle(dataSection.subarray(0, size), size, true);
 
   const origSize = decrypted.length;
@@ -145,7 +161,7 @@ export function decryptDataSection(dataSection, round1Seed, isBigEndian, maxDecr
   return decrypted.subarray(0, origSize);
 }
 
-export function encryptDataSection(dataSection, round1Seed, isBigEndian) {
+export function encryptDataSection(dataSection, round1Seed, isBigEndian, shuffleTables = null) {
   const size = dataSection.length;
   const paddedSize = roundUp4(size);
   const encrypted = new Uint8Array(paddedSize);
@@ -154,8 +170,7 @@ export function encryptDataSection(dataSection, round1Seed, isBigEndian) {
   const crypt = new PSOV2Encryption(round1Seed);
   encryptMinusInPlace(crypt, encrypted, 0, paddedSize, isBigEndian);
 
-  const shufCrypt = new PSOV2Encryption(round1Seed);
-  const shuf = new ShuffleTables(shufCrypt);
+  const shuf = shuffleTables ?? new ShuffleTables(new PSOV2Encryption(round1Seed));
   return shuf.shuffle(encrypted, size, false);
 }
 
@@ -164,9 +179,9 @@ export function encryptDataSection(dataSection, round1Seed, isBigEndian) {
 // bytes of the struct, covering everything except those last 4 bytes), then
 // verifies/strips the checksum stored in the struct's first 4 bytes.
 export function decryptFixedSizeSection(dataSection, round1Seed, isBigEndian, options = {}) {
-  const { skipChecksum = false, overrideRound2Seed = null } = options;
+  const { skipChecksum = false, overrideRound2Seed = null, shuffleTables = null } = options;
 
-  const decrypted = decryptDataSection(dataSection, round1Seed, isBigEndian, 0);
+  const decrypted = decryptDataSection(dataSection, round1Seed, isBigEndian, 0, shuffleTables);
   if (decrypted.length < 8) throw new Error("data section too small");
 
   const view = new DataView(decrypted.buffer, decrypted.byteOffset, decrypted.length);
@@ -196,7 +211,7 @@ export function encryptFixedSizeSection(structBytes, round1Seed, isBigEndian, op
   // freshly computed CRC-32 (as GC/PC do). Set to false for formats where the
   // checksum field's location/algorithm hasn't been confirmed, so existing
   // bytes there are round-tripped untouched instead of being clobbered.
-  const { round2Seed = randomUint32(), writeChecksum = true } = options;
+  const { round2Seed = randomUint32(), writeChecksum = true, shuffleTables = null } = options;
 
   const encrypted = new Uint8Array(structBytes);
   const view = new DataView(encrypted.buffer, encrypted.byteOffset, encrypted.length);
@@ -209,7 +224,7 @@ export function encryptFixedSizeSection(structBytes, round1Seed, isBigEndian, op
   const round2Crypt = new PSOV2Encryption(round2Seed);
   encryptXorInPlace(round2Crypt, encrypted, 0, round2SeedOffset, isBigEndian);
 
-  return encryptDataSection(encrypted, round1Seed, isBigEndian);
+  return encryptDataSection(encrypted, round1Seed, isBigEndian, shuffleTables);
 }
 
 function randomUint32() {
