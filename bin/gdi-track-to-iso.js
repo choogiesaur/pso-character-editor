@@ -1,18 +1,20 @@
 #!/usr/bin/env node
-// Converts a GD-ROM data track (raw Mode1/2352 sectors) referenced from a
-// Dreamcast .gdi file into a standalone, mountable ISO9660 image. Does not
-// modify the input track or .gdi.
+// Converts a GD-ROM data track referenced from a Dreamcast .gdi file into a
+// standalone, mountable ISO9660 image. Does not modify the input track or
+// .gdi.
 //
 // GD-ROM dumps store two things that make the raw track unmountable as-is:
-//   1. Sectors are raw 2352-byte CD frames (12-byte sync + 4-byte header +
-//      2048 bytes of user data + 288 bytes EDC/ECC) rather than plain
-//      2048-byte ISO9660 blocks.
+//   1. Some dumps use raw 2352-byte CD frames (12-byte sync + 4-byte header
+//      + 2048 bytes of user data + 288 bytes EDC/ECC) rather than plain
+//      2048-byte ISO9660 blocks; others (per the .gdi's own sector-size
+//      field) are already plain 2048-byte blocks and need no stripping.
 //   2. Directory records, the path table, and the PVD's path table pointers
 //      all encode absolute physical GD-ROM LBAs (the high-density data area
 //      starts at LBA 45000 on a real disc), not addresses relative to the
 //      start of this standalone track file.
-// This strips (1) and rewrites every extent field to fix (2), producing a
-// plain ISO9660 image any generic tool (loop mount, 7z, etc.) can read.
+// This strips (1) when needed and rewrites every extent field to fix (2),
+// producing a plain ISO9660 image any generic tool (loop mount, 7z, etc.)
+// can read.
 //
 // Usage: node bin/gdi-track-to-iso.js <game.gdi> <output.iso> [track-number]
 // Defaults to the last data track in the .gdi, which is the GD-ROM
@@ -21,7 +23,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-const SECTOR_SIZE = 2352;
+const RAW_SECTOR_SIZE = 2352;
 const HEADER_SIZE = 16; // sync(12) + header(4); no XA subheader on GD-ROM data tracks
 const DATA_SIZE = 2048;
 const PVD_SECTOR = 16;
@@ -61,26 +63,33 @@ if (!track) {
   console.error(`Track ${trackArg} not found in ${gdiPath}`);
   process.exit(1);
 }
-if (track.sectorSize !== SECTOR_SIZE) {
+if (track.sectorSize !== RAW_SECTOR_SIZE && track.sectorSize !== DATA_SIZE) {
   console.error(
-    `Track ${track.num} (${track.filename}) has sector size ${track.sectorSize}, expected ${SECTOR_SIZE}. ` +
-      `This tool only handles raw Mode1/2352 data tracks.`
+    `Track ${track.num} (${track.filename}) has sector size ${track.sectorSize}. ` +
+      `This tool only handles raw Mode1/2352 or plain 2048-byte data tracks.`
   );
   process.exit(1);
 }
+const isRaw = track.sectorSize === RAW_SECTOR_SIZE;
 
 const rawPath = join(dirname(gdiPath), track.filename);
 const raw = readFileSync(rawPath);
-if (raw.length % SECTOR_SIZE !== 0) {
-  console.error(`${rawPath} size ${raw.length} is not a multiple of ${SECTOR_SIZE}`);
+if (raw.length % track.sectorSize !== 0) {
+  console.error(`${rawPath} size ${raw.length} is not a multiple of ${track.sectorSize}`);
   process.exit(1);
 }
-const sectorCount = raw.length / SECTOR_SIZE;
+const sectorCount = raw.length / track.sectorSize;
 
-// --- Strip raw sector headers/ECC down to plain 2048-byte blocks ---
-const iso = Buffer.alloc(sectorCount * DATA_SIZE);
-for (let i = 0; i < sectorCount; i++) {
-  raw.copy(iso, i * DATA_SIZE, i * SECTOR_SIZE + HEADER_SIZE, i * SECTOR_SIZE + HEADER_SIZE + DATA_SIZE);
+// --- Strip raw sector headers/ECC down to plain 2048-byte blocks, if the
+// track isn't already in that format ---
+let iso;
+if (isRaw) {
+  iso = Buffer.alloc(sectorCount * DATA_SIZE);
+  for (let i = 0; i < sectorCount; i++) {
+    raw.copy(iso, i * DATA_SIZE, i * RAW_SECTOR_SIZE + HEADER_SIZE, i * RAW_SECTOR_SIZE + HEADER_SIZE + DATA_SIZE);
+  }
+} else {
+  iso = Buffer.from(raw);
 }
 
 // --- Rebase absolute GD-ROM LBAs to addresses relative to this file ---
