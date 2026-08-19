@@ -21,8 +21,12 @@
 // saves: newserv's PSODCV1V2GuildCardFile (src/SaveFileFormats.hh) and
 // psotool's guess_size()/check_crc() (https://github.com/p1pkin/psotool).
 //
-// V2 saves (short description "PSO2/GUILD_CARD") checksum 0x16fc bytes instead
-// of 0x1550, the V2 character struct's size - see CHECKSUM_LENGTH_V2.
+// V2 checksums 0x16fc bytes instead of 0x1550 - again the character struct's
+// size, which is larger in V2 - so the version has to be known before the
+// checksum can be verified. Both are stated in the VMS short description:
+// "PSO/GUILD_CARD" for V1, "PSOV2/GUILD_CARD" for V2. V2 also names the file
+// PSO______2GC on the VMU rather than PSO______GCD. Both confirmed on a real
+// V2 card, whose character file's data section is 5884 = 0x16fc bytes.
 //
 // The round-1 seed is the same console serial number the character save uses,
 // so nothing here is a second secret to find. Recovery works the same way as
@@ -60,6 +64,26 @@ if (OFF.entries + NUM_ENTRIES * ENTRY_SIZE !== OFF.music_volume) {
 
 // PSO writes the time as seconds since the Unix epoch, like the character save.
 const LANGUAGE_NAMES = ["Japanese", "English", "German", "French", "Spanish"];
+
+// Dreamcast save timestamps count from 1950-01-01, the console RTC's own epoch,
+// not from the Unix epoch - reading them as Unix time puts every save 20 years
+// late. Confirmed three ways against real files: saves made in an emulator come
+// out at the current date rather than 2046; one real console's saves come out
+// in 2007 rather than an impossible 2027; and two saves land exactly on
+// 1998-11-27, the date a Dreamcast's clock defaults to when its battery has
+// gone flat.
+export const DC_EPOCH_UNIX_SECONDS = -631152000;
+
+export function dcTimestampToDate(timestamp) {
+  return new Date((timestamp + DC_EPOCH_UNIX_SECONDS) * 1000);
+}
+
+// True for a V2 file, given a VMS short or long description. V1 files start
+// "PSO/", V2 files "PSOV2/" - so testing for a literal "PSO2" prefix (an easy
+// guess) never matches anything.
+export function isV2Description(description) {
+  return typeof description === "string" && description.startsWith("PSOV2/");
+}
 
 function toWords(bytes) {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -179,6 +203,10 @@ export class DcGuildCardFileView {
   get creationTimestamp() { return this.buf.u32(OFF.creation_timestamp, false); }
   get round2Seed() { return this.buf.u32(OFF.round2_seed, false); }
 
+  get creationTime() {
+    return this.creationTimestamp ? dcTimestampToDate(this.creationTimestamp).toISOString() : null;
+  }
+
   get eventFlags() {
     return this.bytes.length >= FILE_SIZE ? this.bytes.subarray(OFF.event_flags, FILE_SIZE) : new Uint8Array(0);
   }
@@ -216,7 +244,7 @@ export class DcGuildCardFileView {
         languageName: this.languageName,
         serverTimeDeltaFrames: this.serverTimeDeltaFrames,
         creationTimestamp: this.creationTimestamp,
-        creationTime: this.creationTimestamp ? new Date(this.creationTimestamp * 1000).toISOString() : null,
+        creationTime: this.creationTime,
       },
       numPresent: this.presentEntries.length,
       entries,

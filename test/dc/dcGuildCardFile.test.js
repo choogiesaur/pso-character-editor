@@ -9,8 +9,11 @@ import {
   FILE_SIZE,
   ENCRYPTED_SIZE,
   CHECKSUM_LENGTH_V1,
+  CHECKSUM_LENGTH_V2,
+  isV2Description,
   NUM_ENTRIES,
   ENTRY_SIZE,
+  dcTimestampToDate,
 } from "../../src/dcGuildCardFile.js";
 
 const ENTRIES_OFFSET = 4;
@@ -134,4 +137,49 @@ test("an empty guild card file decrypts to no cards at all", () => {
   const view = new DcGuildCardFileView(result.plaintext);
   assert.equal(view.presentEntries.length, 0);
   assert.equal(view.entries.length, NUM_ENTRIES);
+});
+
+test("distinguishes V2 files by their description, not a PSO2 prefix", () => {
+  // The real strings, from a V1 and a V2 card. "PSO2" never appears in either,
+  // so a startsWith("PSO2") test silently classifies every V2 file as V1.
+  assert.equal(isV2Description("PSOV2/GUILD_CARD"), true);
+  assert.equal(isV2Description("PSOV2/MAIN_DATA "), true);
+  assert.equal(isV2Description("PSO/GUILD_CARD  "), false);
+  assert.equal(isV2Description("PSO/MAIN_DATA   "), false);
+  assert.equal(isV2Description(undefined), false);
+});
+
+test("a V2 file checksums 0x16fc bytes, and the V1 length rejects it", () => {
+  const seed = 0x2f8c41d5;
+  // Same construction as encrypt() above, but checksummed over the V2 length.
+  const section = new Uint8Array(ENCRYPTED_SIZE);
+  const sv = new DataView(section.buffer);
+  sv.setUint32(0x3210, 0x0badf00d, true);
+  sv.setUint32(0, crc32(section.subarray(0, CHECKSUM_LENGTH_V2)), true);
+  const encrypted = encryptFixedSizeSection(section, seed, false, {
+    round2Seed: 0x0badf00d,
+    writeChecksum: false,
+    shuffleTables: new ShuffleTables(new PSOV2Encryption(seed)),
+  });
+  const file = new Uint8Array(FILE_SIZE);
+  file.set(encrypted, 0);
+
+  assert.notEqual(decryptGuildCardFile(file, { knownSeed: seed, isV2: true }), null);
+  assert.equal(decryptGuildCardFile(file, { knownSeed: seed, isV2: false }), null);
+  assert.notEqual(CHECKSUM_LENGTH_V2, CHECKSUM_LENGTH_V1);
+});
+
+test("reads timestamps against the Dreamcast epoch, not the Unix epoch", () => {
+  // 1998-11-27 is the date a Dreamcast's clock falls back to with a flat
+  // battery, and real saves made in that state land exactly on it - which is
+  // what pins the epoch down.
+  assert.equal(dcTimestampToDate(1543281454).toISOString(), "1998-11-27T01:17:34.000Z");
+  // A save made today in an emulator reads as today, not 20 years hence.
+  assert.equal(dcTimestampToDate(2418164894).toISOString(), "2026-08-18T00:28:14.000Z");
+
+  const seed = 0x4a17c3e2;
+  const plain = makePlaintext(CARDS);
+  new DataView(plain.buffer).setUint32(0x320c, 1543281454, true);
+  const result = decryptGuildCardFile(encrypt(plain, seed, seed, 0x1234abcd), { knownSeed: seed });
+  assert.equal(new DcGuildCardFileView(result.plaintext).creationTime, "1998-11-27T01:17:34.000Z");
 });

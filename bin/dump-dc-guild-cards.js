@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Decrypts a Dreamcast PSO guild card file (PSO______GCD) and prints the
-// address book it holds - every other player's card the save has collected.
+// Decrypts a Dreamcast PSO guild card file (PSO______GCD on V1, PSO______2GC on
+// V2) and prints the address book it holds - every other player's card the save
+// has collected.
 // Read-only: it never writes to the input.
 //
 // Takes either a whole 128KB VMU image (a .bin/.vmd card dump) or a single
@@ -23,9 +24,12 @@ import { readFileSync } from "node:fs";
 import { VmuImage } from "../src/vmu.js";
 import { VmsFile } from "../src/vms.js";
 import { recoverDcEncryption } from "../src/dcSeedRecovery.js";
-import { decryptGuildCardFile, DcGuildCardFileView, FILE_SIZE } from "../src/dcGuildCardFile.js";
+import { decryptGuildCardFile, DcGuildCardFileView, FILE_SIZE, isV2Description } from "../src/dcGuildCardFile.js";
 
-const GUILD_CARD_FILENAME = "PSO______GCD";
+// V1 and V2 name the guild card file differently; the character file keeps the
+// same name in both. Confirmed on a real V2 card, which carries PSO______2GC
+// alongside a PSO______SYS whose data section is the larger V2 struct.
+const GUILD_CARD_FILENAMES = ["PSO______GCD", "PSO______2GC"];
 const CHARACTER_FILENAME = "PSO______SYS";
 
 // Text fields are fixed-size and the game doesn't clear them, so a shortened
@@ -61,9 +65,11 @@ let seedSource = seedArg ? "given on the command line" : null;
 
 if (bytes.length === 128 * 1024) {
   const vmu = new VmuImage(bytes);
-  const guildEntry = vmu.files.find((f) => f.filename === GUILD_CARD_FILENAME);
+  const guildEntry = vmu.files.find((f) => GUILD_CARD_FILENAMES.includes(f.filename));
   if (!guildEntry) {
-    console.error(`${path}: no ${GUILD_CARD_FILENAME} on this VMU (files: ${vmu.files.map((f) => f.filename).join(", ")})`);
+    console.error(
+      `${path}: no guild card file on this VMU - looked for ${GUILD_CARD_FILENAMES.join(" or ")} (files: ${vmu.files.map((f) => f.filename).join(", ")})`
+    );
     process.exit(2);
   }
   guildVms = new VmsFile(guildEntry.extract());
@@ -88,9 +94,9 @@ if (dataSection.length < FILE_SIZE) {
   process.exit(2);
 }
 
-// V2 saves label themselves "PSO2/..." in the VMS description; the checksummed
-// length differs between the two.
-const isV2 = guildVms.shortDesc.text.startsWith("PSO2");
+// V1 and V2 checksum different lengths, so the version has to be settled
+// before the file can be verified; the VMS description states it.
+const isV2 = isV2Description(guildVms.shortDesc.text);
 
 let result = decryptGuildCardFile(dataSection, { knownSeed, isV2 });
 if (!result && knownSeed !== null) {
