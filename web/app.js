@@ -1,7 +1,7 @@
 import { GciFile, GciDataType, GCI_HEADER_SIZE } from "../src/gci.js";
 import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
-import { recoverDcEncryption } from "../src/dcSeedRecovery.js";
+import { recoverDcEncryption, solveShuffleTableForSeed } from "../src/dcSeedRecovery.js";
 import { CHAR_CLASS_NAMES, SECTION_ID_NAMES, VISUAL_A2_STAMP_HEX } from "../src/gcCharacter.js";
 import { DcCharacterView } from "../src/dcCharacter.js";
 import { VmuImage } from "../src/vmu.js";
@@ -318,17 +318,32 @@ function tryAutoLoad() {
     // ask for a seed: recover it from the file. This is also the only way to
     // open a save whose shuffle seed differs from its keystream seed, where no
     // seed the user could type would be enough (see src/dcSeedRecovery.js).
-    let recovered = null;
+    //
+    // A manually-entered seed still goes through solveShuffleTableForSeed
+    // rather than the old single-seed decrypt: a typed seed is exactly a
+    // console's round1Seed (e.g. from a brute-force search), and assuming it
+    // also equals the shuffle seed would only work by coincidence.
+    let round1Seed;
+    let shuffleTables;
     if (seedOverride === null) {
-      recovered = recoverDcEncryption(dcFile.sniff.vms.dataSection);
+      const recovered = recoverDcEncryption(dcFile.sniff.vms.dataSection);
       if (recovered === null) {
         statusEl.textContent =
           "Dreamcast save loaded, but its seed couldn't be recovered automatically — enter it above to decrypt.";
         return;
       }
+      ({ round1Seed, shuffleTables } = recovered);
+    } else {
+      const solved = solveShuffleTableForSeed(dcFile.sniff.vms.dataSection, seedOverride);
+      if (solved === null) {
+        errorEl.textContent = "That seed doesn't decrypt this save (checksum mismatch) — double-check it.";
+        return;
+      }
+      round1Seed = seedOverride;
+      shuffleTables = solved.shuffleTables;
     }
     try {
-      loadDcCharacter(dcFile.sniff.vms, recovered?.round1Seed ?? seedOverride, dcFile.name, dcFile.sniff.vmuSource, recovered?.shuffleTables ?? null);
+      loadDcCharacter(dcFile.sniff.vms, round1Seed, dcFile.name, dcFile.sniff.vmuSource, shuffleTables);
     } catch (e) {
       errorEl.textContent = e.message;
       state.dc = null;

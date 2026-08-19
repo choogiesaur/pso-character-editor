@@ -1,6 +1,7 @@
 import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { VmuImage } from "../src/vmu.js";
 import { SMART_SPACE_SIZE, BLIND_SPACE_SIZE } from "../src/dcSeedSearch.js";
+import { recoverDcEncryption } from "../src/dcSeedRecovery.js";
 
 const WORKER_COUNT = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 16));
 
@@ -24,6 +25,7 @@ const progressRateEl = document.getElementById("progress-rate");
 const progressEtaEl = document.getElementById("progress-eta");
 const resultPanel = document.getElementById("result-panel");
 const resultSeedEl = document.getElementById("result-seed");
+const resultNoteEl = document.getElementById("result-note");
 const copySeedButton = document.getElementById("copy-seed-button");
 const closeTabButton = document.getElementById("close-tab-button");
 
@@ -78,9 +80,22 @@ async function loadFile(file) {
   }
   dataSection = vms.dataSection;
   loadStatusEl.textContent = `Loaded "${file.name}" (${bytes.length.toLocaleString()} bytes).`;
+  searchPanel.hidden = true;
+  resultPanel.hidden = true;
+
+  // Try working the seed out directly before offering to brute-force it -
+  // this succeeds on the great majority of saves, in milliseconds, and
+  // unlike a search works even when the console's two internal seeds
+  // differ (see src/dcSeedRecovery.js), which no brute-force search ever
+  // can.
+  const recovered = recoverDcEncryption(dataSection);
+  if (recovered) {
+    showResult(recovered.round1Seed, { instant: true });
+    return;
+  }
+
   searchPanelHeadingEl.textContent = `Search — ${file.name}`;
   searchPanel.hidden = false;
-  resultPanel.hidden = true;
 }
 
 dropZone.addEventListener("click", () => fileInput.click());
@@ -249,11 +264,14 @@ pauseButton.addEventListener("click", () => {
   }
 });
 
-function showResult(seed) {
+function showResult(seed, { instant = false } = {}) {
   goIdle();
   progressReadout.hidden = true;
   const hex = seed.toString(16).padStart(8, "0").toUpperCase();
   resultSeedEl.textContent = `0x${hex}`;
+  resultNoteEl.textContent = instant
+    ? "Recovered directly from the save's own data — no search needed."
+    : "Found by brute-force search.";
   resultPanel.hidden = false;
 }
 

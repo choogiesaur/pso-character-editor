@@ -179,26 +179,47 @@ function checksumMatches(plain) {
   return stored === actual;
 }
 
-// Recovers everything needed to decrypt (and re-encrypt) a data section.
+// Solves the shuffle table for an already-known seed[0] and verifies it by
+// checksum.
+//
+// This is what makes a manually-entered seed work regardless of whether the
+// console it came from has matching or differing seeds: `seed[1]` is still
+// never needed, because the table is solved from the data using only
+// `round1Seed`. A console whose seeds happen to match solves just as well
+// this way as the old single-seed path did - the zero-word evidence used
+// here comes from the whole save, not only the region cascadeRound1Seeds
+// reads, so it isn't a worse method for that case, just a more general one.
+//
+// Returns { shuffleTables, round2Seed } or null if the given seed doesn't
+// check out (most likely because it's simply the wrong seed - a typo, a
+// stale value, whatever - not because of anything about the save format).
+export function solveShuffleTableForSeed(dataSection, round1Seed) {
+  if (dataSection.length < 0x100 || dataSection.length % 4 !== 0) return null;
+  const g = geometry(dataSection.length);
+  const { reverse, keys1, keys2, round2Seed } = solveReverseTable(dataSection, round1Seed);
+  const tables = ShuffleTables.fromReverse(reverse);
+  if (!checksumMatches(decryptWith(dataSection, tables, keys1, keys2, g))) return null;
+  return { shuffleTables: tables, round2Seed };
+}
+
+// Recovers everything needed to decrypt (and re-encrypt) a data section,
+// without the caller supplying any seed at all.
 //
 // Returns { round1Seed, shuffleTables, round2Seed } or null if the save does
 // not yield to this - most likely because its tail is not all zero, which the
-// cascade depends on. Callers should fall back to asking for a seed.
+// cascade depends on. Callers should fall back to asking for a seed and
+// passing it to solveShuffleTableForSeed instead.
 //
 // The checksum is the only acceptable acceptance test: a decrypt with the wrong
 // top bits can show a correct name, level and meseta and still be wrong in a
 // few bits.
 export function recoverDcEncryption(dataSection) {
   if (dataSection.length < 0x100 || dataSection.length % 4 !== 0) return null;
-  const g = geometry(dataSection.length);
   // Solving the table is the expensive step, so only try the best-ranked
   // candidates; the correct one is normally first.
   for (const round1Seed of cascadeRound1Seeds(dataSection).slice(0, 24)) {
-    const { reverse, keys1, keys2, round2Seed } = solveReverseTable(dataSection, round1Seed);
-    const tables = ShuffleTables.fromReverse(reverse);
-    if (checksumMatches(decryptWith(dataSection, tables, keys1, keys2, g))) {
-      return { round1Seed, shuffleTables: tables, round2Seed };
-    }
+    const solved = solveShuffleTableForSeed(dataSection, round1Seed);
+    if (solved) return { round1Seed, ...solved };
   }
   return null;
 }

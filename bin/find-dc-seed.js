@@ -2,12 +2,28 @@
 // Finds the round-1 seed (= the PSO account's serial number) for a DC .vms
 // character save.
 //
-// PSO's "serial number" isn't an arbitrary 32-bit value - psotool
-// (https://github.com/p1pkin/psotool, the reference DC save tool this
-// project's encryption/checksum layer was already checked against) reveals
-// it's generated as the product of 3 specific primes (one selecting
-// game version + region, two from two large prime tables), then obscured
-// with a fixed per-nibble substitution cipher. Confirmed here by
+// Tries src/dcSeedRecovery.js first: it works the seed out directly from the
+// ciphertext, in milliseconds, for the great majority of saves. See that
+// file and tools/dc-seed-recovery/README.md for how.
+//
+// Falls back to the brute-force search below only if that fails. Worth
+// understanding this fallback's real limits before waiting on it: the save
+// cipher takes two independent seeds, one for a byte-shuffle table and one
+// for the round-1 keystream this script searches for, and this search
+// (like the original single-seed encryption.js it predates) can only ever
+// succeed on a save where a console's two values happen to be equal. Where
+// they differ - not a rare case - no seed exists that this search will
+// ever find, and it will exhaust the entire 32-bit space and report
+// nothing, however long it runs. dcSeedRecovery.js doesn't have this
+// limitation, which is why it's tried first rather than being an
+// optimization on top of this search.
+//
+// When it does apply, PSO's "serial number" isn't an arbitrary 32-bit
+// value - psotool (https://github.com/p1pkin/psotool, the reference DC
+// save tool this project's encryption/checksum layer was already checked
+// against) reveals it's generated as the product of 3 specific primes (one
+// selecting game version + region, two from two large prime tables), then
+// obscured with a fixed per-nibble substitution cipher. Confirmed here by
 // reproducing two independently-known-correct seeds exactly via this
 // scheme (one from a real Dreamcast save, one from a real serial number a
 // user typed into an emulator's BIOS setup) - not a guess.
@@ -29,6 +45,7 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { VmsFile } from "../src/vms.js";
+import { recoverDcEncryption } from "../src/dcSeedRecovery.js";
 import {
   generatePrimes,
   seedForSmartIndex,
@@ -64,6 +81,17 @@ function main() {
   const vms = new VmsFile(bytes);
   console.log(`Loaded ${vmsPath}: dataSize=${vms.dataSize}, headerChecksumCorrect=${vms.checksumCorrect}`);
   const dataSection = vms.dataSection;
+
+  const recovered = recoverDcEncryption(dataSection);
+  if (recovered) {
+    console.log(`FOUND seed: ${recovered.round1Seed} = 0x${recovered.round1Seed.toString(16).padStart(8, "0")} (recovered directly, no search needed)`);
+    return;
+  }
+  console.log(
+    "Couldn't recover the seed directly - falling back to brute-force search.\n" +
+      "Note this can only succeed if this save's two internal seeds happen to be equal (see the file comment above) -\n" +
+      "if they're not, this will run to completion and report nothing no matter how long it's given."
+  );
 
   const numWorkers = os.cpus().length;
 

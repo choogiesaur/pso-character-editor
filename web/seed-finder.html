@@ -15,7 +15,10 @@
   </div>
   <h1>Dreamcast Seed Finder</h1>
   <p class="subtitle">
-    Finds a DC character save's round-1 seed by brute force, entirely in this tab. Nothing is uploaded anywhere.
+    Finds a DC character save's round-1 seed, entirely in this tab. Nothing is uploaded anywhere. Most saves recover
+    instantly by working the seed out from the file itself; a slower brute-force search is offered as a fallback for
+    the rest, though it can only succeed on saves a certain kind of console produces &mdash; see below if it's
+    offered.
   </p>
 </header>
 
@@ -36,6 +39,12 @@
 
   <section id="search-panel" class="panel" hidden>
     <h2 id="search-panel-heading">Search</h2>
+    <p class="hint">
+      This save's seed couldn't be worked out directly, so this is the old brute-force fallback. It can only find
+      the seed if this console's two internal seeds happen to be the same value &mdash; on a console where they
+      differ, no seed exists that this search will ever find, and it will simply run forever without one. There's no
+      way to tell in advance which kind this is; if it hasn't found anything after a long while, that's likely why.
+    </p>
     <div class="field-grid">
       <div class="field slider-field">
         <label for="throttle-slider">CPU usage limit (<span id="throttle-value">50</span>%)</label>
@@ -63,6 +72,7 @@
   <section id="result-panel" class="panel" hidden>
     <h2>Found it</h2>
     <p>Round-1 seed: <strong id="result-seed" class="result-seed"></strong></p>
+    <p id="result-note" class="hint"></p>
     <button type="button" id="copy-seed-button" class="secondary">Copy</button>
     <p class="hint">Paste this into the "Round-1 seed / serial number" field back in the editor.</p>
   </section>
