@@ -22,8 +22,8 @@ test("GCI header checksum verifies for system and character fixtures", () => {
 // `decrypt-gci-save` CLI (a separate C++ implementation of the same round1/
 // round2 cipher + checksum this project's src/gci.js implements). Matching
 // it byte-for-byte is a real independent-implementation cross-check, not
-// just "this decrypts to something plausible" - see PSOSERVER_NOTES.md for
-// how to regenerate it if gc-character-fixture.gci ever changes:
+// just "this decrypts to something plausible". Regenerate it the same way
+// if gc-character-fixture.gci ever changes:
 //   newserv decrypt-gci-save --sys=gc-system-fixture.gci gc-character-fixture.gci gc-character-fixture-expected.gcid
 test("decrypted character data matches newserv's independently-generated output byte-for-byte", () => {
   const sysBytes = loadFixture("gc-system-fixture.gci");

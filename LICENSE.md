@@ -38,8 +38,7 @@ file formats (ported into `src/gcCharacter.js`, `src/dcCharacter.js`,
 from newserv's C++ source. The item name tables
 (`web/data/item-names.json`, `web/data/item-names-dc.json`) and the
 level/experience table (`web/data/exp-table.json`) are derived from
-newserv's own compiled data tables. See `PSOSERVER_NOTES.md` for a detailed
-index of which newserv files map to which parts of this project.
+newserv's own compiled data tables.
 
 ```
 The MIT License (MIT)
