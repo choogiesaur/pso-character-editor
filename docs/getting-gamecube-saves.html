@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PSO Save Editor — Getting GameCube saves</title>
+<link rel="stylesheet" href="../web/style.css" />
+<link rel="stylesheet" href="../web/style-ragol.css" />
+<style>
+  a.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 1rem; font-size: 0.9rem; text-decoration: none; display: inline-block; }
+  a.secondary:hover { filter: brightness(1.08); }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-actions">
+    <a href="../web/index.html" class="secondary">← Back to editor</a>
+  </div>
+  <h1>Getting PSO save files off a real GameCube</h1>
+  <p class="subtitle">
+    Unlike a Dreamcast VMU, a GameCube memory card can't just be plugged into a PC-side adapter for its save
+    data — the common, well-documented route is software running <em>on the GameCube</em>, copying files to an
+    SD card. That software needs a way to launch in the first place, so there's one extra step here that
+    Dreamcast doesn't have.
+  </p>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Step 1: Get homebrew running at all</h2>
+    <p>You need exactly one of these, once:</p>
+    <ol>
+      <li><strong>A boot disc + a cheap SD adapter.</strong> If you (or a friend) have any later-revision Action
+        Replay/Datel disc for your region, any inexpensive SD-to-memory-card-slot adapter (SD2SP2 or SD Gecko)
+        lets you boot straight off an SD card — put <strong>Swiss</strong> on the card's root as
+        <code>autoexec.dol</code> and the disc will boot into it automatically.</li>
+      <li><strong>A pre-loaded game-save exploit.</strong> A handful of common, cheap games (Wind Waker, Twilight
+        Princess, Paper Mario: TTYD, and others) have known save-data exploits; sellers offer memory cards
+        pre-loaded with one plus Swiss/GCMM, or you can build your own from a legitimately-owned copy of the game.</li>
+      <li><strong>A modchip</strong> (e.g. XenoGC) — a physical, soldered mod. Not needed for saves alone; only
+        worth it if you want other benefits (region-free, faster loading via an optical drive emulator).</li>
+    </ol>
+    <p>
+      Whichever you use, the point is just to get <strong>Swiss</strong> (a GameCube homebrew multi-tool) booted
+      once. After that, memory cards and SD cards can both be plugged in together and Swiss/GCMM handle
+      everything from there without needing the original exploit again.
+    </p>
+    <p class="hint">Sources: <a href="https://consolemods.org/wiki/GameCube:Booting_Homebrew" target="_blank" rel="noopener">Booting Homebrew – ConsoleMods Wiki</a> (the authoritative overview of all current entry points), <a href="https://gchomebrew.com/ultimate/" target="_blank" rel="noopener">The Ultimate Homebrew (and Swiss) Guide for n00bs</a> (a practical walkthrough that also shows how to build your own permanent Swiss+GCMM memory card from a one-time exploit).</p>
+  </section>
+
+  <section class="panel">
+    <h2>Step 2: Copy save files to an SD card</h2>
+    <p>Once Swiss is running, use either of these (both work; GCMM is the longer-established, more
+      battle-tested tool for this specifically):</p>
+
+    <h3>Option A: GCMM (GameCube Memory Manager)</h3>
+    <p class="hint"><strong>Needs:</strong> a memory card in one slot, an SD2SP2/SD Gecko/GC Loader (or, in Wii
+      mode, the front SD slot) in the other, GCMM itself.</p>
+    <ol>
+      <li>Launch GCMM — via an SD card, by streaming it, from a bootable disc, or through Swiss.</li>
+      <li>It lists the memory card(s) and storage device(s) it finds; pick yours.</li>
+      <li>Enter <strong>Backup Mode</strong>, select the save(s) you want.</li>
+      <li>Press <strong>A</strong> to back up one selected save, or <strong>R</strong> (GameCube pad; 1 on
+        Wiimote) to back up every save on the card at once, no prompts.</li>
+      <li>Files land in <code>sd:/MCBACKUP/</code> as standard save files, ready to drop into the editor.</li>
+    </ol>
+    <p class="hint">Sources:</p>
+    <ul>
+      <li><a href="https://wiibrew.org/wiki/GameCube_Memory_Manager" target="_blank" rel="noopener">GameCube Memory Manager – WiiBrew</a></li>
+      <li><a href="https://consolemods.org/wiki/GameCube:GameCube_Memory_Manager" target="_blank" rel="noopener">GameCube Memory Manager – ConsoleMods Wiki</a></li>
+      <li><a href="https://github.com/suloku/gcmm" target="_blank" rel="noopener">suloku/gcmm on GitHub</a> (actively maintained fork; also see <a href="https://github.com/gatekeeper1122/gcmm" target="_blank" rel="noopener">gatekeeper1122/gcmm</a> and <a href="https://github.com/GameCubeHomebrew/homebrew-gcmm" target="_blank" rel="noopener">GameCubeHomebrew/homebrew-gcmm</a>)</li>
+      <li>Also distributed via the <a href="https://oscwii.org/library/app/gcmm" target="_blank" rel="noopener">Open Shop Channel</a> for Wii users</li>
+    </ul>
+
+    <h3>Option B: Swiss's own file manager</h3>
+    <p>Swiss (the same tool you likely used to boot in Step 1) has a built-in file manager as an alternative to
+      a separate GCMM step.</p>
+    <ol>
+      <li>In Swiss's settings, enable <strong>File Manager</strong>.</li>
+      <li>Navigate to the memory card; save files are listed like any other files.</li>
+      <li>Copy them across to the SD card (mounted via SDGecko/SD2SP2).</li>
+    </ol>
+    <p>
+      One community note worth knowing: some users have reported saves copied this way not always working
+      correctly back on real hardware/Dolphin, whereas GCMM's backups have been more consistently reliable —
+      worth trying GCMM first if a Swiss-copied save misbehaves.
+    </p>
+    <p class="hint">Sources:</p>
+    <ul>
+      <li><a href="https://github.com/Extrems/Swiss" target="_blank" rel="noopener">Swiss on GitHub (Extrems/Swiss)</a></li>
+      <li><a href="https://www.gc-forever.com/forums/viewtopic.php?t=4745" target="_blank" rel="noopener">copy GameCube save data to SD card? – gc-forever forums</a></li>
+      <li><a href="https://gbatemp.net/threads/gamecube-starting-swiss-for-loading-homebrew-software-and-backups.588730/" target="_blank" rel="noopener">GameCube – Starting Swiss (for loading homebrew software and backups) – GBAtemp</a></li>
+    </ul>
+  </section>
+
+  <section class="panel">
+    <h2>Building a reusable Swiss+GCMM memory card (optional, avoids repeating Step 1)</h2>
+    <p>If you only have a temporary exploit (e.g. a borrowed game), you can make it permanent:</p>
+    <ol>
+      <li>Format an SD card FAT16, 2GB or smaller.</li>
+      <li>Copy Swiss and GCMM onto it.</li>
+      <li>Boot the exploit once, use GCMM to write both Swiss's boot files and the exploit save itself onto a
+        spare/blank memory card.</li>
+      <li>That memory card now boots Swiss on its own, with no disc or original exploit game needed again.</li>
+    </ol>
+    <p class="hint">Source: <a href="https://github.com/GameCubeHomebrew/GameSave-Exploits" target="_blank" rel="noopener">GameCubeHomebrew/GameSave-Exploits on GitHub</a> — also a good reference for which specific games/regions have known save exploits.</p>
+  </section>
+</main>
+
+</body>
+</html>

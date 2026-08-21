@@ -78,6 +78,18 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000/web/`.
 
+## Getting a save file off real hardware
+
+If you don't already have a `.gci`/`.vms` file pulled off a real console:
+
+- [docs/getting-gamecube-saves.md](docs/getting-gamecube-saves.md) — GCMM/Swiss, and how to get homebrew running
+  in the first place.
+- [docs/getting-dreamcast-saves.md](docs/getting-dreamcast-saves.md) — Brook Wingman SD, DreamShell, or dcdrop over
+  a Broadband Adapter.
+
+The same two guides are also available as standalone HTML pages (`docs/getting-gamecube-saves.html` /
+`docs/getting-dreamcast-saves.html`), linked directly from the web editor's upload panel.
+
 ## Usage
 
 The upload panel has two side-by-side drop zones, GameCube and Dreamcast,
