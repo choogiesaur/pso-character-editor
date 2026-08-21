@@ -276,14 +276,14 @@ subdirectories explicitly.
 
 - `src/` — platform-agnostic core (works in browser or Node): encryption,
   container parsing, struct field maps.
-- `web/` — the browser app (`index.html` / `app.js` / `style.css`). A "Switch
-  to Ragol theme" button in the header swaps in `style-ragol.css` (`theme.js`
-  handles the toggle, remembered via localStorage) - a black/navy/cyan CRT
-  scanline look modeled after ragol.co.uk and forums.ragol.co.uk, layered as
-  an override on top of `style.css` rather than a separate copy of it, since
-  nearly everything already flows through that file's `--*` custom
-  properties. `style.css` itself is unmodified by this (aside from
-  positioning the new toggle button).
+- `web/` — the browser app (`index.html` / `app.js` / `style.css`). Every
+  page (the editor, the seed finder, and the two `docs/getting-*-saves.html`
+  guides) also loads `style-ragol.css` - a black/navy/cyan CRT scanline look
+  modeled after ragol.co.uk and forums.ragol.co.uk, layered as an override on
+  top of `style.css` rather than a separate copy of it, since nearly
+  everything already flows through that file's `--*` custom properties. It's
+  the only theme; there's no toggle or light-mode fallback. `style.css`
+  itself is unmodified by this.
 - `test/` — Node test-runner tests, verified against real save files, plus
   the (scrubbed) fixture files themselves. `test/gc/` and `test/dc/` hold
   each platform's own tests and fixtures; tests that exercise shared,

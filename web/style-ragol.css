@@ -1,11 +1,11 @@
-/* Alternate theme styled after ragol.co.uk / forums.ragol.co.uk: black
+/* The site's only theme, styled after ragol.co.uk / forums.ragol.co.uk: black
    background with a CRT scanline texture, a navy/cyan palette, and bold
-   uppercase "Sarpanch" headings over "Open Sans" body text. Loaded *after*
-   style.css (see index.html/theme.js) as an override layer - nearly
-   everything in style.css already flows through the --* custom properties
-   redefined below, so this file only needs to add the handful of things
-   that aren't variable-driven (fonts, the scanline texture, uppercase
-   letter-spaced headings/tabs, a bit of neon glow on hover).
+   uppercase "Sarpanch" headings over "Open Sans" body text. Loaded on every
+   page *after* style.css as an override layer - nearly everything in
+   style.css already flows through the --* custom properties redefined below,
+   so this file only needs to add the handful of things that aren't
+   variable-driven (fonts, the scanline texture, uppercase letter-spaced
+   headings/tabs, a bit of neon glow on hover).
    This file intentionally does NOT redefine anything under
    `@media (prefers-color-scheme: dark)` in style.css - the ragol look is
    one deliberate dark aesthetic, not a light/dark pair, so it applies the
