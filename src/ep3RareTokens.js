@@ -2,8 +2,14 @@
 //
 // A card ranked S, SS, E or D2 gets one entry in the save's `rare_tokens`
 // array per copy held - the game's anti-memory-editing measure, since the
-// count in card_counts can be cross-checked against the tokens. The array has
-// a fixed 450 slots, and it sits immediately before the deck array:
+// count in card_counts can be cross-checked against the tokens.
+//
+// No card in the table is natively D2: the eleven base ranks are E, N1-N4,
+// R1-R4, S and SS, and D1/D2 are offline ranks the rank-override flags
+// produce at play time. D2 stays in the set below to match the rule the game
+// states, but in practice this means S, SS and E.
+//
+// The array has a fixed 450 slots, and it sits immediately before the decks:
 //
 //   rare_tokens  0x05A4 + 450 * 8 = 0x13B4
 //   unknown_a7   0x13B4 + 0x80    = 0x1434  <- decks start here

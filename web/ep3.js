@@ -273,7 +273,7 @@ function renderCards(c) {
   sectionContentEl.appendChild(el(
     "p",
     "hint",
-    "Cards ranked S, SS, E or D2 are tracked by a token list as well as by their count \u2014 the game recounts " +
+    "Cards ranked S, SS or E are tracked by a token list as well as by their count \u2014 the game recounts " +
       `them from it \u2014 so editing one here rewrites both. The list holds ${RARE_TOKEN_SLOTS} tokens, one per ` +
       "copy, which is the hard limit on how many rare cards a collection can claim."
   ));
@@ -367,10 +367,10 @@ function renderCards(c) {
     paint();
     if (trimmed > 0) {
       alert(
-        `Rare cards (ranks S, SS, E and D2) are limited to ${RARE_TOKEN_SLOTS} copies in total, because the game ` +
+        `Rare cards (ranks S, SS and E) are limited to ${RARE_TOKEN_SLOTS} copies in total, because the game ` +
           `stores one token per copy and only has room for ${RARE_TOKEN_SLOTS}.\n\n` +
-          `${trimmed} ${trimmed === 1 ? "copy was" : "copies were"} trimmed to stay inside that limit. Going over ` +
-          "it makes the game overrun the token array into your decks and delete them on load."
+          `${trimmed} ${trimmed === 1 ? "copy was" : "copies were"} trimmed to stay inside that limit. ` +
+          "Double check the rare cards that you wanted are in the collection."
       );
     }
   };
@@ -427,7 +427,7 @@ function renderCards(c) {
   function paintRareBudget() {
     const { used, capacity, over } = rareTokenBudget(counts, rankFor);
     rareBudgetLine.textContent =
-      `Rare cards (S, SS, E, D2): ${used} of ${capacity} token slots used.` +
+      `Rare cards (S, SS, E): ${used} of ${capacity} token slots used.` +
       (over ? ` ${over} over \u2014 the game will overrun this into your decks.` : "");
     rareBudgetLine.classList.toggle("error", over > 0);
   }
