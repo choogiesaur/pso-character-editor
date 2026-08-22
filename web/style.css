@@ -750,8 +750,9 @@ dialog.item-dialog h2 {
   min-height: 1.8em;
 }
 .card-tile-count { font-size: 0.72rem; color: var(--muted); }
-.card-cell-controls { display: flex; justify-content: center; }
-.count-input { width: 100%; font-size: 0.8rem; padding: 0.15rem 0.3rem; }
+.card-cell-controls { display: flex; justify-content: center; align-items: center; gap: 0.35rem; }
+.qty-label { font-size: 0.75rem; color: var(--muted); }
+.count-input { font-size: 0.8rem; padding: 0.15rem 0.3rem; }
 
 /* Decks: selected deck in the middle, the character's own cards on the right,
    with the page's existing left nav making the third column. */
@@ -811,6 +812,8 @@ dialog.item-dialog h2 {
   padding: 0.7rem 0.7rem 0.7rem 1.25rem;
   border-bottom: 1px solid var(--border);
 }
+.modal-heading { display: flex; align-items: baseline; gap: 0.6rem; min-width: 0; flex-wrap: wrap; }
+.modal-subtitle { font-size: 0.8rem; color: var(--muted); }
 .modal-title {
   margin: 0;
   font-size: 1.05rem;
@@ -1159,5 +1162,22 @@ button.edge-chip:hover, button.edge-chip:focus-visible {
   gap: 0.4rem;
   cursor: pointer;
   user-select: none;
+  /* Matches button.secondary: a <select> can't sit inside a <button>, so the
+     group borrows the styling rather than inheriting it. */
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9rem;
+  line-height: 1;
 }
-.bulk-give select { cursor: pointer; }
+.bulk-give:hover { filter: brightness(1.08); }
+.bulk-give:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bulk-give select {
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0 0.2rem;
+  line-height: 1.1;
+}

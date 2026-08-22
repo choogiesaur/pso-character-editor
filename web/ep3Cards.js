@@ -217,7 +217,12 @@ export function cardTile(card, { count = 0, owned = true, onClick, badge, countT
   tile.appendChild(art);
 
   tile.appendChild(el("span", "card-tile-name", card.name));
-  tile.appendChild(el("span", "card-tile-count", countText ?? (count > 0 ? `\u00d7${count}` : "0")));
+  // The collection grid puts a "Qty:" control right underneath, so it passes
+  // "" here rather than repeating the number; the deck view still uses this
+  // line for its own "in deck / owned" form.
+  if (countText !== "") {
+    tile.appendChild(el("span", "card-tile-count", countText ?? (count > 0 ? `\u00d7${count}` : "0")));
+  }
   tile.title = `${card.name} (#${card.id}) — ${card.rank}, cost ${card.cost}`;
   if (onClick) tile.addEventListener("click", () => onClick(card));
   return tile;
@@ -225,7 +230,7 @@ export function cardTile(card, { count = 0, owned = true, onClick, badge, countT
 
 // ---------------------------------------------------------------- dialogs
 
-function openDialog(build, { title } = {}) {
+function openDialog(build, { title, subtitle } = {}) {
   const back = el("div", "modal-backdrop");
   const panel = el("div", "modal");
   const close = el("button", "modal-close", "×");
@@ -244,7 +249,12 @@ function openDialog(build, { title } = {}) {
   // letter-spaces every button, which shifts a lone glyph off centre in a
   // fixed-size box. Laying the row out means it simply cannot land wrong.
   const header = el("div", "modal-header");
-  if (title) header.appendChild(el("h3", "modal-title", title));
+  if (title) {
+    const heading = el("div", "modal-heading");
+    heading.appendChild(el("h3", "modal-title", title));
+    if (subtitle) heading.appendChild(el("span", "modal-subtitle", subtitle));
+    header.appendChild(heading);
+  }
   header.appendChild(close);
   const body = el("div", "modal-body");
   panel.appendChild(header);
@@ -332,14 +342,29 @@ export function openAbilityGlossary(abilitiesByName, focusName, { allCards, onOp
 // square the card itself occupies, "*" every square it reaches. Reproduced
 // here rather than described in words, because the shape is the point.
 function rangeGrid(range) {
+  // The stored grid is five wide, but no card in the table reaches either
+  // outer column, so they are dropped and every card draws the same three
+  // wide. Trimming to each card's own used columns instead would make the
+  // grid change width from card to card and lose the sense of where the
+  // squares sit relative to the piece. The check is still per card, so a grid
+  // that did use an edge would render in full rather than lose it.
+  const width = Math.max(...range.map((row) => row.length));
+  const columnEmpty = (x) => range.every((row) => (row[x] ?? "-") === "-");
+  const trimEdges = width > 2 && columnEmpty(0) && columnEmpty(width - 1);
+  const first = trimEdges ? 1 : 0;
+  const last = trimEdges ? width - 2 : width - 1;
+
   const wrap = el("div", "range-grid");
+  wrap.style.gridTemplateColumns = `repeat(${last - first + 1}, 0.9rem)`;
   wrap.setAttribute("role", "img");
   wrap.setAttribute("aria-label", "Attack range grid");
   for (const row of range) {
-    for (const ch of row) {
+    for (let x = first; x <= last; x++) {
+      const ch = row[x] ?? "-";
       const cell = el("span", "range-cell");
-      if (ch === "#") cell.classList.add("origin");
-      else if (ch === "*") cell.classList.add("hit");
+      // "@" is one card's way of saying its own square is also reached.
+      if (ch === "#" || ch === "@") cell.classList.add("origin");
+      if (ch === "*" || ch === "@") cell.classList.add("hit");
       wrap.appendChild(cell);
     }
   }
@@ -500,7 +525,6 @@ export function openAbilityCards(ability, allCards, onOpenCard) {
 export function openCardDetail(card, abilitiesByName, context = {}) {
   openDialog((body, _dismiss, panel) => {
     panel.classList.add("modal-card");
-    body.appendChild(el("p", "hint", `Card #${card.id} · ${typeLabel(card.type)}`));
 
     const top = el("div", "card-detail-top");
     const figure = el("div", "card-detail-figure");
@@ -533,20 +557,22 @@ export function openCardDetail(card, abilitiesByName, context = {}) {
     // play, and only when the save's own override bit is set for this card.
     const online = card.rank;
     const offline = context.offlineRank ?? card.rank;
-    const rankBox = el("div", "rank-box");
-    rankBox.appendChild(el("h4", null, "Rank"));
-    const rankRow = el("div", "rank-row");
-    rankRow.appendChild(el("span", "rank-pill", `Online: ${online}`));
-    rankRow.appendChild(el("span", offline === online ? "rank-pill" : "rank-pill changed", `Offline: ${offline}`));
-    rankBox.appendChild(rankRow);
-    rankBox.appendChild(el(
-      "p",
-      "hint",
-      offline === online
-        ? "This card plays at the same rank online and offline."
-        : "This save marks this card for offline downranking, so offline play treats it as a lower rank."
-    ));
-    right.appendChild(rankBox);
+    // Almost every card plays at the same rank either way, so the section only
+    // appears when this save actually marks the card for offline downranking.
+    if (offline !== online) {
+      const rankBox = el("div", "rank-box");
+      rankBox.appendChild(el("h4", null, "Rank"));
+      const rankRow = el("div", "rank-row");
+      rankRow.appendChild(el("span", "rank-pill", `Online: ${online}`));
+      rankRow.appendChild(el("span", "rank-pill changed", `Offline: ${offline}`));
+      rankBox.appendChild(rankRow);
+      rankBox.appendChild(el(
+        "p",
+        "hint",
+        "This save marks this card for offline downranking, so offline play treats it as a lower rank."
+      ));
+      right.appendChild(rankBox);
+    }
 
     if (card.flavour) {
       right.appendChild(el("h4", null, "Description"));
@@ -588,5 +614,5 @@ export function openCardDetail(card, abilitiesByName, context = {}) {
 
     top.appendChild(right);
     body.appendChild(top);
-  }, { title: card.name });
+  }, { title: card.name, subtitle: `Card #${card.id} · ${typeLabel(card.type)}` });
 }

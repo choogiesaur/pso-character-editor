@@ -572,6 +572,7 @@ function renderCards(c) {
     cell.appendChild(cardTile(card, {
       count,
       owned: count > 0,
+      countText: "",
       onClick: () => openCardDetail(card, abilitiesByName, {
         allCards,
         onOpenCard: (other) => openCardDetail(other, abilitiesByName, { allCards }),
@@ -580,14 +581,24 @@ function renderCards(c) {
       }),
     }));
     const row = el("div", "card-cell-controls");
-    const input = document.createElement("input");
-    input.type = "number";
-    input.min = 0;
-    input.max = maxCopiesFor(card);
+    row.appendChild(el("span", "qty-label", "Qty:"));
+    const input = document.createElement("select");
+    const ceiling = maxCopiesFor(card);
+    // The stored value can sit above the ceiling on a save edited elsewhere,
+    // so it gets an option too rather than being silently snapped down.
+    const choices = new Set([...Array(ceiling + 1).keys()]);
+    choices.add(count);
+    for (const n of [...choices].sort((a, b) => a - b)) {
+      const o = document.createElement("option");
+      o.value = String(n);
+      o.textContent = String(n);
+      input.appendChild(o);
+    }
     input.disabled = isUncollectable(card);
     if (input.disabled) input.title = "This card can't be collected in game.";
-    input.value = count;
+    input.value = String(count);
     input.className = "count-input";
+    input.setAttribute("aria-label", `Copies of ${card.name}`);
     input.addEventListener("change", () => {
       const asked = Math.max(0, Math.min(maxCopiesFor(card), Number(input.value) | 0));
       const limit = headroomForCard(counts, rankFor, card.id);

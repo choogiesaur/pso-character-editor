@@ -88,7 +88,10 @@ def parse(src):
 
         # The range grid the game draws on the card face: 6 rows of 5 cells,
         # "#" the card's own square, "*" a square it reaches, "-" nothing.
-        rng = re.search(r"^  Range:\n((?:    [-*#]+\n?)+)", block, re.M)
+        # One card (Dark Meteor) marks its own square "@" instead, meaning it
+        # reaches the square it stands on; leaving that out of the character
+        # class silently truncated its grid mid-row.
+        rng = re.search(r"^  Range:\n((?:    [-*#@]+\n?)+)", block, re.M)
         range_grid = [ln.strip() for ln in rng.group(1).splitlines() if ln.strip()] if rng else None
         drops = re.findall(r"mode=(\w+)", block)
 
