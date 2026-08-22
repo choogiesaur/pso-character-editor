@@ -74,6 +74,16 @@ await send("Log.enable");
 await send("Network.enable");
 await send("Network.setCacheDisabled", { cacheDisabled: true });
 await send("Page.enable");
+// The page asks for confirmation before discarding a loaded save and before
+// bulk edits. In headless Chromium a confirm() blocks the page until someone
+// answers it, so the harness answers - without this, any click that opens one
+// hangs the whole run with no output.
+ws.addEventListener("message", (e) => {
+  const m = JSON.parse(e.data);
+  if (m.method === "Page.javascriptDialogOpening") {
+    send("Page.handleJavaScriptDialog", { accept: true });
+  }
+});
 const errors = [];
 ws.addEventListener("message", (e) => {
   const m = JSON.parse(e.data);
@@ -229,6 +239,69 @@ out.summaryAfterFilter = await evaluate(`document.querySelector('.section-conten
 
 // Cards 146 and 162 use the logo placeholder, so they belong in the boss and
 // unused section rather than looking like broken images in the collection.
+// ---- save / re-import round trip, through the real page ----------------
+// Edit a card count in the UI, click the actual download button, capture the
+// blob it produces, then feed that file straight back into the file input and
+// confirm the edit came back. This is the path a user takes, and nothing in
+// npm test can reach it.
+await evaluate(`document.querySelectorAll('.modal-close').forEach(b=>b.click())`);
+await sleep(300);
+await evaluate(`(() => { const r=[...document.querySelectorAll('.filter-row')].find(e=>e.querySelector('.filter-label')?.textContent==='Chains on');
+  [...r.querySelectorAll('.chip.on')].forEach(c=>c.click()); })()`);
+await sleep(700);
+
+// Pick a specific card and give it a distinctive count.
+const EDIT_ID = 10, EDIT_COUNT = 57;
+out.editApplied = await evaluate(`(() => {
+  const tile = [...document.querySelectorAll('.card-cell')].find(c => /#${EDIT_ID}\\)/.test(c.querySelector('.card-tile')?.title ?? ''));
+  if (!tile) return 'card not found';
+  const input = tile.querySelector('.count-input');
+  input.value = '${EDIT_COUNT}';
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  return input.value;
+})()`);
+await sleep(600);
+
+// Capture what the download button actually writes.
+await evaluate(`(() => {
+  window.__saved = null;
+  const orig = URL.createObjectURL.bind(URL);
+  URL.createObjectURL = (blob) => { window.__saved = blob; return orig(blob); };
+  const a = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () { window.__savedName = this.download; };
+})()`);
+await evaluate(`document.getElementById('download-button').click()`);
+await sleep(800);
+out.savedFileName = await evaluate(`window.__savedName ?? null`);
+out.savedSize = await evaluate(`window.__saved ? window.__saved.size : null`);
+
+// Re-import: hand the produced file back to the page with the system file.
+out.reimported = await evaluate(`(async () => {
+  if (!window.__saved) return 'nothing was saved';
+  const buf = new Uint8Array(await window.__saved.arrayBuffer());
+  const sysInput = ${JSON.stringify(b64("test/gc/ep3/ep3-system-fixture.gci"))};
+  const bin = atob(sysInput); const sys = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) sys[i] = bin.charCodeAt(i);
+  document.getElementById('clear-files-button').click();
+  const dt = new DataTransfer();
+  dt.items.add(new File([sys], 'PSO3_SYSTEM.gci'));
+  dt.items.add(new File([buf], 'reimported.gci'));
+  const input = document.getElementById('file-input');
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  return 'fed back ' + buf.length + ' bytes';
+})()`);
+await sleep(2500);
+out.reimportLoaded = await evaluate(`!document.getElementById('editor').hidden`);
+out.reimportError = await evaluate(`document.getElementById('load-error')?.textContent || null`);
+await evaluate(`document.querySelector('.vtab[data-section="cards"]').click()`);
+await sleep(1200);
+out.countAfterReimport = await evaluate(`(() => {
+  const tile = [...document.querySelectorAll('.card-cell')].find(c => /#${EDIT_ID}\\)/.test(c.querySelector('.card-tile')?.title ?? ''));
+  return tile ? tile.querySelector('.count-input').value : 'card not found';
+})()`);
+out.roundTripOk = out.countAfterReimport === String(EDIT_COUNT);
+
 out.card146Section = await evaluate(`
   (() => { const t=[...document.querySelectorAll('[title*="#146"]')][0];
     if (!t) return 'absent'; return t.closest('.boss-section') ? 'boss' : 'main'; })()

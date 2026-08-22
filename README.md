@@ -293,7 +293,16 @@ asserts what rendered:
 node tools/ep3-web-smoke.mjs   # needs chromium-browser on PATH
 ```
 
-It prints a JSON report; `jsErrors` must be empty.
+It prints a JSON report; `jsErrors` must be empty. Among other things it does
+a full save round trip through the real page - edit a card count, click the
+actual download button, capture the file it produces, and feed that file back
+into the file input - so `roundTripOk` must be `true`.
+
+One thing worth knowing before reading a diff of two saves: a downloaded file
+is never byte-identical to the one loaded, and that is correct. The game
+rerolls a random round-2 encryption seed into the last four bytes on every
+save and recomputes the CRC-32 at offset 0 over the result, so those eight
+bytes change every time while the save content between them stays put.
 
 ## Layout
 

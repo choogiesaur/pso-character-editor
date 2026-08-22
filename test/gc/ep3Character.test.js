@@ -167,3 +167,154 @@ test("the committed fixture carries no personal data", () => {
     assert.equal(c.autoReply.text, "");
   }
 });
+
+// ---------------------------------------------------------------- round trip
+
+// Everything above works on the decrypted struct. These exercise the bytes a
+// user actually gets from the download button and hands back to the editor,
+// which is where a mistake would quietly corrupt somebody's save.
+
+// assert.deepEqual on ~112KB of typed array spends minutes building a diff
+// when it fails, so compare by hand and report just the first mismatch.
+function assertBytesEqual(actual, expected, what) {
+  assert.equal(actual.length, expected.length, `${what}: length differs`);
+  for (let i = 0; i < expected.length; i++) {
+    if (actual[i] !== expected[i]) {
+      assert.fail(`${what}: first difference at 0x${i.toString(16)} (${actual[i]} != ${expected[i]})`);
+    }
+  }
+}
+
+// The page's download button, reproduced exactly. round2Seed is normally
+// random - the game rerolls it on every save - so tests that need repeatable
+// ciphertext pin it.
+function downloadBytes(gci, decrypted, seed, options = {}) {
+  const encrypted = encryptGciCharacterData(decrypted, seed, options);
+  const out = gci.raw.slice();
+  const outGci = new GciFile(out);
+  outGci.setDataSection(encrypted);
+  outGci.recomputeChecksum();
+  return out;
+}
+
+// The page's loader, reproduced exactly.
+function reimport(bytes, seed) {
+  const gci = new GciFile(new Uint8Array(bytes));
+  return { gci, decrypted: decryptGciCharacterData(gci.dataSection, seed) };
+}
+
+test("downloading an unedited save changes only the checksum and the reseed field", () => {
+  const { seed, gci, decrypted } = loadFixture();
+  const back = reimport(downloadBytes(gci, decrypted, seed), seed);
+
+  // A saved file is never byte-identical to the one loaded, and that is
+  // correct rather than a bug: the game rerolls a random round-2 seed into the
+  // last four bytes on every save and recomputes the CRC-32 at offset 0 over
+  // the result, so both fields move every time. Everything between them is
+  // the actual save content and must come back untouched.
+  const reseedOffset = decrypted.length - 4;
+  const moved = [];
+  for (let i = 0; i < decrypted.length; i++) {
+    if (decrypted[i] !== back.decrypted[i]) moved.push(i);
+  }
+  assert.ok(
+    moved.every((i) => i < 4 || i >= reseedOffset),
+    `only the checksum and reseed field may change, but 0x${moved.find((i) => i >= 4 && i < reseedOffset)?.toString(16)} did`
+  );
+  assertBytesEqual(
+    back.decrypted.subarray(4, reseedOffset),
+    decrypted.subarray(4, reseedOffset),
+    "save content between the checksum and the reseed field"
+  );
+});
+
+test("the container around the data survives a download untouched", () => {
+  const { seed, gci, decrypted } = loadFixture();
+  const out = downloadBytes(gci, decrypted, seed);
+  assertBytesEqual(out.subarray(0, 0x2080), gci.raw.subarray(0, 0x2080), "GCI header");
+  const back = reimport(out, seed);
+  assert.equal(back.gci.dataType, GciDataType.EP3_CHARACTER);
+  assert.equal(back.gci.dataSize, gci.dataSize);
+  assert.equal(back.gci.internalFileName.text, gci.internalFileName.text);
+  assert.ok(back.gci.checksumCorrect, "the GCI checksum must be recomputed on write");
+});
+
+test("pinning the round-2 seed makes a download reproducible", () => {
+  const { seed, gci, decrypted } = loadFixture();
+  const a = downloadBytes(gci, decrypted, seed, { round2Seed: 0x12345678 });
+  const b = downloadBytes(gci, decrypted, seed, { round2Seed: 0x12345678 });
+  assertBytesEqual(a, b, "two downloads with the same round-2 seed");
+  // ...and rerolling it is what makes ordinary downloads differ.
+  const c = downloadBytes(gci, decrypted, seed, { round2Seed: 0x87654321 });
+  assert.notEqual(Buffer.compare(Buffer.from(a), Buffer.from(c)), 0);
+});
+
+test("an edited card count survives download and re-import", () => {
+  const { seed, gci, decrypted } = loadFixture();
+  const c = new Ep3CharacterFileView(decrypted).characters.find((ch) => !ch.isEmpty);
+  const counts = new Uint8Array(c.cardCounts);
+  counts[10] = 42;
+  counts[500] = 7;
+  c.setCardCounts(counts);
+
+  const back = reimport(downloadBytes(gci, decrypted, seed), seed);
+  const rc = new Ep3CharacterFileView(back.decrypted).characters.find((ch) => !ch.isEmpty);
+  assert.equal(rc.cardCounts[10], 42);
+  assert.equal(rc.cardCounts[500], 7);
+});
+
+test("repeated edit/download/re-import cycles don't accumulate drift", () => {
+  const { seed, gci } = loadFixture();
+  let currentGci = gci;
+  let currentDecrypted = loadFixture().decrypted;
+
+  for (let round = 1; round <= 3; round++) {
+    const c = new Ep3CharacterFileView(currentDecrypted).characters.find((ch) => !ch.isEmpty);
+    const counts = new Uint8Array(c.cardCounts);
+    counts[100 + round] = round * 3;
+    c.setCardCounts(counts);
+
+    const back = reimport(downloadBytes(currentGci, currentDecrypted, seed), seed);
+    currentGci = back.gci;
+    currentDecrypted = back.decrypted;
+
+    const rc = new Ep3CharacterFileView(currentDecrypted).characters.find((ch) => !ch.isEmpty);
+    for (let r = 1; r <= round; r++) {
+      assert.equal(rc.cardCounts[100 + r], r * 3, `edit from round ${r} was lost by round ${round}`);
+    }
+  }
+
+  // Nothing the editor never touched may have moved.
+  const original = new Ep3CharacterFileView(loadFixture().decrypted);
+  const final = new Ep3CharacterFileView(currentDecrypted);
+  assert.equal(final.characters.length, original.characters.length);
+  for (let i = 0; i < final.characters.length; i++) {
+    assert.equal(final.characters[i].isEmpty, original.characters[i].isEmpty);
+    if (!final.characters[i].isEmpty) {
+      assert.equal(final.characters[i].signature, original.characters[i].signature);
+    }
+  }
+});
+
+test("editing card counts leaves every deck intact through a download", () => {
+  const { seed, gci, decrypted } = loadFixture();
+  const deckSnapshot = (view) =>
+    view.characters.find((ch) => !ch.isEmpty).decks.map((d) => ({ name: d.name.text, cards: [...d.cardIds] }));
+  const before = deckSnapshot(new Ep3CharacterFileView(decrypted));
+
+  const c = new Ep3CharacterFileView(decrypted).characters.find((ch) => !ch.isEmpty);
+  const counts = new Uint8Array(c.cardCounts);
+  counts[10] = 99;
+  c.setCardCounts(counts);
+
+  const back = reimport(downloadBytes(gci, decrypted, seed), seed);
+  assert.deepEqual(deckSnapshot(new Ep3CharacterFileView(back.decrypted)), before);
+});
+
+test("re-importing a downloaded save with the wrong seed is rejected, not silently wrong", () => {
+  const { seed, gci, decrypted } = loadFixture();
+  const out = downloadBytes(gci, decrypted, seed);
+  // The decrypted section carries its own checksum, so a bad seed fails loudly
+  // rather than handing the editor a file full of plausible-looking garbage.
+  assert.throws(() => reimport(out, (seed ^ 0x1234) >>> 0), /checksum/i);
+});
