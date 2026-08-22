@@ -302,10 +302,58 @@ out.countAfterReimport = await evaluate(`(() => {
 })()`);
 out.roundTripOk = out.countAfterReimport === String(EDIT_COUNT);
 
+const savedB64 = await evaluate(`(async () => {
+  if (!window.__saved) return null;
+  const b = new Uint8Array(await window.__saved.arrayBuffer());
+  let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s);
+})()`);
+if (savedB64) {
+  const { GciFile, GciSystemFile, decryptGciCharacterData } = await import("../src/gci.js");
+  const { Ep3CharacterFileView } = await import("../src/ep3Character.js");
+  const sysBytes = new Uint8Array(fs.readFileSync("test/gc/ep3/ep3-system-fixture.gci"));
+  const seed = new GciSystemFile(new GciFile(sysBytes).dataSection).round1Seed;
+  const savedGci = new GciFile(Buffer.from(savedB64, "base64"));
+  const view = new Ep3CharacterFileView(decryptGciCharacterData(savedGci.dataSection, seed));
+  const occupied = view.characters.filter((ch) => !ch.isEmpty);
+  out.savedProvenance = occupied.map((ch) => ch.provenance);
+
+  const rareConsistent = occupied.every((ch) => {
+    const plain = ch.readSpan();
+    const dv = new DataView(plain.buffer, plain.byteOffset, plain.length);
+    const perCard = new Map();
+    for (let i = 0; i < 450; i++) {
+      const v = dv.getBigUint64(0x05a4 - 0x0158 + i * 8, false);
+      if (v === 0n) continue;
+      const p = Number((v >> 44n) & 0xfffn);
+      if (p < 1009 || p > 2039) continue;
+      const id = Number((v & 0xfffffffffffn) % BigInt(p));
+      perCard.set(id, (perCard.get(id) ?? 0) + 1);
+    }
+    return [...perCard].every(([id, n]) => ch.cardCounts[id] === n);
+  });
+  out.rareTokensAgreeWithCounts = rareConsistent;
+}
+
 out.card146Section = await evaluate(`
   (() => { const t=[...document.querySelectorAll('[title*="#146"]')][0];
     if (!t) return 'absent'; return t.closest('.boss-section') ? 'boss' : 'main'; })()
 `);
+// ---- deck safety net ---------------------------------------------------
+// Wiping the collection makes the game delete every deck on load, so the
+// editor has to say so before the save is downloaded. Runs last: it leaves
+// the collection emptied.
+await evaluate(`document.querySelector('.vtab[data-section="cards"]').click()`);
+await sleep(900);
+out.deckWarningHiddenWhenValid = await evaluate(`document.querySelector('.deck-warning').hidden`);
+await evaluate(`[...document.querySelectorAll('button')].find(b=>b.textContent==='Remove all shown').click()`);
+await sleep(1500);
+out.deckWarningAfterWipe = await evaluate(`document.querySelector('.deck-warning').hidden ? null : document.querySelector('.deck-warning-head').textContent`);
+out.deckWarningReasons = await evaluate(`document.querySelectorAll('.deck-warning-list li').length`);
+await evaluate(`document.querySelector('.deck-warning button')?.click()`);
+await sleep(1500);
+out.deckWarningAfterTopUp = await evaluate(`document.querySelector('.deck-warning').hidden`);
+
 out.jsErrors = errors;
 console.log(JSON.stringify(out, null, 1));
 cleanup();

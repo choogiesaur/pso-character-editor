@@ -1129,3 +1129,24 @@ button.edge-chip:hover, button.edge-chip:focus-visible {
   --cardcolor-gray: #8a8f96;
   --cardcolor-white: #e6e9ee;
 }
+
+/* The game deletes decks that fail its own validation, so a collection edit
+   that breaks one has to be visible before the save is downloaded. */
+.deck-warning {
+  border: 1px solid var(--accent);
+  border-left-width: 3px;
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+  margin: 0.6rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  align-items: flex-start;
+}
+.deck-warning[hidden] { display: none; }
+.deck-warning-head { margin: 0; font-weight: 600; color: var(--accent); }
+.deck-warning-list { margin: 0; padding-left: 1.1rem; font-size: 0.85rem; }
+.deck-warning-list li { margin: 0.1rem 0; }
+
+.glossary-name { display: flex; align-items: baseline; gap: 0.45rem; flex-wrap: wrap; }
+.glossary-count { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }

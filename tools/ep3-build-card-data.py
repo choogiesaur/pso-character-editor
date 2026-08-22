@@ -27,6 +27,19 @@ from collections import Counter
 # nothing outside the game's own renderer, so they come out of display text.
 CONTROL_CODE = re.compile(r"\$[A-Za-z]{1,2}")
 
+BOSS_ONLY_COLORS = {"brown", "gray", "white"}
+
+PLAYABLE_SC_CLASSES = {"HU_SC", "RA_SC", "FO_SC"}
+
+# The game spells a few abilities one way in a card's tag list and another way
+# in the heading above that same ability's description, differing by more than
+# whitespace so nothing automatic pairs them. Each entry here was confirmed by
+# finding both spellings on one card: the tag, and the heading over the text
+# that describes it.
+EQUIVALENT_SPELLINGS = {
+    "SC can't use": "SC cannot use",
+}
+
 
 def strip_codes(s):
     return re.sub(r"\s+", " ", CONTROL_CODE.sub(" ", s)).strip()
@@ -36,6 +49,7 @@ def parse(src):
     cards = []
     ability_descriptions = {}   # name -> Counter of description variants
     ability_kinds = {}          # name -> "special" | "restriction"
+    tag_usage = Counter()       # name -> how many cards carry it
 
     for block in re.split(r"^Card: ", src, flags=re.M)[1:]:
         m = re.match(r'([0-9A-Fa-f]+) "(.*?)"\s*$', block, re.M)
@@ -70,6 +84,8 @@ def parse(src):
                 return []
             return [t for t in (x.strip() for x in v.split(",")) if t and t != "(none)"]
 
+        card_colors = {"left": colors("Left"), "right": colors("Right"), "top": colors("Top")}
+
         # The range grid the game draws on the card face: 6 rows of 5 cells,
         # "#" the card's own square, "*" a square it reaches, "-" nothing.
         rng = re.search(r"^  Range:\n((?:    [-*#]+\n?)+)", block, re.M)
@@ -92,6 +108,7 @@ def parse(src):
                     continue
                 tags.append({"name": label, "kind": kind})
                 ability_kinds.setdefault(label, kind)
+                tag_usage[label] += 1
 
         # The Text block repeats each ability as "$CG$S<name>" followed by its
         # description, after an initial summary listing.
@@ -103,23 +120,59 @@ def parse(src):
         current = None
         buf = []
 
+        # A card's text describes that card's own abilities, so a heading is
+        # resolved against this card's tags rather than against every name in
+        # the game. That matters for the primed variants: a card tagged
+        # "TP Power'" heads its detail block "TP Power" - the game drops the
+        # mark when it draws the heading - and the variant's text (1/2 of the
+        # sum) would otherwise be filed under the plain ability (1/3) and lost
+        # to whichever wording appears on more cards.
+        own_tags = [t["name"] for t in tags]
+
+        def resolve(heading):
+            for tag in own_tags:
+                if tag == heading:
+                    return tag
+            squash = lambda x: re.sub(r"[\s\-]", "", x.lower())
+            for tag in own_tags:
+                if squash(tag) == squash(heading):
+                    return tag
+            bare = lambda x: squash(x).rstrip("'\u2019")
+            for tag in own_tags:
+                if bare(tag) == bare(heading):
+                    return tag
+            for tag in own_tags:
+                if squash(EQUIVALENT_SPELLINGS.get(tag, tag)) == squash(heading):
+                    return tag
+            return heading
+
         def flush():
             nonlocal current, buf
             if current and buf:
                 desc = strip_codes(" ".join(x.strip() for x in buf if x.strip()))
                 if len(desc) > 3:
-                    ability_descriptions.setdefault(current, Counter())[desc] += 1
+                    ability_descriptions.setdefault(resolve(current), Counter())[desc] += 1
             current, buf = None, []
 
         for ln in text_lines:
             stripped = ln.strip()
-            am = re.match(r"^\$C[A-Z]\$S(.+)$", stripped)
+            # "$CG$S<name>" introduces a special ability; "$D<name>" a
+            # restriction. Only the first was recognised before, which is why
+            # restrictions like "Attack AC unable" and "SC block" looked as
+            # though the game gave them no text - it does, it just marks them
+            # differently.
+            am = re.match(r"^\$C[A-Z]\$S(.+)$", stripped) or re.match(r"^\$D(.+)$", stripped)
             cm = re.match(r"^\$C[A-Z](?!\$)\s*(.+)$", stripped)
+            # A "$D" heading wraps onto a line that simply starts with a space,
+            # rather than repeating a colour code.
+            wrap = re.match(r"^\s+(\S.*)$", ln) if ln[:1] == " " else None
             if am:
                 flush()
                 current = re.sub(r"\(Continue\)$", "", am.group(1)).strip()
                 buf = []
-            elif cm and current and not buf:
+            elif (cm or wrap) and current and not buf:
+                if cm is None:
+                    cm = wrap
                 # The ability *name* is wrapped to fit the game's text box:
                 # "$CG$STimed / $CG  Paralyzed / $CG  Death" is one ability,
                 # "Timed Paralyzed Death". Only the heading is ever split this
@@ -171,7 +224,18 @@ def parse(src):
             "mv": stat(4),
             "targetMode": grab(r"^  Target mode: (\S+)"),
             "range": range_grid,
-            "colors": {"left": colors("Left"), "right": colors("Right"), "top": colors("Top")},
+            "colors": card_colors,
+            # Brown, grey and white connection colours only ever appear on
+            # boss cards - nothing a player can hold links on them - so a card
+            # carrying one isn't part of a normal collection.
+            "bossOnlyColors": bool(set(sum(card_colors.values(), [])) & BOSS_ONLY_COLORS),
+            # A story character card whose class is a creature class rather
+            # than HU/RA/FO is a boss creature wearing an SC card, not a
+            # character anyone plays as. The 24 real story characters are
+            # exactly eight of each character class.
+            "bossLocked": False,
+            "bossCreature": (grab(r"^  Type: (\w+)", "").endswith("_SC")
+                             and grab(r"^  Type: \w+, class: (\w+)") not in PLAYABLE_SC_CLASSES),
             "capabilities": grab(r"^  Capabilities: (.*)$"),
             "assistTurns": int(grab(r"^  Assist turns: (\d+)", "0")),
             "usability": grab(r"^  Usability condition: (\S+)"),
@@ -188,10 +252,31 @@ def parse(src):
     # away resolves; a name that still doesn't match a tag came from a heading
     # the game ran together with its own body text, and its "description" is
     # that mangled run-on rather than anything worth showing.
-    canonical = {re.sub(r"[^a-z0-9]", "", nm.lower()): nm for nm in ability_kinds}
+    # Normalise only whitespace and hyphens - the two things the game's own
+    # line wrapping introduces. Stripping punctuation generally would collapse
+    # "TP Power" into "TP Power'", which is a different ability, and the
+    # survivor would take the other's description with it.
+    def normalise(name):
+        return re.sub(r"[\s\-]", "", name.lower())
+
+    # Several abilities are spelled inconsistently in the game's own data -
+    # "Tech x2" and "Tech X2", "Zero Damage" and "Zero damage". They are the
+    # same ability, so they get one glossary entry under the spelling the
+    # cards use most often, with the others recorded as aliases so a card
+    # tagged with either spelling still resolves.
+    groups = {}
+    for nm in ability_kinds:
+        groups.setdefault(normalise(EQUIVALENT_SPELLINGS.get(nm, nm)), []).append(nm)
+    canonical = {}
+    aliases = {}
+    for key, names in groups.items():
+        names.sort(key=lambda n: (-tag_usage[n], n))
+        canonical[key] = names[0]
+        aliases[names[0]] = names[1:]
+
     resolved, unknown = {}, []
     for nm, counter in ability_descriptions.items():
-        key = canonical.get(re.sub(r"[^a-z0-9]", "", nm.lower()))
+        key = canonical.get(normalise(nm))
         if key is None:
             unknown.append(nm)
             continue
@@ -207,6 +292,7 @@ def parse(src):
     glossary = [
         {
             "name": nm,
+            "aliases": aliases.get(nm, []),
             "kind": kind,
             # Cards word the same ability identically; take the most common
             # rendering when they don't.
@@ -214,6 +300,7 @@ def parse(src):
                             if nm in ability_descriptions else ""),
         }
         for nm, kind in sorted(ability_kinds.items())
+        if canonical.get(normalise(nm)) == nm
     ]
     return cards, glossary
 
@@ -272,6 +359,58 @@ def main():
     if len(sys.argv) > 3:
         n = mark_placeholder_art(cards, sys.argv[3])
         print(f"cards with no artwork of their own (boss/unused): {n}")
+
+    # Some cards are usable only by one named character. Where that character
+    # is a boss rather than anyone playable, the card is unusable too - and so
+    # is the restriction naming it. The game states this in the restriction's
+    # own text ("Only Amplum Umbla can use this card."), so it can be derived
+    # rather than listed by hand.
+    def unplayable(card):
+        return bool(card.get("placeholderArt")) or card["playerCharacterSlot"] \
+            or card["bossOnlyColors"] or card["bossCreature"]
+
+    by_name = {}
+    for c in cards:
+        by_name.setdefault(c["name"], c)
+    boss_locked_abilities = set()
+    for entry in glossary:
+        m = re.match(r"^Only (.+?) can use this card\.?$", entry["description"])
+        if not m:
+            continue
+        owner = by_name.get(m.group(1).strip())
+        if owner is not None and unplayable(owner):
+            boss_locked_abilities.update({entry["name"], *entry["aliases"]})
+    locked = 0
+    for c in cards:
+        if any(t["name"] in boss_locked_abilities for t in c["abilities"]):
+            c["bossLocked"] = True
+            locked += 1
+    if boss_locked_abilities:
+        print(f"cards usable only by a boss character: {locked} "
+              f"(via {sorted(boss_locked_abilities)})")
+
+    # An ability nothing collectable carries is noise in the glossary - it
+    # belongs to a boss or unused entry the player can never hold. Drop those
+    # entries, and report what went.
+    collectable = [c for c in cards
+                   if not c.get("placeholderArt")
+                   and not c["playerCharacterSlot"]
+                   and not c["bossOnlyColors"]
+                   and not c["bossCreature"]
+                   and not c["bossLocked"]]
+    in_use = set()
+    for c in collectable:
+        for tag in c["abilities"]:
+            in_use.add(tag["name"])
+    kept = []
+    for entry in glossary:
+        names = {entry["name"], *entry["aliases"]}
+        if names & in_use:
+            kept.append(entry)
+    dropped = len(glossary) - len(kept)
+    glossary = kept
+    print(f"collectable cards: {len(collectable)} of {len(cards)}")
+    print(f"abilities dropped as boss/unused only: {dropped}")
 
     if len(cards) != 700:
         print(f"warning: expected 700 cards, parsed {len(cards)}", file=sys.stderr)

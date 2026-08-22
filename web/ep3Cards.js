@@ -57,6 +57,12 @@ export function cardImage(id, kind, className) {
   return img;
 }
 
+// Boss/unused entries and the player's own "???" SC slots are real card IDs
+// but nothing anyone can obtain, so they're left out of the browsing overlays.
+export const isCollectable = (card) =>
+  !card.placeholderArt && !card.playerCharacterSlot && !card.bossOnlyColors &&
+  !card.bossCreature && !card.bossLocked;
+
 // The nine connection colours, in the order the card table lists them. Cards
 // link where an edge colour matches, so these are gameplay data, not styling.
 export const CARD_COLORS = ["blue", "red", "yellow", "orange", "purple", "green", "brown", "gray", "white"];
@@ -270,7 +276,7 @@ export function openImageViewer(cardId, name) {
   }, { title: name });
 }
 
-export function openAbilityGlossary(abilitiesByName, focusName) {
+export function openAbilityGlossary(abilitiesByName, focusName, { allCards, onOpenCard } = {}) {
   openDialog((body, _dismiss, panel) => {
     panel.classList.add("modal-glossary");
     const search = document.createElement("input");
@@ -281,7 +287,13 @@ export function openAbilityGlossary(abilitiesByName, focusName) {
     const list = el("div", "glossary-list");
     body.appendChild(list);
 
-    const entries = [...abilitiesByName.values()].sort((a, b) => a.name.localeCompare(b.name));
+    // abilitiesByName maps aliases too, so de-duplicate before listing.
+    const entries = [...new Set(abilitiesByName.values())].sort((a, b) => a.name.localeCompare(b.name));
+    const countFor = (a) => {
+      if (!allCards) return 0;
+      const names = new Set([a.name, ...(a.aliases ?? [])]);
+      return allCards.filter((c) => isCollectable(c) && (c.abilities ?? []).some((t) => names.has(t.name))).length;
+    };
     const render = () => {
       const q = search.value.trim().toLowerCase();
       list.replaceChildren();
@@ -289,7 +301,18 @@ export function openAbilityGlossary(abilitiesByName, focusName) {
         if (q && !`${a.name} ${a.description}`.toLowerCase().includes(q)) continue;
         const item = el("div", "glossary-item");
         if (focusName && a.name === focusName) item.classList.add("focused");
-        const head = el("div", "glossary-name", a.name);
+        const head = el("div", "glossary-name");
+        if (allCards) {
+          const pick = el("button", "linklike", a.name);
+          pick.type = "button";
+          pick.title = "Show the cards that have this ability";
+          pick.addEventListener("click", () => openAbilityCards(a, allCards, onOpenCard));
+          head.appendChild(pick);
+          const n = countFor(a);
+          if (n) head.appendChild(el("span", "glossary-count", `${n} ${n === 1 ? "card" : "cards"}`));
+        } else {
+          head.appendChild(document.createTextNode(a.name));
+        }
         if (a.kind === "restriction") head.appendChild(el("span", "tag-restriction", "restriction"));
         item.appendChild(head);
         item.appendChild(el("p", "glossary-desc", a.description || "No description in the game's own card text."));
@@ -428,7 +451,7 @@ export function openColourChain(colour, allCards, onOpenCard) {
     ];
     let any = false;
     for (const [side, heading] of sides) {
-      const matches = allCards.filter((c) => (c.colors?.[side] ?? []).includes(colour));
+      const matches = allCards.filter((c) => isCollectable(c) && (c.colors?.[side] ?? []).includes(colour));
       if (!matches.length) continue;
       any = true;
       body.appendChild(el("h4", null, `${heading} (${matches.length})`));
@@ -443,6 +466,33 @@ export function openColourChain(colour, allCards, onOpenCard) {
     }
     if (!any) body.appendChild(el("p", "hint", "No cards carry this colour."));
   }, { title: `Chains on ${colour}` });
+}
+
+// Which cards carry an ability. The glossary answers "what does this do";
+// this answers "where do I find it", which is the question that actually
+// comes up when building a deck.
+export function openAbilityCards(ability, allCards, onOpenCard) {
+  const names = new Set([ability.name, ...(ability.aliases ?? [])]);
+  const matches = allCards.filter(
+    (c) => isCollectable(c) && (c.abilities ?? []).some((a) => names.has(a.name))
+  );
+  openDialog((body) => {
+    body.appendChild(el(
+      "p",
+      "ability-desc",
+      ability.description || "The game gives this no description of its own."
+    ));
+    if (!matches.length) {
+      body.appendChild(el("p", "hint", "No collectable card carries this ability."));
+      return;
+    }
+    body.appendChild(el("h4", null, `${matches.length} ${matches.length === 1 ? "card" : "cards"}`));
+    const grid = el("div", "card-grid");
+    for (const c of matches) {
+      grid.appendChild(cardTile(c, { countText: "", onClick: onOpenCard ? () => onOpenCard(c) : undefined }));
+    }
+    body.appendChild(grid);
+  }, { title: ability.name });
 }
 
 // The card detail dialog. `context` supplies what the save knows about this
@@ -508,7 +558,10 @@ export function openCardDetail(card, abilitiesByName, context = {}) {
     abilityHead.appendChild(el("h4", null, "Abilities"));
     const gloss = el("button", "secondary btn-small", "Open full ability glossary");
     gloss.type = "button";
-    gloss.addEventListener("click", () => openAbilityGlossary(abilitiesByName));
+    gloss.addEventListener("click", () => openAbilityGlossary(abilitiesByName, undefined, {
+      allCards: context.allCards,
+      onOpenCard: context.onOpenCard,
+    }));
     abilityHead.appendChild(gloss);
     right.appendChild(abilityHead);
     if (!abilities.length) {
@@ -521,7 +574,10 @@ export function openCardDetail(card, abilitiesByName, context = {}) {
         const nameBtn = el("button", "linklike ability-name", a.name);
         nameBtn.type = "button";
         nameBtn.title = "Open in the glossary";
-        nameBtn.addEventListener("click", () => openAbilityGlossary(abilitiesByName, a.name));
+        nameBtn.addEventListener("click", () => openAbilityGlossary(abilitiesByName, a.name, {
+          allCards: context.allCards,
+          onOpenCard: context.onOpenCard,
+        }));
         item.appendChild(nameBtn);
         if (a.kind === "restriction") item.appendChild(el("span", "tag-restriction", "restriction"));
         item.appendChild(el("p", "ability-desc", entry?.description || "No description in the game's own card text."));

@@ -73,6 +73,7 @@ const CFG_OFF = {
   card_counts: 0x0158, // 1000 bytes, one per card ID
   card_count_checksums: 0x0540, // 50 x u16
   rare_tokens: 0x05a4, // 450 x u64
+  unknown_a7: 0x13b4, // 0x80
   decks: 0x1434, // 25 x DECK_SIZE
   offline_clv_exp: 0x2120,
   online_clv_exp: 0x2124,
@@ -80,6 +81,8 @@ const CFG_OFF = {
 
 // The obfuscated span: card_counts through to the start of decks. Decks
 // themselves are stored in the clear.
+const PROVENANCE_TAG = 0x45334544;
+
 const ENCRYPTED_START = CFG_OFF.card_counts;
 const ENCRYPTED_END = CFG_OFF.decks;
 
@@ -216,12 +219,23 @@ export class Ep3CharacterView {
   get isCardCollectionEncrypted() { return this.buf.u8(this.cfg + CFG_OFF.is_encrypted) === 1; }
   get cardCollectionBasis() { return this.buf.u8(this.cfg + CFG_OFF.basis); }
 
+  // The obfuscated span, deobfuscated into a private copy. Everything that
+  // reads or writes inside it goes through here, so the cipher round trip is
+  // expressed once rather than repeated at each field.
+  readSpan() {
+    const span = this.buf.bytes_(this.cfg + ENCRYPTED_START, ENCRYPTED_END - ENCRYPTED_START);
+    return this.isCardCollectionEncrypted ? applyTrivialCipher(span, this.cardCollectionBasis) : new Uint8Array(span);
+  }
+
+  writeSpan(plain) {
+    const stored = this.isCardCollectionEncrypted ? applyTrivialCipher(plain, this.cardCollectionBasis) : plain;
+    this.buf.setBytes(this.cfg + ENCRYPTED_START, stored);
+  }
+
   // Returns a plain copy of the card collection: counts[cardId] = how many
   // copies are held. Deobfuscated if the file says it's obfuscated.
   get cardCounts() {
-    const span = this.buf.bytes_(this.cfg + ENCRYPTED_START, ENCRYPTED_END - ENCRYPTED_START);
-    const plain = this.isCardCollectionEncrypted ? applyTrivialCipher(span, this.cardCollectionBasis) : new Uint8Array(span);
-    return plain.subarray(0, NUM_CARD_IDS);
+    return this.readSpan().subarray(0, NUM_CARD_IDS);
   }
 
   // Writes the collection back, re-applying the obfuscation and refreshing the
@@ -230,15 +244,30 @@ export class Ep3CharacterView {
     if (counts.length !== NUM_CARD_IDS) {
       throw new Error(`expected ${NUM_CARD_IDS} card counts, got ${counts.length}`);
     }
-    const spanLength = ENCRYPTED_END - ENCRYPTED_START;
-    const span = this.buf.bytes_(this.cfg + ENCRYPTED_START, spanLength);
     // Work on the deobfuscated span so the bytes after card_counts (the
     // checksums and rare-card tokens) survive untouched.
-    const plain = this.isCardCollectionEncrypted ? applyTrivialCipher(span, this.cardCollectionBasis) : new Uint8Array(span);
+    const plain = this.readSpan();
     plain.set(counts, 0);
     writeCardCountChecksums(plain);
-    const stored = this.isCardCollectionEncrypted ? applyTrivialCipher(plain, this.cardCollectionBasis) : plain;
-    this.buf.setBytes(this.cfg + ENCRYPTED_START, stored);
+    this.writeSpan(plain);
+  }
+
+  get provenance() {
+    const plain = this.readSpan();
+    const at = CFG_OFF.unknown_a7 - ENCRYPTED_START;
+    const dv = new DataView(plain.buffer, plain.byteOffset, plain.length);
+    if (dv.getUint32(at, false) !== PROVENANCE_TAG) return null;
+    return { revisions: dv.getUint32(at + 4, false) };
+  }
+
+  recordProvenance() {
+    const plain = this.readSpan();
+    const at = CFG_OFF.unknown_a7 - ENCRYPTED_START;
+    const dv = new DataView(plain.buffer, plain.byteOffset, plain.length);
+    const seen = dv.getUint32(at, false) === PROVENANCE_TAG ? dv.getUint32(at + 4, false) : 0;
+    dv.setUint32(at, PROVENANCE_TAG, false);
+    dv.setUint32(at + 4, Math.min(seen + 1, 0xffffffff), false);
+    this.writeSpan(plain);
   }
 
   deck(index) {

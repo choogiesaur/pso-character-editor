@@ -13,6 +13,8 @@ import {
   openCardDetail,
   openAbilityGlossary,
 } from "./ep3Cards.js";
+import { verifyDeck, deckErrorText, DeckError, shortfallForDecks } from "../src/ep3DeckRules.js";
+import { rareTokenBudget, trimRareCardsToFit, headroomForCard, isTokenBackedRank, RARE_TOKEN_SLOTS } from "../src/ep3RareTokens.js";
 
 const dropZone = document.getElementById("drop-zone");
 const fileInput = document.getElementById("file-input");
@@ -33,6 +35,7 @@ const state = {
   selectedSection: "details",
   selectedDeck: 0,
   cardFilters: makeFilterState(),
+  cardSort: "type",
   deckFilters: makeFilterState(),
 };
 
@@ -48,7 +51,13 @@ const cardsReady = Promise.all([
   allCards = cards.slice().sort((a, b) => a.id - b.id);
   cardsById = new Map(allCards.map((c) => [c.id, c]));
   allAbilities = abilities.slice().sort((a, b) => a.name.localeCompare(b.name));
-  abilitiesByName = new Map(allAbilities.map((a) => [a.name, a]));
+  // Cards spell some abilities inconsistently ("Tech x2" / "Tech X2"), so the
+  // glossary carries the alternates as aliases and every spelling resolves.
+  abilitiesByName = new Map();
+  for (const a of allAbilities) {
+    abilitiesByName.set(a.name, a);
+    for (const alias of a.aliases ?? []) abilitiesByName.set(alias, a);
+  }
 });
 
 // ---------- generic helpers (mirrors app.js) ----------
@@ -270,26 +279,162 @@ function renderCards(c) {
   const summary = el("p", "status");
   sectionContentEl.appendChild(summary);
 
+  const sortRow = el("div", "filter-row");
+  sortRow.appendChild(el("span", "filter-label", "Order"));
+  const sortSelect = document.createElement("select");
+  for (const [value, label] of [
+    ["type", "Card type, then number"],
+    ["number", "Card number"],
+    ["name", "Name"],
+  ]) {
+    const o = document.createElement("option");
+    o.value = value;
+    o.textContent = label;
+    if (state.cardSort === value) o.selected = true;
+    sortSelect.appendChild(o);
+  }
+  sortSelect.addEventListener("change", () => { state.cardSort = sortSelect.value; paint(); });
+  sortRow.appendChild(sortSelect);
+  sectionContentEl.appendChild(sortRow);
+
+  // The game groups the collection by card type - every sword item together,
+  // every cane together - which is why plain card-number order reads as
+  // shuffled next to the game's own list.
+  const TYPE_ORDER = ["HUNTERS_SC", "ARKZ_SC", "ITEM", "CREATURE", "ACTION", "ASSIST"];
+  const sortCards = (list) => {
+    const order = state.cardSort ?? "type";
+    const copy = [...list];
+    if (order === "number") return copy.sort((a, b) => a.id - b.id);
+    if (order === "name") return copy.sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+    return copy.sort((a, b) => {
+      const ta = TYPE_ORDER.indexOf(a.type);
+      const tb = TYPE_ORDER.indexOf(b.type);
+      if (ta !== tb) return ta - tb;
+      const ca = (a.class ?? "").localeCompare(b.class ?? "");
+      if (ca !== 0) return ca;
+      return a.id - b.id;
+    });
+  };
+
   const bulk = el("div", "filter-row");
+  const rankFor = (id) => cardsById.get(id)?.rank;
+
+  // A story character card is the player's own character in the deck's SC
+  // slot; holding several copies of one is meaningless, and the game only
+  // ever gives you one.
+  const isStoryCharacter = (card) => card.type === "HUNTERS_SC" || card.type === "ARKZ_SC";
+  // Boss/unused entries and the "???" slots aren't obtainable, so their counts
+  // are shown for reference but not editable.
+  const isUncollectable = (card) =>
+    Boolean(card.placeholderArt) || Boolean(card.playerCharacterSlot) ||
+    Boolean(card.bossOnlyColors) || Boolean(card.bossCreature) || Boolean(card.bossLocked);
+  const maxCopiesFor = (card) => (isUncollectable(card) ? 0 : isStoryCharacter(card) ? 1 : 99);
+
   const applyToVisible = (fn, confirmText) => {
     const visible = allCards.filter((card) => cardMatches(card, counts[card.id], state.cardFilters));
     if (!visible.length) return;
     if (confirmText && !confirm(`${confirmText} (${visible.length} cards shown)`)) return;
-    for (const card of visible) counts[card.id] = fn(counts[card.id]);
+    for (const card of visible) {
+      if (isUncollectable(card)) continue;
+      counts[card.id] = Math.min(fn(counts[card.id]), maxCopiesFor(card));
+    }
+    // Rare cards cost a token each and the game only has 450 slots, so a bulk
+    // edit that ignores the budget overruns the array into the decks. Trim
+    // back rather than write a save the game will mangle on load.
+    const trimmed = trimRareCardsToFit(counts, rankFor);
     c.setCardCounts(counts);
     paint();
+    if (trimmed > 0) {
+      alert(
+        `Rare cards (ranks S, SS, E and D2) are limited to ${RARE_TOKEN_SLOTS} copies in total, because the game ` +
+          `stores one token per copy and only has room for ${RARE_TOKEN_SLOTS}.\n\n` +
+          `${trimmed} ${trimmed === 1 ? "copy was" : "copies were"} trimmed to stay inside that limit. Going over ` +
+          "it makes the game overrun the token array into your decks and delete them on load."
+      );
+    }
   };
   const oneEach = el("button", "secondary", "Give 1 of each shown");
   oneEach.type = "button";
   oneEach.addEventListener("click", () => applyToVisible((n) => (n > 0 ? n : 1), "Give one copy of every card currently shown?"));
-  const maxEach = el("button", "secondary", "Set shown to 99");
-  maxEach.type = "button";
-  maxEach.addEventListener("click", () => applyToVisible(() => 99, "Set every card currently shown to 99 copies?"));
+  const tenEach = el("button", "secondary", "Set shown to 10");
+  tenEach.type = "button";
+  tenEach.addEventListener("click", () => applyToVisible(() => 10, "Set every card currently shown to 10 copies?"));
   const zeroEach = el("button", "secondary", "Remove all shown");
   zeroEach.type = "button";
   zeroEach.addEventListener("click", () => applyToVisible(() => 0, "Remove every card currently shown from the collection?"));
-  bulk.append(oneEach, maxEach, zeroEach);
+  bulk.append(oneEach, tenEach, zeroEach);
   sectionContentEl.appendChild(bulk);
+
+  // The game verifies every deck against the collection when the save loads,
+  // and deletes any deck that fails - so lowering a count here can destroy a
+  // deck the user never touched, with no warning from the game beyond "The
+  // corrupt or compromised Deck has been deleted."
+  const deckWarning = el("div", "deck-warning");
+  sectionContentEl.appendChild(deckWarning);
+
+  const deckCardLists = () =>
+    c.decks.map((d) => [...d.cardIds]).filter((ids) => ids.length);
+
+  const rareBudgetLine = el("p", "status");
+  sectionContentEl.appendChild(rareBudgetLine);
+
+  function paintRareBudget() {
+    const { used, capacity, over } = rareTokenBudget(counts, rankFor);
+    rareBudgetLine.textContent =
+      `Rare cards (S, SS, E, D2): ${used} of ${capacity} token slots used.` +
+      (over ? ` ${over} over \u2014 the game will overrun this into your decks.` : "");
+    rareBudgetLine.classList.toggle("error", over > 0);
+  }
+
+  function paintDeckWarning() {
+    deckWarning.replaceChildren();
+    const definitionFor = (id) => cardsById.get(id);
+    const broken = [];
+    c.decks.forEach((d, i) => {
+      const ids = [...d.cardIds];
+      if (!ids.length) return;
+      const { code, cardId } = verifyDeck(ids, definitionFor, counts);
+      if (code !== 0) broken.push({ index: i, name: d.name?.text ?? `Deck ${i + 1}`, code, cardId });
+    });
+    deckWarning.hidden = broken.length === 0;
+    if (!broken.length) return;
+
+    deckWarning.appendChild(el(
+      "p",
+      "deck-warning-head",
+      `${broken.length} ${broken.length === 1 ? "deck" : "decks"} would be deleted by the game as corrupt.`
+    ));
+    const list = el("ul", "deck-warning-list");
+    for (const b of broken) {
+      const card = cardsById.get(b.cardId);
+      const where = card ? ` \u2014 ${card.name} (#${b.cardId})` : "";
+      list.appendChild(el("li", null, `${b.name}: ${deckErrorText(b.code)}${where}`));
+    }
+    deckWarning.appendChild(list);
+
+    const short = shortfallForDecks(deckCardLists(), counts);
+    if (short.length) {
+      const missing = short.reduce((n, s) => n + (s.need - s.held), 0);
+      const fix = el("button", "secondary", `Top up collection for decks (${short.length} cards, ${missing} copies)`);
+      fix.type = "button";
+      fix.addEventListener("click", () => {
+        for (const s2 of short) counts[s2.cardId] = Math.max(counts[s2.cardId], s2.need);
+        const trimmed = trimRareCardsToFit(counts, rankFor, 3);
+        c.setCardCounts(counts);
+        paint();
+        if (trimmed > 0) {
+          alert(`${trimmed} rare copies were trimmed elsewhere to stay inside the ${RARE_TOKEN_SLOTS}-token limit.`);
+        }
+      });
+      deckWarning.appendChild(fix);
+    } else {
+      deckWarning.appendChild(el(
+        "p",
+        "hint",
+        "This isn't a quantity problem, so adjusting counts won't fix it."
+      ));
+    }
+  }
 
   const grid = el("div", "card-grid");
   sectionContentEl.appendChild(grid);
@@ -317,8 +462,9 @@ function renderCards(c) {
   const bossNote = el(
     "p",
     "hint",
-    "These have no artwork of their own \u2014 the game gives them a shared placeholder plate \u2014 and can " +
-      "never be dropped. They read as boss, NPC or unused entries."
+    "Boss, NPC and unused entries. Either the game gives them a shared placeholder plate instead of artwork of " +
+      "their own, or they link on brown, grey or white \u2014 connection colours no collectable card carries. " +
+      "None of them can be dropped."
   );
   const bossGrid = el("div", "card-grid");
 
@@ -336,14 +482,20 @@ function renderCards(c) {
       `${distinct} of ${allCards.length} cards collected, ${total} copies total — showing ${shown.length}.`;
 
     const slots = shown.filter((card) => card.playerCharacterSlot);
-    const boss = shown.filter((card) => card.placeholderArt && !card.playerCharacterSlot);
-    const normal = shown.filter((card) => !card.placeholderArt && !card.playerCharacterSlot);
+    const boss = shown.filter(
+      (card) => !card.playerCharacterSlot &&
+        (card.placeholderArt || card.bossOnlyColors || card.bossCreature || card.bossLocked)
+    );
+    const normal = shown.filter((card) => !isUncollectable(card));
+
+    paintRareBudget();
+    paintDeckWarning();
 
     grid.replaceChildren();
     slotGrid.replaceChildren();
     bossGrid.replaceChildren();
-    for (const card of slots) slotGrid.appendChild(cardCell(card));
-    for (const card of boss) bossGrid.appendChild(cardCell(card));
+    for (const card of sortCards(slots)) slotGrid.appendChild(cardCell(card));
+    for (const card of sortCards(boss)) bossGrid.appendChild(cardCell(card));
     for (const el2 of [slotHead, slotNote, slotGrid]) el2.hidden = slots.length === 0;
     for (const el2 of [bossHead, bossNote, bossGrid]) el2.hidden = boss.length === 0;
     uncollectable.hidden = slots.length + boss.length === 0;
@@ -357,7 +509,7 @@ function renderCards(c) {
         : "No cards match these filters."));
       return;
     }
-    for (const card of normal) grid.appendChild(cardCell(card));
+    for (const card of sortCards(normal)) grid.appendChild(cardCell(card));
   }
 
   function cardCell(card) {
@@ -378,13 +530,23 @@ function renderCards(c) {
     const input = document.createElement("input");
     input.type = "number";
     input.min = 0;
-    input.max = 99;
+    input.max = maxCopiesFor(card);
+    input.disabled = isUncollectable(card);
+    if (input.disabled) input.title = "This card can't be collected in game.";
     input.value = count;
     input.className = "count-input";
     input.addEventListener("change", () => {
-      counts[card.id] = Math.max(0, Math.min(99, Number(input.value) | 0));
+      const asked = Math.max(0, Math.min(maxCopiesFor(card), Number(input.value) | 0));
+      const limit = headroomForCard(counts, rankFor, card.id);
+      counts[card.id] = Math.min(asked, limit);
       c.setCardCounts(counts);
       paint();
+      if (asked > limit) {
+        alert(
+          `${card.name} is rank ${card.rank}, so the game stores one token per copy and has room for ` +
+            `${RARE_TOKEN_SLOTS} rare copies in total. With the rest of this collection there's room for ${limit}.`
+        );
+      }
     });
     row.appendChild(input);
     cell.appendChild(row);
@@ -529,6 +691,11 @@ function renderDecks(c) {
 document.getElementById("download-button").addEventListener("click", () => {
   const charFile = state.files.find((f) => f.dataType === GciDataType.EP3_CHARACTER);
   if (!charFile) return;
+  // Disabled pending investigation: unknown_a7 sits directly before the deck
+  // array and may not be spare after all.
+  // for (const character of state.characterFile.characters) {
+  //   if (!character.isEmpty) character.recordProvenance();
+  // }
   const encrypted = encryptGciCharacterData(state.decrypted, state.seed);
   const outBytes = charFile.bytes.slice();
   const outGci = new GciFile(outBytes);
@@ -552,7 +719,10 @@ document.getElementById("clear-files-button").addEventListener("click", () => {
 
 document.getElementById("glossary-button").addEventListener("click", async () => {
   await cardsReady;
-  openAbilityGlossary(abilitiesByName);
+  openAbilityGlossary(abilitiesByName, undefined, {
+    allCards,
+    onOpenCard: (card) => openCardDetail(card, abilitiesByName, { allCards }),
+  });
 });
 
 document.getElementById("back-button").addEventListener("click", () => {

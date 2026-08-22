@@ -318,3 +318,78 @@ test("re-importing a downloaded save with the wrong seed is rejected, not silent
   // rather than handing the editor a file full of plausible-looking garbage.
   assert.throws(() => reimport(out, (seed ^ 0x1234) >>> 0), /checksum/i);
 });
+
+test("a freshly loaded save carries no provenance record", () => {
+  const { decrypted } = loadFixture();
+  for (const ch of new Ep3CharacterFileView(decrypted).characters) {
+    if (!ch.isEmpty) assert.equal(ch.provenance, null);
+  }
+});
+
+test("provenance survives a download and re-import, and counts revisions", () => {
+  const { seed, gci, decrypted } = loadFixture();
+  const c = new Ep3CharacterFileView(decrypted).characters.find((ch) => !ch.isEmpty);
+  c.recordProvenance();
+  assert.deepEqual(c.provenance, { revisions: 1 });
+
+  const back = reimport(downloadBytes(gci, decrypted, seed), seed);
+  const rc = new Ep3CharacterFileView(back.decrypted).characters.find((ch) => !ch.isEmpty);
+  assert.deepEqual(rc.provenance, { revisions: 1 });
+
+  rc.recordProvenance();
+  assert.deepEqual(rc.provenance, { revisions: 2 });
+  const again = reimport(downloadBytes(back.gci, back.decrypted, seed), seed);
+  assert.deepEqual(
+    new Ep3CharacterFileView(again.decrypted).characters.find((ch) => !ch.isEmpty).provenance,
+    { revisions: 2 }
+  );
+});
+
+test("recording provenance disturbs nothing else in the save", () => {
+  const { decrypted } = loadFixture();
+  const before = new Uint8Array(decrypted);
+  const c = new Ep3CharacterFileView(decrypted).characters.find((ch) => !ch.isEmpty);
+
+  const countsBefore = new Uint8Array(c.cardCounts);
+  const decksBefore = c.decks.map((d) => ({ name: d.name.text, cards: [...d.cardIds] }));
+  c.recordProvenance();
+
+  assert.deepEqual(new Uint8Array(c.cardCounts), countsBefore);
+  assert.deepEqual(c.decks.map((d) => ({ name: d.name.text, cards: [...d.cardIds] })), decksBefore);
+
+  const moved = [];
+  for (let i = 0; i < decrypted.length; i++) if (decrypted[i] !== before[i]) moved.push(i);
+  assert.ok(moved.length > 0, "the record must actually be written");
+  assert.ok(moved.length <= 8, `expected at most 8 bytes to move, got ${moved.length}`);
+  const lo = Math.min(...moved);
+  const hi = Math.max(...moved);
+  assert.ok(hi - lo < 8, `changed bytes must be contiguous, spanned ${lo}..${hi}`);
+});
+
+test("the game's own rare-card tokens still agree with the counts after a download", () => {
+  const { seed, gci, decrypted } = loadFixture();
+  const c = new Ep3CharacterFileView(decrypted).characters.find((ch) => !ch.isEmpty);
+  c.recordProvenance();
+  const back = reimport(downloadBytes(gci, decrypted, seed), seed);
+  const rc = new Ep3CharacterFileView(back.decrypted).characters.find((ch) => !ch.isEmpty);
+
+  // Sega's own anti-cheat: rare cards carry a token each, and the count in
+  // card_counts must match the number of valid tokens for that card. Nothing
+  // this editor writes may disturb that on a save whose counts weren't edited.
+  const plain = rc.readSpan();
+  const dv = new DataView(plain.buffer, plain.byteOffset, plain.length);
+  const at = 0x05a4 - 0x0158;
+  const perCard = new Map();
+  for (let i = 0; i < 450; i++) {
+    const v = dv.getBigUint64(at + i * 8, false);
+    if (v === 0n) continue;
+    const p = Number((v >> 44n) & 0xfffn);
+    if (p < 1009 || p > 2039) continue;
+    const id = Number((v & 0xfffffffffffn) % BigInt(p));
+    perCard.set(id, (perCard.get(id) ?? 0) + 1);
+  }
+  assert.ok(perCard.size > 0, "the fixture should carry rare-card tokens");
+  for (const [id, n] of perCard) {
+    assert.equal(rc.cardCounts[id], n, `card ${id}: count and rare tokens disagree`);
+  }
+});
