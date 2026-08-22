@@ -38,6 +38,7 @@ PLAYABLE_SC_CLASSES = {"HU_SC", "RA_SC", "FO_SC"}
 # that describes it.
 EQUIVALENT_SPELLINGS = {
     "SC can't use": "SC cannot use",
+    "A/T Swap Perm.": "A/T Swap Perm",
 }
 
 

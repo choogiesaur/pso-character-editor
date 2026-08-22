@@ -326,15 +326,18 @@ export function openAbilityGlossary(abilitiesByName, focusName, { allCards, onOp
         if (a.kind === "restriction") head.appendChild(el("span", "tag-restriction", "restriction"));
         if (a.variesByCard) head.appendChild(el("span", "tag-varies", "varies by card"));
         item.appendChild(head);
-        item.appendChild(el("p", "glossary-desc", a.description || "No description in the game's own card text."));
-        if (a.variesByCard) {
-          item.appendChild(el(
-            "p",
-            "hint",
-            "The exact number or condition differs from card to card \u2014 this is one example. Open the cards " +
-              "below to see each one's own wording."
-          ));
-        }
+        // A varying ability has no one true wording, so nothing here should
+        // read like it does: showing whichever card's number happened to be
+        // picked first, unlabelled, is indistinguishable from a fact about
+        // the ability itself. Only the cards below carry any card's real
+        // number, each attributed to the card it actually belongs to.
+        item.appendChild(el(
+          "p",
+          "glossary-desc",
+          a.variesByCard
+            ? "The exact number or condition is different on every card that has this ability \u2014 open it to see each one's own wording."
+            : a.description || "No description in the game's own card text."
+        ));
         list.appendChild(item);
       }
       if (!list.childElementCount) list.appendChild(el("p", "hint", "No abilities match."));
@@ -522,16 +525,11 @@ export function openAbilityCards(ability, allCards, onOpenCard) {
     body.appendChild(el(
       "p",
       "ability-desc",
-      ability.description || "The game gives this no description of its own."
+      ability.variesByCard
+        ? "The exact number or condition is different on every card that has this ability. Each one below shows " +
+          "its own wording rather than a single description that could only be right for some of them."
+        : ability.description || "The game gives this no description of its own."
     ));
-    if (ability.variesByCard) {
-      body.appendChild(el(
-        "p",
-        "hint",
-        "The number or condition differs from card to card, so each one below shows its own wording rather than " +
-          "the text above."
-      ));
-    }
     if (!matches.length) {
       body.appendChild(el("p", "hint", "No collectable card carries this ability."));
       return;
@@ -640,10 +638,14 @@ export function openCardDetail(card, abilitiesByName, context = {}) {
         // card's own wording is shown in preference to the glossary's single
         // representative text, which is only a stand-in for abilities this
         // card gives no text of its own (e.g. a restriction like "SC only").
+        // entry?.description is one arbitrary card's wording for a varying
+        // ability, so it is only a safe fallback when the ability doesn't
+        // vary - otherwise it would present that other card's number as if
+        // it belonged to this one.
         item.appendChild(el(
           "p",
           "ability-desc",
-          a.description || entry?.description || "No description in the game's own card text."
+          a.description || (!entry?.variesByCard && entry?.description) || "No description in the game's own card text."
         ));
         list.appendChild(item);
       }

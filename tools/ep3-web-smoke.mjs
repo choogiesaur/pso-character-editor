@@ -387,8 +387,23 @@ await sleep(800);
 out.glossaryVariesBadge = await evaluate(`!![...document.querySelectorAll('.modal-backdrop')].pop()?.querySelector('.tag-varies')`);
 await evaluate(`[...[...document.querySelectorAll('.modal-backdrop')].pop().querySelectorAll('.glossary-name .linklike')].find(b=>b.textContent==='Fixed Damage')?.click()`);
 await sleep(900);
-out.abilityCardsVariesNote = await evaluate(`!![...document.querySelectorAll('.modal-backdrop')].pop()?.querySelectorAll('.hint')?.length && [...[...document.querySelectorAll('.modal-backdrop')].pop().querySelectorAll('.hint')].some(e=>/differs from card to card/.test(e.textContent))`);
+// The headline text must not claim one card's number as if it were the
+// ability's own - it should say the value varies, not pick one.
+out.abilityTopTextIsNeutral = await evaluate(`/is different on every card/.test([...document.querySelectorAll('.modal-backdrop')].pop().querySelector('.ability-desc')?.textContent ?? '')`);
+out.abilityTopTextNamesNoDamage = await evaluate(`!/\\d+ damage/.test([...document.querySelectorAll('.modal-backdrop')].pop().querySelector('.ability-desc')?.textContent ?? '')`);
 out.abilityCardsOwnTexts = await evaluate(`[...[...document.querySelectorAll('.modal-backdrop')].pop().querySelectorAll('.ability-card-own-text')].map(e=>e.textContent)`);
+
+// ---- glossary counts must not be split across a duplicate spelling -------
+// "A/T Swap Perm" and "A/T Swap Perm." were the same ability spelled two
+// ways in the game's own data, so each showed a fraction of the true count
+// until they were merged with the count's other split-name fixes.
+await evaluate(`document.querySelectorAll('.modal-close').forEach(b=>b.click())`);
+await sleep(300);
+await evaluate(`document.getElementById('glossary-button').click()`);
+await sleep(1200);
+await evaluate(`(() => { const s=document.querySelector('.modal .filter-search'); s.value='A/T Swap'; s.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+await sleep(500);
+out.atSwapEntries = await evaluate(`[...document.querySelectorAll('.glossary-name')].map(e=>e.textContent)`);
 
 out.jsErrors = errors;
 console.log(JSON.stringify(out, null, 1));
