@@ -17,7 +17,14 @@ import {
   isCollectable,
 } from "./ep3Cards.js";
 import { verifyDeck, deckErrorText, DeckError, shortfallForDecks } from "../src/ep3DeckRules.js";
-import { rareTokenBudget, trimRareCardsToFit, headroomForCard, isTokenBackedRank, RARE_TOKEN_SLOTS } from "../src/ep3RareTokens.js";
+import {
+  rareTokenBudget,
+  trimRareCardsToFit,
+  headroomForCard,
+  isTokenBackedRank,
+  buildRareTokens,
+  RARE_TOKEN_SLOTS,
+} from "../src/ep3RareTokens.js";
 
 const dropZone = document.getElementById("drop-zone");
 const fileInput = document.getElementById("file-input");
@@ -265,10 +272,10 @@ function renderCards(c) {
 
   sectionContentEl.appendChild(el(
     "p",
-    "hint warning",
-    "Rare cards may not stick. Cards ranked S, SS, E or D2 are also tracked by a separate token list the game " +
-      "re-scans to recompute their count, as an anti-cheating measure. Editing counts here does not update those " +
-      "tokens, so a rare card's count can revert. Ordinary cards are unaffected."
+    "hint",
+    "Cards ranked S, SS, E or D2 are tracked by a token list as well as by their count \u2014 the game recounts " +
+      `them from it \u2014 so editing one here rewrites both. The list holds ${RARE_TOKEN_SLOTS} tokens, one per ` +
+      "copy, which is the hard limit on how many rare cards a collection can claim."
   ));
 
   const rerender = (rebuild = false) => {
@@ -284,7 +291,6 @@ function renderCards(c) {
   }));
 
   const summary = el("p", "status");
-  sectionContentEl.appendChild(summary);
 
   const sortRow = el("div", "filter-row");
   sortRow.appendChild(el("span", "filter-label", "Order"));
@@ -326,6 +332,14 @@ function renderCards(c) {
   const bulk = el("div", "filter-row");
   const rankFor = (id) => cardsById.get(id)?.rank;
 
+  // The game recounts rare cards from the token list, so writing counts alone
+  // leaves rare edits to be undone the next time it recounts. Rebuilding the
+  // tokens to match is what makes them stick.
+  const commitCounts = () => {
+    c.setCardCounts(counts);
+    c.setRareTokens(buildRareTokens(counts, rankFor));
+  };
+
   // A story character card is the player's own character in the deck's SC
   // slot; holding several copies of one is meaningless, and the game only
   // ever gives you one.
@@ -349,7 +363,7 @@ function renderCards(c) {
     // edit that ignores the budget overruns the array into the decks. Trim
     // back rather than write a save the game will mangle on load.
     const trimmed = trimRareCardsToFit(counts, rankFor);
-    c.setCardCounts(counts);
+    commitCounts();
     paint();
     if (trimmed > 0) {
       alert(
@@ -360,6 +374,10 @@ function renderCards(c) {
       );
     }
   };
+  // The quantity sits inside the control, so it reads as one instruction:
+  // "Give [3] of each shown". A select can't live inside a <button>, so the
+  // group is a button-styled row that acts as one, ignoring clicks that land
+  // on the select itself.
   const giveCount = document.createElement("select");
   for (let n = 1; n <= 10; n++) {
     const o = document.createElement("option");
@@ -368,24 +386,29 @@ function renderCards(c) {
     giveCount.appendChild(o);
   }
   giveCount.setAttribute("aria-label", "How many copies to give");
-  const giveEach = el("button", "secondary", "Give of each shown");
-  giveEach.type = "button";
-  const labelGive = () => { giveEach.textContent = `Give ${giveCount.value} of each shown`; };
-  giveCount.addEventListener("change", labelGive);
-  labelGive();
-  // Tops each card up to the chosen number without reducing anything already
-  // above it, which is what "give" means here.
-  giveEach.addEventListener("click", () => {
+
+  const give = () => {
     const want = Number(giveCount.value);
     applyToVisible(
       (n) => Math.max(n, want),
       `Give every card currently shown at least ${want} ${want === 1 ? "copy" : "copies"}?`
     );
+  };
+  const giveEach = el("div", "secondary bulk-give");
+  giveEach.setAttribute("role", "button");
+  giveEach.tabIndex = 0;
+  giveEach.appendChild(el("span", null, "Give"));
+  giveEach.appendChild(giveCount);
+  giveEach.appendChild(el("span", null, "of each shown"));
+  giveEach.addEventListener("click", (e) => { if (e.target !== giveCount) give(); });
+  giveEach.addEventListener("keydown", (e) => {
+    if (e.target === giveCount) return;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); give(); }
   });
   const zeroEach = el("button", "secondary", "Remove all shown");
   zeroEach.type = "button";
   zeroEach.addEventListener("click", () => applyToVisible(() => 0, "Remove every card currently shown from the collection?"));
-  bulk.append(giveCount, giveEach, zeroEach);
+  bulk.append(giveEach, zeroEach);
   sectionContentEl.appendChild(bulk);
 
   // The game verifies every deck against the collection when the save loads,
@@ -443,7 +466,7 @@ function renderCards(c) {
       fix.addEventListener("click", () => {
         for (const s2 of short) counts[s2.cardId] = Math.max(counts[s2.cardId], s2.need);
         const trimmed = trimRareCardsToFit(counts, rankFor, 3);
-        c.setCardCounts(counts);
+        commitCounts();
         paint();
         if (trimmed > 0) {
           alert(`${trimmed} rare copies were trimmed elsewhere to stay inside the ${RARE_TOKEN_SLOTS}-token limit.`);
@@ -459,6 +482,7 @@ function renderCards(c) {
     }
   }
 
+  sectionContentEl.appendChild(summary);
   const grid = el("div", "card-grid");
   sectionContentEl.appendChild(grid);
 
@@ -494,15 +518,21 @@ function renderCards(c) {
   uncollectable.append(slotHead, slotNote, slotGrid, bossHead, bossNote, bossGrid);
   sectionContentEl.appendChild(uncollectable);
 
+  // Only cards the player can actually obtain are counted - boss, unused and
+  // character-slot entries would otherwise inflate the total against a
+  // denominator nobody can ever reach.
+  const obtainable = allCards.filter((card) => !isUncollectable(card));
+
   function paint() {
     let distinct = 0;
     let total = 0;
-    for (let id = 0; id < NUM_CARD_IDS; id++) {
-      if (counts[id] > 0) { distinct++; total += counts[id]; }
+    for (const card of obtainable) {
+      if (counts[card.id] > 0) { distinct++; total += counts[card.id]; }
     }
     const shown = allCards.filter((card) => cardMatches(card, counts[card.id], state.cardFilters));
+    const shownObtainable = shown.filter((card) => !isUncollectable(card)).length;
     summary.textContent =
-      `${distinct} of ${allCards.length} cards collected, ${total} copies total — showing ${shown.length}.`;
+      `${distinct} of ${obtainable.length} cards collected, ${total} copies total \u2014 showing ${shownObtainable}.`;
 
     const slots = shown.filter((card) => card.playerCharacterSlot);
     const boss = shown.filter(
@@ -562,7 +592,7 @@ function renderCards(c) {
       const asked = Math.max(0, Math.min(maxCopiesFor(card), Number(input.value) | 0));
       const limit = headroomForCard(counts, rankFor, card.id);
       counts[card.id] = Math.min(asked, limit);
-      c.setCardCounts(counts);
+      commitCounts();
       paint();
       if (asked > limit) {
         alert(

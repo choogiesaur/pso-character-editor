@@ -346,9 +346,12 @@ out.card146Section = await evaluate(`
 await evaluate(`document.querySelector('.vtab[data-section="cards"]').click()`);
 await sleep(900);
 out.bulkRow = await evaluate(`(() => {
-  const r = [...document.querySelectorAll('.filter-row')].find(e => e.querySelector('button')?.textContent?.startsWith('Give'));
-  return r ? { give: [...r.querySelector('select').options].map(o => o.value),
-               buttons: [...r.querySelectorAll('button')].map(b => b.textContent) } : null;
+  const r = [...document.querySelectorAll('.filter-row')].find(e => e.querySelector('.bulk-give'));
+  if (!r) return null;
+  const g = r.querySelector('.bulk-give');
+  return { give: [...g.querySelector('select').options].map(o => o.value),
+           label: [...g.children].filter(c => c.tagName === 'SPAN').map(c => c.textContent),
+           buttons: [...r.querySelectorAll('button')].map(b => b.textContent) };
 })()`);
 out.colourFilterChips2 = await evaluate(`(() => { const r=[...document.querySelectorAll('.filter-row')].find(e=>e.querySelector('.filter-label')?.textContent==='Chains on'); return r?[...r.querySelectorAll('.chip')].map(c=>c.textContent):null; })()`);
 out.deckWarningHiddenWhenValid = await evaluate(`document.querySelector('.deck-warning').hidden`);

@@ -24,6 +24,7 @@ export const DECK_CARD_SLOTS = 50;
 // card_counts is 1000 bytes even though card IDs only reach 0x2E3 (739) - see
 // newserv's note that the game sized this array for its checksum logic rather
 // than for the real card count.
+export const NUM_RARE_TOKENS = 450;
 export const NUM_CARD_IDS = 1000;
 export const SIGNATURE = 0xa205b064;
 
@@ -249,6 +250,31 @@ export class Ep3CharacterView {
     const plain = this.readSpan();
     plain.set(counts, 0);
     writeCardCountChecksums(plain);
+    this.writeSpan(plain);
+  }
+
+  // One token per copy of each rare card. The game recounts rare cards from
+  // these, so a count written without matching tokens is a claim it will
+  // overwrite; keeping them in step is what makes a rare edit stick.
+  get rareTokens() {
+    const plain = this.readSpan();
+    const at = CFG_OFF.rare_tokens - ENCRYPTED_START;
+    const dv = new DataView(plain.buffer, plain.byteOffset, plain.length);
+    const out = [];
+    for (let i = 0; i < NUM_RARE_TOKENS; i++) out.push(dv.getBigUint64(at + i * 8, false));
+    return out;
+  }
+
+  setRareTokens(tokens) {
+    if (tokens.length > NUM_RARE_TOKENS) {
+      throw new Error(`the save holds ${NUM_RARE_TOKENS} rare tokens, got ${tokens.length}`);
+    }
+    const plain = this.readSpan();
+    const at = CFG_OFF.rare_tokens - ENCRYPTED_START;
+    const dv = new DataView(plain.buffer, plain.byteOffset, plain.length);
+    for (let i = 0; i < NUM_RARE_TOKENS; i++) {
+      dv.setBigUint64(at + i * 8, i < tokens.length ? tokens[i] : 0n, false);
+    }
     this.writeSpan(plain);
   }
 

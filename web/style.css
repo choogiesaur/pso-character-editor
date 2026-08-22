@@ -1150,3 +1150,14 @@ button.edge-chip:hover, button.edge-chip:focus-visible {
 
 .glossary-name { display: flex; align-items: baseline; gap: 0.45rem; flex-wrap: wrap; }
 .glossary-count { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* "Give [n] of each shown" reads as one instruction, so the quantity sits
+   inside the control rather than beside it. */
+.bulk-give {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  user-select: none;
+}
+.bulk-give select { cursor: pointer; }

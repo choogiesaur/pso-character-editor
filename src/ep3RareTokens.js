@@ -68,3 +68,64 @@ export function trimRareCardsToFit(counts, rankFor, floor = 0) {
   }
   return removed;
 }
+
+// ---------------------------------------------------------------- encoding
+
+// A token packs into 64 bits as:
+//
+//   ???????? PPPPPPPP PPPPVVVV VVVVVVVV VVVVVVVV VVVVVVVV VVVVVVVV VVVVVVVV
+//
+// The top byte is not read by the game's decoder; P is a prime between 1009
+// and 2039; V is a 44-bit value whose remainder modulo P is the card ID. The
+// game recomputes a rare card's count by decoding every token and tallying
+// the IDs, so tokens are what actually decide the count - writing card_counts
+// alone leaves a claim the game will overwrite the next time it recounts.
+export const RARE_TOKEN_PRIME_MIN = 1009;
+export const RARE_TOKEN_PRIME_MAX = 2039;
+
+export const RARE_TOKEN_PRIMES = (() => {
+  const primes = [];
+  for (let n = RARE_TOKEN_PRIME_MIN; n <= RARE_TOKEN_PRIME_MAX; n++) {
+    let prime = n > 1;
+    for (let d = 2; d * d <= n; d++) {
+      if (n % d === 0) { prime = false; break; }
+    }
+    if (prime) primes.push(n);
+  }
+  return primes;
+})();
+
+const V_BITS = 44n;
+const V_MASK = (1n << V_BITS) - 1n;
+
+export function decodeRareToken(value) {
+  if (value === 0n) return null;
+  const prime = Number((value >> V_BITS) & 0xfffn);
+  if (prime < RARE_TOKEN_PRIME_MIN || prime > RARE_TOKEN_PRIME_MAX) return null;
+  return { prime, cardId: Number((value & V_MASK) % BigInt(prime)) };
+}
+
+// `random` returns a float in [0, 1); injectable so tests can be deterministic.
+export function encodeRareToken(cardId, random = Math.random) {
+  const prime = RARE_TOKEN_PRIMES[Math.floor(random() * RARE_TOKEN_PRIMES.length)];
+  const p = BigInt(prime);
+  // V = k*P + cardId, with k chosen so V stays inside 44 bits.
+  const maxK = (V_MASK - BigInt(cardId)) / p;
+  const k = BigInt(Math.floor(random() * Number(maxK)));
+  const v = k * p + BigInt(cardId);
+  const high = BigInt(Math.floor(random() * 256));
+  return (high << 56n) | (BigInt(prime) << V_BITS) | v;
+}
+
+// One token per copy held, for every card the game tracks this way.
+export function buildRareTokens(counts, rankFor, random = Math.random) {
+  const tokens = [];
+  for (let id = 0; id < counts.length; id++) {
+    if (!isTokenBackedRank(rankFor(id))) continue;
+    for (let n = 0; n < counts[id]; n++) {
+      if (tokens.length >= RARE_TOKEN_SLOTS) return tokens;
+      tokens.push(encodeRareToken(id, random));
+    }
+  }
+  return tokens;
+}
