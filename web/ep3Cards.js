@@ -119,7 +119,7 @@ function chipRow(labelText, values, set, onChange, labelFor = (v) => v) {
   return wrap;
 }
 
-export function buildFilterBar({ filters, abilities, costs, onChange, showOwnership = true }) {
+export function buildFilterBar({ filters, abilities, costs, colors = CARD_COLORS, onChange, showOwnership = true }) {
   const bar = el("div", "filter-bar");
 
   const top = el("div", "filter-row");
@@ -177,7 +177,7 @@ export function buildFilterBar({ filters, abilities, costs, onChange, showOwners
   bar.appendChild(chipRow("Rank", RANKS, filters.ranks, onChange));
   bar.appendChild(chipRow("Type", TYPES, filters.types, onChange, typeLabel));
   bar.appendChild(chipRow("Cost", costs, filters.costs, onChange));
-  const colourRow = chipRow("Chains on", CARD_COLORS, filters.colors, onChange);
+  const colourRow = chipRow("Chains on", colors, filters.colors, onChange);
   // Swatch on each chip so the colours are pickable by eye, not by reading.
   for (const chip of colourRow.querySelectorAll(".chip")) {
     const dot = el("span", "chip-swatch");

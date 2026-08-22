@@ -12,6 +12,9 @@ import {
   cardMatches,
   openCardDetail,
   openAbilityGlossary,
+  CARD_COLORS,
+  cardColors,
+  isCollectable,
 } from "./ep3Cards.js";
 import { verifyDeck, deckErrorText, DeckError, shortfallForDecks } from "../src/ep3DeckRules.js";
 import { rareTokenBudget, trimRareCardsToFit, headroomForCard, isTokenBackedRank, RARE_TOKEN_SLOTS } from "../src/ep3RareTokens.js";
@@ -256,6 +259,9 @@ function renderDetails(c) {
 function renderCards(c) {
   const counts = new Uint8Array(c.cardCounts);
   const costs = [...new Set(allCards.map((x) => String(x.cost)))].sort();
+  const collectableColors = CARD_COLORS.filter((colour) =>
+    allCards.some((card) => isCollectable(card) && cardColors(card).includes(colour))
+  );
 
   sectionContentEl.appendChild(el(
     "p",
@@ -273,6 +279,7 @@ function renderCards(c) {
     filters: state.cardFilters,
     abilities: allAbilities,
     costs,
+    colors: collectableColors,
     onChange: rerender,
   }));
 
@@ -353,16 +360,32 @@ function renderCards(c) {
       );
     }
   };
-  const oneEach = el("button", "secondary", "Give 1 of each shown");
-  oneEach.type = "button";
-  oneEach.addEventListener("click", () => applyToVisible((n) => (n > 0 ? n : 1), "Give one copy of every card currently shown?"));
-  const tenEach = el("button", "secondary", "Set shown to 10");
-  tenEach.type = "button";
-  tenEach.addEventListener("click", () => applyToVisible(() => 10, "Set every card currently shown to 10 copies?"));
+  const giveCount = document.createElement("select");
+  for (let n = 1; n <= 10; n++) {
+    const o = document.createElement("option");
+    o.value = String(n);
+    o.textContent = String(n);
+    giveCount.appendChild(o);
+  }
+  giveCount.setAttribute("aria-label", "How many copies to give");
+  const giveEach = el("button", "secondary", "Give of each shown");
+  giveEach.type = "button";
+  const labelGive = () => { giveEach.textContent = `Give ${giveCount.value} of each shown`; };
+  giveCount.addEventListener("change", labelGive);
+  labelGive();
+  // Tops each card up to the chosen number without reducing anything already
+  // above it, which is what "give" means here.
+  giveEach.addEventListener("click", () => {
+    const want = Number(giveCount.value);
+    applyToVisible(
+      (n) => Math.max(n, want),
+      `Give every card currently shown at least ${want} ${want === 1 ? "copy" : "copies"}?`
+    );
+  });
   const zeroEach = el("button", "secondary", "Remove all shown");
   zeroEach.type = "button";
   zeroEach.addEventListener("click", () => applyToVisible(() => 0, "Remove every card currently shown from the collection?"));
-  bulk.append(oneEach, tenEach, zeroEach);
+  bulk.append(giveCount, giveEach, zeroEach);
   sectionContentEl.appendChild(bulk);
 
   // The game verifies every deck against the collection when the save loads,
@@ -676,6 +699,9 @@ function renderDecks(c) {
     filters: state.deckFilters,
     abilities: allAbilities,
     costs: [...new Set(allCards.map((x) => String(x.cost)))].sort(),
+    colors: CARD_COLORS.filter((colour) =>
+      allCards.some((card) => isCollectable(card) && cardColors(card).includes(colour))
+    ),
     onChange: repaintAvail,
     showOwnership: false,
   }));
