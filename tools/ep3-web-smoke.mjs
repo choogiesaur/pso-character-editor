@@ -1,0 +1,239 @@
+// Headless-browser smoke test for web/ep3.html.
+//
+// The Episode III page is pure browser code - module loading, JSON fetches,
+// grid rendering and the card dialog - so `npm test` (which runs in Node
+// against src/) can't reach any of it. This drives the real page in Chromium
+// over CDP instead: it serves the repo, loads the scrubbed fixture pair
+// through the file input, and asserts what actually rendered.
+//
+//   chromium-browser must be on PATH, then:
+//   node tools/ep3-web-smoke.mjs
+//
+// It prints a JSON report; `jsErrors` must be empty and every count must
+// match the expectations noted inline below.
+
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+
+const PORT = 8731, CDP = 9231;
+const server = spawn("python3", ["-m", "http.server", String(PORT)], { stdio: "ignore" });
+const chrome = spawn("chromium-browser", [
+  "--headless=new", `--remote-debugging-port=${CDP}`, "--no-sandbox",
+  "--disable-gpu", "--user-data-dir=/tmp/claude-1000/ep3-smoke-profile", "about:blank",
+], { stdio: "ignore" });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const cleanup = () => { server.kill(); chrome.kill(); };
+process.on("exit", cleanup);
+
+let ws, id = 0;
+const pending = new Map();
+async function connect() {
+  for (let i = 0; i < 60; i++) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json();
+      const page = list.find((t) => t.type === "page");
+      if (page) {
+        ws = new WebSocket(page.webSocketDebuggerUrl);
+        await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+        ws.onmessage = (e) => {
+          const m = JSON.parse(e.data);
+          if (pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+        };
+        return;
+      }
+    } catch {}
+    await sleep(250);
+  }
+  throw new Error("could not attach to chromium");
+}
+const send = (method, params = {}) =>
+  new Promise((res) => { const n = ++id; pending.set(n, res); ws.send(JSON.stringify({ id: n, method, params })); });
+
+async function evaluate(expr) {
+  const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails));
+  return r.result?.result?.value;
+}
+
+// The page is useless if the static server isn't up yet, and the failure looks
+// like a broken app rather than a race, so wait for it explicitly.
+for (let i = 0; ; i++) {
+  try { await fetch(`http://127.0.0.1:${PORT}/web/ep3.html`); break; } catch {
+    if (i > 60) throw new Error(`static server never came up on port ${PORT}`);
+    await sleep(250);
+  }
+}
+
+await connect();
+await send("Runtime.enable");
+await send("Log.enable");
+// Without this the browser serves cached JS/CSS between runs, so the harness
+// happily measures the previous version of the page and reports a fix as
+// still broken (or a regression as still fine).
+await send("Network.enable");
+await send("Network.setCacheDisabled", { cacheDisabled: true });
+await send("Page.enable");
+const errors = [];
+ws.addEventListener("message", (e) => {
+  const m = JSON.parse(e.data);
+  if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.text + " " + (m.params.exceptionDetails.exception?.description ?? ""));
+  const url = m.params?.entry?.url ?? "";
+  // The page ships no favicon, and cardImage() deliberately probes full/ then
+  // falls back to face/ for cards with no large artwork - both 404s are
+  // expected. Anything else failing to load is a real problem.
+  const expected404 = url.endsWith("/favicon.ico") || url.includes("/data/ep3-cards/");
+  if (m.method === "Log.entryAdded" && m.params.entry.level === "error" && !expected404) {
+    errors.push(`${m.params.entry.text} @ ${m.params.entry.url ?? ""}`);
+  }
+});
+await send("Page.navigate", { url: `http://127.0.0.1:${PORT}/web/ep3.html` });
+await sleep(1500);
+
+// Feed the fixture files in through the file input.
+const b64 = (p) => fs.readFileSync(p).toString("base64");
+await evaluate(`
+  (async () => {
+    const mk = (name, b64) => {
+      const bin = atob(b64); const u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      return new File([u], name);
+    };
+    const dt = new DataTransfer();
+    dt.items.add(mk("PSO3_SYSTEM.gci", ${JSON.stringify(b64("test/gc/ep3/ep3-system-fixture.gci"))}));
+    dt.items.add(mk("PSO3_CHARACTER.gci", ${JSON.stringify(b64("test/gc/ep3/ep3-character-fixture.gci"))}));
+    const input = document.getElementById("file-input");
+    input.files = dt.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  })()
+`);
+for (let i = 0; i < 40 && !(await evaluate(`!document.getElementById("editor").hidden`)); i++) await sleep(250);
+
+const out = {};
+out.loaded = await evaluate(`!document.getElementById("editor").hidden`);
+
+// --- card collection: boss section
+await evaluate(`document.querySelector('.vtab[data-section="cards"]').click()`);
+await sleep(900);
+out.mainGridCells = await evaluate(`document.querySelectorAll('.card-grid:not(.boss-section .card-grid) .card-cell').length`);
+out.uncollectableText = await evaluate(`document.querySelector('.boss-section > summary')?.textContent ?? null`);
+out.uncollectableHeads = await evaluate(`[...document.querySelectorAll('.boss-section h4')].filter(h=>!h.hidden).map(h=>h.textContent)`);
+out.bossCells = await evaluate(`document.querySelectorAll('.boss-section .card-cell').length`);
+// The "???" slots are the player's own SC card, not collectable cards.
+out.card071Section = await evaluate(`
+  (() => { const t=document.querySelector('[title*="#71)"]') || [...document.querySelectorAll('.card-tile')].find(e=>/#71\\)/.test(e.title));
+    if (!t) return 'absent'; return t.closest('.boss-section') ? 'uncollectable' : 'main'; })()
+`);
+out.bossHidden = await evaluate(`document.querySelector('.boss-section')?.hidden ?? null`);
+
+// --- open a card with a range grid + stats (Rika's Claw + is card 0x25)
+await evaluate(`document.querySelector('[title*="#656"]').click()`);
+await sleep(700);
+out.modalCount = await evaluate(`document.querySelectorAll('.modal-card').length`);
+out.modalTitle = await evaluate(`document.querySelector('.modal-header .modal-title')?.textContent ?? null`);
+out.rangeCells = await evaluate(`document.querySelectorAll('.modal-card .range-cell').length`);
+out.rangeHit = await evaluate(`document.querySelectorAll('.modal-card .range-cell.hit').length`);
+out.rangeOrigin = await evaluate(`document.querySelectorAll('.modal-card .range-cell.origin').length`);
+
+// The game-style card frame: rank badge, cost pips, edge colours, stat panel.
+out.cardRank = await evaluate(`document.querySelector('.game-card-rank')?.textContent`);
+out.costPipsLit = await evaluate(`document.querySelectorAll('.game-card-cost .gc-pip.lit').length`);
+out.costPipsTotal = await evaluate(`document.querySelectorAll('.game-card-cost .gc-pip').length`);
+out.rightColours = await evaluate(`[...document.querySelectorAll('.game-card-edge.right .edge-chip')].map(e=>e.title.split(': ').pop())`);
+out.leftColours = await evaluate(`[...document.querySelectorAll('.game-card-edge.left .edge-chip')].map(e=>e.title.split(': ').pop())`);
+out.topColours = await evaluate(`[...document.querySelectorAll('.game-card-top .edge-chip')].map(e=>e.title.split(': ').pop())`);
+// All four stat boxes are always drawn; a blank stat shows an empty value.
+out.statBoxes = await evaluate(`[...document.querySelectorAll('.gc-stat')].map(e=>e.querySelector('.gc-stat-key').textContent+'='+e.querySelector('.gc-stat-val').textContent)`);
+out.cardArtLoaded = await evaluate(`(() => { const i = document.querySelector('.game-card-img'); return i && i.complete && i.naturalWidth > 0; })()`);
+
+out.glossaryBesideHeading = await evaluate(`
+  (() => { const h = [...document.querySelectorAll('.modal-card .section-head')].find(e=>e.querySelector('h4')?.textContent==='Abilities');
+    return h ? !!h.querySelector('button') : false; })()
+`);
+// The close button lives in the title bar, so it can't overlap the title or
+// sit on top of the scrolling body's scrollbar.
+out.closeInHeader = await evaluate(`document.querySelector('.modal-close').parentElement.classList.contains('modal-header')`);
+out.closeOverlapsTitle = await evaluate(`
+  (() => { const c = document.querySelector('.modal-close'), h = document.querySelector('.modal-title');
+    if (!c||!h) return null; const a=c.getBoundingClientRect(), b=h.getBoundingClientRect();
+    return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom); })()
+`);
+out.closeClearOfScrollbar = await evaluate(`
+  (() => { const c = document.querySelector('.modal-close').getBoundingClientRect();
+    const b = document.querySelector('.modal-body').getBoundingClientRect();
+    return c.bottom <= b.top + 1; })()
+`);
+out.closeStaysPut = await evaluate(`
+  (() => { const body=document.querySelector('.modal-body'), c=document.querySelector('.modal-close');
+    const before=c.getBoundingClientRect().top; body.scrollTop = body.scrollHeight;
+    const after=c.getBoundingClientRect().top; return Math.abs(after-before) < 1; })()
+`);
+// The x must sit centred in its box despite the theme letter-spacing buttons.
+out.closeGlyphCentred = await evaluate(`
+  (() => { const c=document.querySelector('.modal-close');
+    return getComputedStyle(c).letterSpacing === 'normal' || parseFloat(getComputedStyle(c).letterSpacing) === 0; })()
+`);
+out.abilityDescs = await evaluate(`[...document.querySelectorAll('.modal-card .ability-desc')].map(e=>e.textContent)`);
+
+// Cost and target mode are shown by the pips and the range grid, so the fact
+// list must not repeat them.
+out.factKeys = await evaluate(`[...document.querySelectorAll('.modal-card .card-facts dt')].map(e=>e.textContent)`);
+// The range grid sits over the art rather than in a separate box below it.
+out.rangeIsOverlay = await evaluate(`!!document.querySelector('.game-card-art .range-overlay .range-cell')`);
+out.statValueSize = await evaluate(`getComputedStyle(document.querySelector('.gc-stat-val')).fontSize`);
+
+// Both routes into the viewer - the "View full size" link and clicking the art
+// itself - must open the stitched full-size card and draw it at 1:1. Measured
+// on a deliberately short window, because a viewport-relative height cap used
+// to silently shrink a 512x400 card to 414x323 there.
+await send("Emulation.setDeviceMetricsOverride", { width: 780, height: 437, deviceScaleFactor: 1, mobile: false });
+async function viewerVia(how) {
+  if (how === "button") {
+    await evaluate(`[...document.querySelectorAll('.modal-card .linklike')].find(b=>b.textContent==='View full size').click()`);
+  } else {
+    await evaluate(`document.querySelector('.game-card-img').click()`);
+  }
+  await sleep(800);
+  const r = JSON.parse(await evaluate(`(() => { const i=document.querySelector('.card-full');
+    if (!i) return JSON.stringify({ error: 'viewer did not open' });
+    const b=i.getBoundingClientRect();
+    return JSON.stringify({ src: i.getAttribute('src').split('/').slice(-2).join('/'),
+      natural: i.naturalWidth+'x'+i.naturalHeight,
+      rendered: Math.round(b.width)+'x'+Math.round(b.height),
+      oneToOne: Math.round(b.width)===i.naturalWidth && Math.round(b.height)===i.naturalHeight,
+      caption: document.querySelector('.modal-image .hint')?.textContent }); })()`));
+  await evaluate(`document.querySelectorAll('.modal-close')[document.querySelectorAll('.modal-close').length-1].click()`);
+  await sleep(300);
+  return r;
+}
+out.fullViewerViaButton = await viewerVia("button");
+out.fullViewerViaArtClick = await viewerVia("art");
+
+// Clicking a connection colour asks what else chains on it.
+await evaluate(`document.querySelector('.game-card-edge.right button.edge-chip').click()`);
+await sleep(800);
+out.chainTitle = await evaluate(`[...document.querySelectorAll('.modal-title')].pop()?.textContent ?? null`);
+out.chainHeadings = await evaluate(`[...document.querySelectorAll('.modal-backdrop:last-of-type h4')].map(e=>e.textContent)`);
+out.chainTiles = await evaluate(`document.querySelectorAll('.modal-backdrop:last-of-type .card-grid .card-tile').length`);
+await evaluate(`document.querySelectorAll('.modal-close')[document.querySelectorAll('.modal-close').length-1].click()`);
+await sleep(300);
+await evaluate(`document.querySelectorAll('.modal-close').forEach(b=>b.click())`);
+await sleep(400);
+
+// The same question as a filter across the whole collection.
+out.colourFilterChips = await evaluate(`(() => { const r=[...document.querySelectorAll('.filter-row')].find(e=>e.querySelector('.filter-label')?.textContent==='Chains on'); return r ? [...r.querySelectorAll('.chip')].map(c=>c.textContent) : null; })()`);
+await evaluate(`(() => { const r=[...document.querySelectorAll('.filter-row')].find(e=>e.querySelector('.filter-label')?.textContent==='Chains on'); [...r.querySelectorAll('.chip')].find(c=>c.textContent==='orange').click(); })()`);
+await sleep(700);
+out.afterOrangeFilter = await evaluate(`document.querySelectorAll('.card-grid .card-cell').length`);
+out.summaryAfterFilter = await evaluate(`document.querySelector('.section-content .status')?.textContent ?? null`);
+
+// Cards 146 and 162 use the logo placeholder, so they belong in the boss and
+// unused section rather than looking like broken images in the collection.
+out.card146Section = await evaluate(`
+  (() => { const t=[...document.querySelectorAll('[title*="#146"]')][0];
+    if (!t) return 'absent'; return t.closest('.boss-section') ? 'boss' : 'main'; })()
+`);
+out.jsErrors = errors;
+console.log(JSON.stringify(out, null, 1));
+cleanup();
+process.exit(0);

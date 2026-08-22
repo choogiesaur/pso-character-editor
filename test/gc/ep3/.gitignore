@@ -1,0 +1,6 @@
+# Raw captures copied off a real memory card: these hold the account's real
+# serial number, access key and password, the player's handle, and another
+# player's name and Guild Card number. Only the scrubbed ep3-*-fixture.gci
+# pair (built by tools/scrub-ep3-fixture.mjs) is safe to commit.
+8P-GPSP-PSO3_CHARACTER.gci
+8P-GPSP-PSO3_SYSTEM.gci

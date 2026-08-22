@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PSO Save Editor — Episode III</title>
+<link rel="stylesheet" href="./style.css" />
+<link rel="stylesheet" href="./style-ragol.css" />
+</head>
+<body class="ep3-page">
+<header>
+  <div class="header-actions">
+    <button type="button" id="back-button" class="secondary">← Back to editor</button>
+  </div>
+  <h1>Episode III Card Editor</h1>
+  <p class="subtitle">
+    Edit Phantasy Star Online Episode III: C.A.R.D. Revolution save files &mdash; card collection, decks and battle
+    levels. Entirely in your browser; nothing is uploaded anywhere.
+  </p>
+</header>
+
+<main>
+  <section id="upload-panel" class="panel">
+    <h2>Load save files</h2>
+    <p class="hint">
+      Drop both the <strong>PSO3_SYSTEM</strong> file (unencrypted; supplies the encryption seed) and the
+      <strong>PSO3_CHARACTER</strong> file together. Which file is which is detected from contents, not filename.
+      Episode III saves have no way to recover their own seed, so the system file is required.
+    </p>
+    <p class="hint">
+      Don't have a save file yet? <a href="../docs/getting-gamecube-saves.html" target="_blank" rel="noopener">How to get one off a real GameCube</a>.
+    </p>
+    <div id="drop-zone" class="drop-zone" tabindex="0">
+      <span class="drop-zone-placeholder">Drag Episode III .gci files here, or click to choose</span>
+      <div id="loaded-files-list" class="loaded-files"></div>
+      <input type="file" id="file-input" multiple hidden />
+    </div>
+    <p id="load-status" class="status"></p>
+    <p id="load-error" class="error"></p>
+    <button type="button" id="clear-files-button" class="secondary">Clear loaded files</button>
+  </section>
+
+  <section id="editor" class="editor" hidden>
+    <div id="char-tabs" class="char-tabs"></div>
+    <div class="editor-body">
+      <nav id="section-tabs" class="vertical-tabs">
+        <button class="vtab active" data-section="details">Details</button>
+        <button class="vtab" data-section="cards">Card collection</button>
+        <button class="vtab" data-section="decks">Decks</button>
+        <button type="button" id="glossary-button" class="secondary vtab-action">Ability glossary</button>
+      </nav>
+      <div id="section-content" class="section-content"></div>
+    </div>
+    <button id="download-button">Download edited .gci</button>
+  </section>
+</main>
+
+<script type="module" src="./ep3.js"></script>
+</body>
+</html>

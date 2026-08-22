@@ -60,8 +60,20 @@ dump tooling - see Usage below. Bank, `symbolChats`, and `shortcutsHex`
 don't have dedicated editor UI, so they're only reachable through the JSON
 dump (`bin/dump-dc-character.js`); there's no raw hex editing in the web UI.
 
-Episode III GC character files, GC Guild Card files, and PSOBB are not
-supported (different structs / different cipher).
+**Episode III: C.A.R.D. Revolution: card collection, decks and battle levels.**
+`PSO3_CHARACTER` uses the same outer GameCube save cipher as Episodes I & II,
+but a completely different character struct (`src/ep3Character.js`, ported from
+newserv's `PSOGCEp3CharacterFile` and `Episode3::PlayerConfig`). The card
+collection carries a second layer of obfuscation on top of the save
+encryption - a byte-wise XOR against an LCG keystream, one of several
+anti-memory-editing measures in that game - which `applyTrivialCipher` undoes
+and reapplies, refreshing the game's own (buggy, faithfully reproduced) count
+checksums on write. Editing happens on its own page (`web/ep3.html`); the
+Ep3 character's own stats/inventory aren't decoded, only the card-game side.
+See `docs/ep3-card-images.md` for where the card artwork lives on the disc.
+
+GC Guild Card files and PSOBB are not supported (different structs /
+different cipher).
 
 ## Running it
 
@@ -271,6 +283,17 @@ either platform (item data, mag stats, level/experience, item search) stay
 directly under `test/`; `npm test` (`node --test`) relies on Node's own
 recursive test-file discovery, so nothing needs to enumerate the
 subdirectories explicitly.
+
+`npm test` runs in Node against `src/`, so it can't reach the browser-only
+Episode III page. That has its own headless-browser smoke test, which serves
+the repo, loads the scrubbed Ep3 fixture pair through the real file input and
+asserts what rendered:
+
+```sh
+node tools/ep3-web-smoke.mjs   # needs chromium-browser on PATH
+```
+
+It prints a JSON report; `jsErrors` must be empty.
 
 ## Layout
 

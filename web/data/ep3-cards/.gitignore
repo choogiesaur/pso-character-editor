@@ -1,0 +1,11 @@
+# Episode III card artwork extracted from a game disc.
+#
+# This is copyrighted Sega content and must never be committed - the same
+# reason the disc images and BIOS dumps were kept out of this repository.
+# Regenerate it locally from your own copy of the game:
+#
+#   dolphin-tool extract -i "PSO Episode III.rvz" -s cardtex_full.afs -o ./out
+#   python3 tools/ep3-extract-card-images.py out/files/cardtex_full.afs web/data/ep3-cards/
+#
+# See docs/ep3-card-images.md.
+*.png
