@@ -282,13 +282,17 @@ function renderCards(c) {
     if (rebuild) { renderSection(); return; }
     paint();
   };
-  sectionContentEl.appendChild(buildFilterBar({
+  // Rank/Type/Cost/Chains-on, Order and the bulk actions are all rows of the
+  // same filter bar, so they share its spacing rather than the last two
+  // sitting outside it with no gap between them at all.
+  const filterBar = buildFilterBar({
     filters: state.cardFilters,
     abilities: allAbilities,
     costs,
     colors: collectableColors,
     onChange: rerender,
-  }));
+  });
+  sectionContentEl.appendChild(filterBar);
 
   const summary = el("p", "status");
 
@@ -308,7 +312,7 @@ function renderCards(c) {
   }
   sortSelect.addEventListener("change", () => { state.cardSort = sortSelect.value; paint(); });
   sortRow.appendChild(sortSelect);
-  sectionContentEl.appendChild(sortRow);
+  filterBar.appendChild(sortRow);
 
   // The game groups the collection by card type - every sword item together,
   // every cane together - which is why plain card-number order reads as
@@ -409,7 +413,7 @@ function renderCards(c) {
   zeroEach.type = "button";
   zeroEach.addEventListener("click", () => applyToVisible(() => 0, "Remove every card currently shown from the collection?"));
   bulk.append(giveEach, zeroEach);
-  sectionContentEl.appendChild(bulk);
+  filterBar.appendChild(bulk);
 
   // The game verifies every deck against the collection when the save loads,
   // and deletes any deck that fails - so lowering a count here can destroy a

@@ -122,6 +122,14 @@ def parse(src):
 
         current = None
         buf = []
+        # This card's own exact wording for each ability it carries, keyed by
+        # the resolved tag name. Different cards genuinely say different
+        # things under the same ability name - not just typos, but different
+        # numbers: "Fixed Damage" inflicts 6 on one card and 1 on another,
+        # "Freeze" triggers on a 6+ roll here and a 3+ roll there. Collapsing
+        # to whichever wording is most common (which the glossary still does,
+        # for browsing) would silently hand every other card the wrong number.
+        own_descriptions = {}
 
         # A card's text describes that card's own abilities, so a heading is
         # resolved against this card's tags rather than against every name in
@@ -154,7 +162,9 @@ def parse(src):
             if current and buf:
                 desc = strip_codes(" ".join(x.strip() for x in buf if x.strip()))
                 if len(desc) > 3:
-                    ability_descriptions.setdefault(resolve(current), Counter())[desc] += 1
+                    resolved = resolve(current)
+                    ability_descriptions.setdefault(resolved, Counter())[desc] += 1
+                    own_descriptions[resolved] = desc
             current, buf = None, []
 
         for ln in text_lines:
@@ -199,6 +209,16 @@ def parse(src):
             elif current:
                 buf.append(ln)
         flush()
+
+        # Attach each ability's exact wording as it reads on this card, not
+        # the glossary's collapsed guess. An ability the game never gives this
+        # particular card any text for (a restriction like "SC only", or a
+        # summary-only mention) is left without one; the UI falls back to the
+        # glossary entry, which is the same "no text anywhere" case either way.
+        for tag in tags:
+            desc = own_descriptions.get(tag["name"])
+            if desc:
+                tag["description"] = desc
 
         # Line 0 is the card name and line 1 is a separator rule the game
         # draws ("-----------sing" and similar - dashes with a stray suffix),
@@ -292,6 +312,13 @@ def parse(src):
     # ability links always resolve. Some never get prose in-game - they're
     # restrictions like "SC only" or "No Tech" that say all they need to in
     # the name - and those come through with an empty description.
+    # Some abilities carry a genuinely different number or threshold on each
+    # card - "Fixed Damage" inflicts 6 on one card and 1 on another, "Freeze"
+    # triggers on a 6+ roll here and a 3+ roll there - not a wording variant of
+    # the same fact. The glossary can only show one representative text, so it
+    # says so rather than presenting one card's number as the ability's own.
+    varies = {nm for nm, counter in ability_descriptions.items() if len(counter) > 1}
+
     glossary = [
         {
             "name": nm,
@@ -301,6 +328,7 @@ def parse(src):
             # rendering when they don't.
             "description": (ability_descriptions[nm].most_common(1)[0][0]
                             if nm in ability_descriptions else ""),
+            "variesByCard": nm in varies,
         }
         for nm, kind in sorted(ability_kinds.items())
         if canonical.get(normalise(nm)) == nm

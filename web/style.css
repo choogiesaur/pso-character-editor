@@ -637,8 +637,8 @@ dialog.item-dialog h2 {
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 999px;
-  padding: 0.12rem 0.55rem;
-  font-size: 0.76rem;
+  padding: 0.16rem 0.6rem;
+  font-size: 0.88rem;
   cursor: pointer;
 }
 .chip.on {
@@ -898,6 +898,19 @@ dialog.item-dialog h2 {
   margin-left: 0.4rem;
   color: var(--muted);
 }
+.tag-varies {
+  font-size: 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  padding: 0 0.4rem;
+  margin-left: 0.4rem;
+  color: var(--accent);
+}
+/* Each card's own wording for a varying ability, shown under its tile in the
+   "which cards have this" overlay so the actual per-card number is visible
+   rather than only the glossary's single representative text. */
+.ability-card-cell { display: flex; flex-direction: column; gap: 0.3rem; }
+.ability-card-own-text { margin: 0; font-size: 0.75rem; color: var(--muted); }
 .linklike {
   background: none;
   border: none;
@@ -1022,9 +1035,13 @@ button.edge-chip:hover, button.edge-chip:focus-visible {
   border-radius: 3px;
   padding: 3px;
 }
+.range-overlay .range-grid {
+  /* Same footprint as before, tighter gap traded for bigger cells so a solid
+     block of hits reads as solid instead of a row of separated dots. */
+  --range-cell: 0.56rem;
+  --range-gap: 1px;
+}
 .range-overlay .range-cell {
-  width: 0.5rem;
-  height: 0.5rem;
   border-color: rgba(159, 191, 164, 0.45);
 }
 .game-card-top { display: flex; gap: 3px; }
@@ -1066,16 +1083,21 @@ button.edge-chip:hover, button.edge-chip:focus-visible {
   justify-content: flex-end;
 }
 
-.range-box { display: flex; flex-direction: column; gap: 0.25rem; }
-.range-label { font-size: 0.65rem; letter-spacing: 0.06em; color: var(--muted); text-transform: uppercase; }
+/* Cell size and gap are one CSS variable each, shared by the grid's own
+   track width and by every cell's box size, so they can't drift apart the way
+   they did when the two were set independently: a cell smaller than its track
+   left dead space at the end of every row, which is what read as gaps in a
+   supposedly solid block. */
 .range-grid {
+  --range-cell: 0.9rem;
+  --range-gap: 2px;
   display: grid;
-  grid-template-columns: repeat(5, 0.9rem);
-  gap: 2px;
+  grid-template-columns: repeat(var(--range-cols, 5), var(--range-cell));
+  gap: var(--range-gap);
 }
 .range-cell {
-  width: 0.9rem;
-  height: 0.9rem;
+  width: var(--range-cell);
+  height: var(--range-cell);
   border: 1px solid var(--border);
   border-radius: 2px;
 }

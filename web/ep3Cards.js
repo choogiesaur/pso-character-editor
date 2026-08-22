@@ -324,8 +324,17 @@ export function openAbilityGlossary(abilitiesByName, focusName, { allCards, onOp
           head.appendChild(document.createTextNode(a.name));
         }
         if (a.kind === "restriction") head.appendChild(el("span", "tag-restriction", "restriction"));
+        if (a.variesByCard) head.appendChild(el("span", "tag-varies", "varies by card"));
         item.appendChild(head);
         item.appendChild(el("p", "glossary-desc", a.description || "No description in the game's own card text."));
+        if (a.variesByCard) {
+          item.appendChild(el(
+            "p",
+            "hint",
+            "The exact number or condition differs from card to card \u2014 this is one example. Open the cards " +
+              "below to see each one's own wording."
+          ));
+        }
         list.appendChild(item);
       }
       if (!list.childElementCount) list.appendChild(el("p", "hint", "No abilities match."));
@@ -355,7 +364,11 @@ function rangeGrid(range) {
   const last = trimEdges ? width - 2 : width - 1;
 
   const wrap = el("div", "range-grid");
-  wrap.style.gridTemplateColumns = `repeat(${last - first + 1}, 0.9rem)`;
+  // The column count is the only thing that varies per card; cell size and
+  // gap are CSS's job (they differ between the overlay and any other use),
+  // driven by the same --range-cell variable the cells size themselves from
+  // so the two can never drift out of sync again.
+  wrap.style.setProperty("--range-cols", last - first + 1);
   wrap.setAttribute("role", "img");
   wrap.setAttribute("aria-label", "Attack range grid");
   for (const row of range) {
@@ -501,12 +514,24 @@ export function openAbilityCards(ability, allCards, onOpenCard) {
   const matches = allCards.filter(
     (c) => isCollectable(c) && (c.abilities ?? []).some((a) => names.has(a.name))
   );
+  // Each card's own wording, if the game gives this ability different text
+  // (or a different number) from one card to the next.
+  const ownText = (c) => c.abilities?.find((a) => names.has(a.name))?.description;
+
   openDialog((body) => {
     body.appendChild(el(
       "p",
       "ability-desc",
       ability.description || "The game gives this no description of its own."
     ));
+    if (ability.variesByCard) {
+      body.appendChild(el(
+        "p",
+        "hint",
+        "The number or condition differs from card to card, so each one below shows its own wording rather than " +
+          "the text above."
+      ));
+    }
     if (!matches.length) {
       body.appendChild(el("p", "hint", "No collectable card carries this ability."));
       return;
@@ -514,7 +539,11 @@ export function openAbilityCards(ability, allCards, onOpenCard) {
     body.appendChild(el("h4", null, `${matches.length} ${matches.length === 1 ? "card" : "cards"}`));
     const grid = el("div", "card-grid");
     for (const c of matches) {
-      grid.appendChild(cardTile(c, { countText: "", onClick: onOpenCard ? () => onOpenCard(c) : undefined }));
+      const cell = el("div", "ability-card-cell");
+      cell.appendChild(cardTile(c, { countText: "", onClick: onOpenCard ? () => onOpenCard(c) : undefined }));
+      const text = ownText(c);
+      if (ability.variesByCard && text) cell.appendChild(el("p", "ability-card-own-text", text));
+      grid.appendChild(cell);
     }
     body.appendChild(grid);
   }, { title: ability.name });
@@ -606,7 +635,16 @@ export function openCardDetail(card, abilitiesByName, context = {}) {
         }));
         item.appendChild(nameBtn);
         if (a.kind === "restriction") item.appendChild(el("span", "tag-restriction", "restriction"));
-        item.appendChild(el("p", "ability-desc", entry?.description || "No description in the game's own card text."));
+        // Some abilities carry a different number on every card that has them
+        // - "Fixed Damage" inflicts 6 on one card and 1 on another - so this
+        // card's own wording is shown in preference to the glossary's single
+        // representative text, which is only a stand-in for abilities this
+        // card gives no text of its own (e.g. a restriction like "SC only").
+        item.appendChild(el(
+          "p",
+          "ability-desc",
+          a.description || entry?.description || "No description in the game's own card text."
+        ));
         list.appendChild(item);
       }
       right.appendChild(list);

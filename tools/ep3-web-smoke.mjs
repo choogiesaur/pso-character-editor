@@ -363,6 +363,33 @@ await evaluate(`document.querySelector('.deck-warning button')?.click()`);
 await sleep(1500);
 out.deckWarningAfterTopUp = await evaluate(`document.querySelector('.deck-warning').hidden`);
 
+// ---- per-card ability text: some abilities carry a different number on
+// every card (Fixed Damage inflicts 6 on one card, 1 on another), so the
+// glossary's single representative text must not paper over that in a card's
+// own detail view or in the "which cards have this" browser.
+await evaluate(`document.querySelectorAll('.modal-close').forEach(b=>b.click())`);
+await sleep(300);
+await evaluate(`document.querySelector('.vtab[data-section="cards"]').click()`);
+await sleep(900);
+await evaluate(`document.querySelector('[title*="#521)"]').click()`);
+await sleep(700);
+out.fixedDamageOwnText = await evaluate(`[...document.querySelectorAll('.modal-card .ability-desc')].map(e=>e.textContent).find(t=>/inflicts 1 damage/.test(t)) ?? null`);
+await evaluate(`document.querySelector('.modal-close').click()`);
+await sleep(300);
+await evaluate(`document.querySelector('[title*="#157)"]').click()`);
+await sleep(700);
+out.fixedDamageOwnText157 = await evaluate(`[...document.querySelectorAll('.modal-card .ability-desc')].map(e=>e.textContent).find(t=>/Fixed Damage|inflicts 6 damage/.test(t)) ?? [...document.querySelectorAll('.modal-card .ability-name')].find(b=>b.textContent==='Fixed Damage') ? [...document.querySelectorAll('.modal-card .ability-item')].find(it=>it.querySelector('.ability-name')?.textContent==='Fixed Damage')?.querySelector('.ability-desc')?.textContent : null`);
+// Clicking the ability's name in the card detail opens the glossary, focused
+// on that entry; clicking the entry's own name there is what opens the
+// "which cards have this" browser.
+await evaluate(`[...document.querySelectorAll('.modal-card .ability-name')].find(b=>b.textContent==='Fixed Damage')?.click()`);
+await sleep(800);
+out.glossaryVariesBadge = await evaluate(`!![...document.querySelectorAll('.modal-backdrop')].pop()?.querySelector('.tag-varies')`);
+await evaluate(`[...[...document.querySelectorAll('.modal-backdrop')].pop().querySelectorAll('.glossary-name .linklike')].find(b=>b.textContent==='Fixed Damage')?.click()`);
+await sleep(900);
+out.abilityCardsVariesNote = await evaluate(`!![...document.querySelectorAll('.modal-backdrop')].pop()?.querySelectorAll('.hint')?.length && [...[...document.querySelectorAll('.modal-backdrop')].pop().querySelectorAll('.hint')].some(e=>/differs from card to card/.test(e.textContent))`);
+out.abilityCardsOwnTexts = await evaluate(`[...[...document.querySelectorAll('.modal-backdrop')].pop().querySelectorAll('.ability-card-own-text')].map(e=>e.textContent)`);
+
 out.jsErrors = errors;
 console.log(JSON.stringify(out, null, 1));
 cleanup();
