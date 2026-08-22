@@ -405,6 +405,25 @@ await evaluate(`(() => { const s=document.querySelector('.modal .filter-search')
 await sleep(500);
 out.atSwapEntries = await evaluate(`[...document.querySelectorAll('.glossary-name')].map(e=>e.textContent)`);
 
+// ---- the ability filter must be alias-aware, the same as the glossary ----
+// "A/T Swap Perm" and "A/T Swap Perm." are one merged ability; Relmitos is
+// tagged with the "." spelling, so filtering by the canonical name has to
+// still find it rather than matching only the literal string on each card.
+await evaluate(`document.querySelectorAll('.modal-close').forEach(b=>b.click())`);
+await sleep(300);
+await evaluate(`document.querySelector('.vtab[data-section="cards"]').click()`);
+await sleep(1000);
+await evaluate(`(() => {
+  const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.textContent === 'A/T Swap Perm'));
+  s.value = [...s.options].find(o => o.textContent === 'A/T Swap Perm').value;
+  s.dispatchEvent(new Event('change', { bubbles: true }));
+})()`);
+await sleep(900);
+out.abilityFilterFindsAliasedCard = await evaluate(`
+  [...document.querySelectorAll(".card-grid:not(.boss-section .card-grid) .card-tile-name")].some(e => e.textContent === "Relmitos")
+`);
+out.abilityFilterMainGridCount = await evaluate(`document.querySelectorAll(".card-grid:not(.boss-section .card-grid) .card-cell").length`);
+
 out.jsErrors = errors;
 console.log(JSON.stringify(out, null, 1));
 cleanup();

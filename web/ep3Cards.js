@@ -77,7 +77,21 @@ export function cardColors(card) {
 // ---------------------------------------------------------------- filtering
 
 export function makeFilterState() {
-  return { search: "", ranks: new Set(), types: new Set(), costs: new Set(), colors: new Set(), ability: "", owned: "all" };
+  return {
+    search: "",
+    ranks: new Set(),
+    types: new Set(),
+    costs: new Set(),
+    colors: new Set(),
+    ability: "",
+    // A card is tagged with the game's own raw spelling, which isn't always
+    // the ability's canonical glossary name - "A/T Swap Perm." on one card
+    // where every other card that has it says "A/T Swap Perm". Matching only
+    // `ability` against a card's tag would miss that card entirely, so the
+    // filter also carries every spelling the selected ability answers to.
+    abilityNames: null,
+    owned: "all",
+  };
 }
 
 export function cardMatches(card, count, f) {
@@ -89,7 +103,10 @@ export function cardMatches(card, count, f) {
   // A colour filter asks "what can chain on this colour", so it matches the
   // colour on any edge rather than one particular side.
   if (f.colors.size && !cardColors(card).some((c) => f.colors.has(c))) return false;
-  if (f.ability && !(card.abilities ?? []).some((a) => a.name === f.ability)) return false;
+  if (f.ability) {
+    const names = f.abilityNames ?? new Set([f.ability]);
+    if (!(card.abilities ?? []).some((a) => names.has(a.name))) return false;
+  }
   if (f.search) {
     const q = f.search.toLowerCase();
     const hay = `${card.id} ${card.name} ${(card.abilities ?? []).map((a) => a.name).join(" ")}`.toLowerCase();
@@ -149,6 +166,7 @@ export function buildFilterBar({ filters, abilities, costs, colors = CARD_COLORS
   anyOpt.value = "";
   anyOpt.textContent = "Any ability";
   abilitySel.appendChild(anyOpt);
+  const abilityNameSets = new Map(abilities.map((a) => [a.name, new Set([a.name, ...(a.aliases ?? [])])]));
   for (const a of abilities) {
     const o = document.createElement("option");
     o.value = a.name;
@@ -156,7 +174,11 @@ export function buildFilterBar({ filters, abilities, costs, colors = CARD_COLORS
     if (filters.ability === a.name) o.selected = true;
     abilitySel.appendChild(o);
   }
-  abilitySel.addEventListener("change", () => { filters.ability = abilitySel.value; onChange(); });
+  abilitySel.addEventListener("change", () => {
+    filters.ability = abilitySel.value;
+    filters.abilityNames = abilityNameSets.get(abilitySel.value) ?? null;
+    onChange();
+  });
   top.appendChild(abilitySel);
 
   const clear = el("button", "secondary", "Clear filters");
@@ -168,6 +190,7 @@ export function buildFilterBar({ filters, abilities, costs, colors = CARD_COLORS
     filters.costs.clear();
     filters.colors.clear();
     filters.ability = "";
+    filters.abilityNames = null;
     filters.owned = "all";
     onChange(true);
   });
