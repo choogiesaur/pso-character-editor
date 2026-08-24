@@ -383,13 +383,10 @@ export function openAbilityGlossary(abilitiesByName, focusName, { allCards, onOp
         // picked first, unlabelled, is indistinguishable from a fact about
         // the ability itself. Only the cards below carry any card's real
         // number, each attributed to the card it actually belongs to.
-        item.appendChild(el(
-          "p",
-          "glossary-desc",
-          a.variesByCard
-            ? "The exact number or condition is different on every card that has this ability \u2014 open it to see each one's own wording."
-            : a.description || "No description in the game's own card text."
-        ));
+        const desc = a.variesByCard
+          ? "The exact number or condition is different on every card that has this ability \u2014 open it to see each one's own wording."
+          : a.description || "";
+        if (desc) item.appendChild(el("p", "glossary-desc", desc));
         list.appendChild(item);
       }
       if (!list.childElementCount) list.appendChild(el("p", "hint", "No abilities match."));
@@ -574,14 +571,11 @@ export function openAbilityCards(ability, allCards, onOpenCard) {
   const ownText = (c) => c.abilities?.find((a) => names.has(a.name))?.description;
 
   openDialog((body) => {
-    body.appendChild(el(
-      "p",
-      "ability-desc",
-      ability.variesByCard
-        ? "The exact number or condition is different on every card that has this ability. Each one below shows " +
-          "its own wording rather than a single description that could only be right for some of them."
-        : ability.description || "The game gives this no description of its own."
-    ));
+    const desc = ability.variesByCard
+      ? "The exact number or condition is different on every card that has this ability. Each one below shows " +
+        "its own wording rather than a single description that could only be right for some of them."
+      : ability.description || "";
+    if (desc) body.appendChild(el("p", "ability-desc", desc));
     if (!matches.length) {
       body.appendChild(el("p", "hint", "No collectable card carries this ability."));
       return;
@@ -694,11 +688,10 @@ export function openCardDetail(card, abilitiesByName, context = {}) {
         // ability, so it is only a safe fallback when the ability doesn't
         // vary - otherwise it would present that other card's number as if
         // it belonged to this one.
-        item.appendChild(el(
-          "p",
-          "ability-desc",
-          a.description || (!entry?.variesByCard && entry?.description) || "No description in the game's own card text."
-        ));
+        // A restriction that says everything in its name ("Tech OK", "SC
+        // only") gets no line here rather than a paragraph stating that fact.
+        const desc = a.description || (!entry?.variesByCard && entry?.description) || "";
+        if (desc) item.appendChild(el("p", "ability-desc", desc));
         list.appendChild(item);
       }
       right.appendChild(list);

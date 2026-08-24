@@ -981,7 +981,7 @@ dialog.item-dialog h2 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.game-card-cost { display: flex; gap: 4px; padding: 0 2px; }
+.game-card-cost { display: flex; justify-content: flex-end; gap: 4px; padding: 0 2px; }
 .gc-pip {
   width: 0.8rem;
   height: 0.8rem;

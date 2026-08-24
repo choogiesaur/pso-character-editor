@@ -31,15 +31,20 @@ function rangeGridFull(range) {
   return wrap;
 }
 
+// Everything from here down counts and shows only cards a player can
+// actually obtain. A boss/unused card being "the one example of multiple
+// targets in this shape" is misleading the same way it would be as an
+// example tile, so the breakdown, the click-through dialog, and the example
+// tiles all draw from the same usable subset - the number clicked always
+// matches the number of tiles that open.
 function hitsBreakdown(cards) {
   const counts = new Map();
-  for (const c of cards) counts.set(c.hits ?? "none", (counts.get(c.hits ?? "none") ?? 0) + 1);
+  for (const c of cards.filter(isCollectable)) counts.set(c.hits ?? "none", (counts.get(c.hits ?? "none") ?? 0) + 1);
   return counts;
 }
 
 function hitsSummary(cards) {
   const counts = hitsBreakdown(cards);
-  const total = cards.length;
   const parts = [];
   for (const key of HITS_ORDER) {
     const n = counts.get(key);
@@ -47,21 +52,15 @@ function hitsSummary(cards) {
   }
   const none = counts.get("none");
   if (none) parts.push({ key: "none", label: "No attack (equipment/buff)", count: none });
-  return { parts, total };
+  const usableTotal = cards.filter(isCollectable).length;
+  return { parts, total: cards.length, usableTotal };
 }
 
-// "Multiple targets: 16" opens the 16 cards it's counting - every one of
-// them, not just the ones a player can obtain, because the number has to
-// match what was clicked. Cards nobody can actually collect are marked
-// rather than hidden, the same way the main collection page handles them.
 function openHitsCards(label, cards) {
   openDialog((body) => {
     const grid = el("div", "card-grid");
     for (const c of [...cards].sort((a, b) => a.id - b.id)) {
-      grid.appendChild(cardTile(c, {
-        countText: "",
-        badge: isCollectable(c) ? undefined : "N/A",
-      }));
+      grid.appendChild(cardTile(c, { countText: "" }));
     }
     body.appendChild(grid);
   }, { title: label, subtitle: `${cards.length} ${cards.length === 1 ? "card" : "cards"}` });
@@ -71,7 +70,7 @@ function hitsLine(groupCards, parts) {
   const p = el("p", "hint range-group-hits");
   parts.forEach((part, i) => {
     if (i > 0) p.appendChild(document.createTextNode(" · "));
-    const matching = groupCards.filter((c) => (c.hits ?? "none") === part.key);
+    const matching = groupCards.filter((c) => isCollectable(c) && (c.hits ?? "none") === part.key);
     const btn = el("button", "linklike", `${part.label}: ${part.count}`);
     btn.type = "button";
     btn.addEventListener("click", () => openHitsCards(part.label, matching));
@@ -121,8 +120,13 @@ function renderGroup(range, cards) {
   head.appendChild(rangeGridFull(range));
 
   const info = el("div", "range-group-info");
-  const { parts, total } = hitsSummary(cards);
-  info.appendChild(el("p", "range-group-count", `${total} ${total === 1 ? "card uses" : "cards use"} this shape`));
+  const { parts, total, usableTotal } = hitsSummary(cards);
+  const headline = `${usableTotal} usable ${usableTotal === 1 ? "card uses" : "cards use"} this shape`;
+  info.appendChild(el(
+    "p",
+    "range-group-count",
+    total > usableTotal ? `${headline} (${total - usableTotal} more exist but can't be collected)` : headline
+  ));
   info.appendChild(hitsLine(cards, parts));
   head.appendChild(info);
   group.appendChild(head);
@@ -140,12 +144,13 @@ function renderNoRangeGroup(cards) {
   head.appendChild(placeholder);
 
   const info = el("div", "range-group-info");
-  const { parts, total } = hitsSummary(cards);
+  const { parts, total, usableTotal } = hitsSummary(cards);
+  const headline = `${usableTotal} usable ${usableTotal === 1 ? "card attacks" : "cards attack"} ` +
+    `(or affect${usableTotal === 1 ? "s" : ""} the field) without a range grid at all`;
   info.appendChild(el(
     "p",
     "range-group-count",
-    `${total} ${total === 1 ? "card attacks" : "cards attack"} (or affect${total === 1 ? "s" : ""} the field) ` +
-      "without a range grid at all"
+    total > usableTotal ? `${headline} (${total - usableTotal} more exist but can't be collected)` : headline
   ));
   info.appendChild(hitsLine(cards, parts));
   info.appendChild(el(
