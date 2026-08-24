@@ -669,12 +669,14 @@ const DECK_CLASS_META = {
   DARK_CREATURE: { label: "Dark", color: "#9db3d6" },
 };
 
-// A segment's own label lives inside it, but a small slice can't fit "Weapon
-// 18 (60%)" - it degrades to a shorter form, then just the count, then
-// nothing (the title attribute still carries the full detail on hover).
+// A segment's own label lives inside it, but a small slice can't fit
+// "Weapon · 18 cards" - it degrades to a shorter "Action: 19" form, then
+// just the count, then nothing (the title attribute still carries the full
+// detail, percentage included, on hover). Same dot/colon split as the cost
+// bar below, so the two read as one convention rather than two.
 function segmentLabel(name, n, pct) {
-  if (pct >= 16) return `${name} ${n} (${pct.toFixed(0)}%)`;
-  if (pct >= 8) return `${name} ${n}`;
+  if (pct >= 16) return `${name} · ${n} ${n === 1 ? "card" : "cards"}`;
+  if (pct >= 8) return `${name}: ${n}`;
   if (pct >= 4) return String(n);
   return "";
 }
