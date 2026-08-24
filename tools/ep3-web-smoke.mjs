@@ -480,8 +480,17 @@ out.targetingRowOnDecks = await evaluate(
 
 // ---- deck management: composition bars, add/remove ----------------------
 out.deckStatsPanelPresent = await evaluate(`!!document.querySelector('.deck-stats')`);
-out.deckCompBarSegments = await evaluate(`document.querySelectorAll('.deck-stats .comp-seg').length`);
-out.deckCostHistCols = await evaluate(`document.querySelectorAll('.cost-hist-col').length`);
+out.deckCompBarSegments = await evaluate(`document.querySelectorAll('.comp-bars .comp-seg').length`);
+out.deckCostBarSegments = await evaluate(`document.querySelectorAll('.cost-bar .comp-seg').length`);
+// The type bar's segments must appear in a fixed order (weapon, action,
+// assist, creature), not sorted by count, so the bar reads the same way
+// deck to deck.
+out.deckTypeBarOrder = await evaluate(`(() => {
+  const seen = [...document.querySelectorAll('.comp-bar-type .comp-seg')].map(s => s.title.split(':')[0]);
+  const order = ['Weapon', 'Action', 'Assist', 'Creature'];
+  const expected = order.filter(l => seen.includes(l));
+  return JSON.stringify(seen) === JSON.stringify(expected);
+})()`);
 out.deckScCardHasNoRemoveButton = await evaluate(
   `!document.querySelector('.deck-grid .card-cell')?.querySelector('.card-tile-action')`
 );

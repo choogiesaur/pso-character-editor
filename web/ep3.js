@@ -628,76 +628,123 @@ function renderCards(c) {
 // Type/sub-type labels and colors for the deck composition bars. The SC card
 // (deck slot 0) is never part of these - it's fixed and excluded from the
 // 30-card limit, so it isn't "composition" in the sense being measured here.
+//
+// Fixed left-to-right order (weapon, action, assist, creature) rather than
+// sorting by count, so the bar reads the same way deck to deck; the two bars
+// share it (sub-types grouped under their parent type) so the type bar and
+// the sub-type bar directly below it line up as one shape.
+const DECK_TYPE_ORDER = ["ITEM", "ACTION", "ASSIST", "CREATURE"];
 const DECK_TYPE_META = {
-  ITEM: { label: "Weapon", color: "#4a7fd6" },
-  ASSIST: { label: "Assist", color: "#3fa845" },
-  CREATURE: { label: "Creature", color: "#cf3030" },
-  ACTION: { label: "Action", color: "#e0a82a" },
+  ITEM: { label: "Weapon", color: "#5fa86b" },
+  ACTION: { label: "Action", color: "#dd9a8e" },
+  ASSIST: { label: "Assist", color: "#dcc84f" },
+  CREATURE: { label: "Creature", color: "#6f8fbf" },
 };
+const DECK_CLASS_BY_TYPE = {
+  ITEM: ["SWORD_ITEM", "GUN_ITEM", "CANE_ITEM", "MAG_ITEM", "GUARD_ITEM"],
+  ACTION: ["ATTACK_ACTION", "DEFENSE_ACTION", "BOSS_ATTACK_ACTION", "CONNECT_ONLY_ATTACK_ACTION", "TECH", "PHOTON_BLAST"],
+  ASSIST: ["ASSIST"],
+  CREATURE: ["A_BEAST_CREATURE", "MACHINE_CREATURE", "NATIVE_CREATURE", "DARK_CREATURE"],
+};
+const DECK_CLASS_ORDER = DECK_TYPE_ORDER.flatMap((t) => DECK_CLASS_BY_TYPE[t]);
+// Each sub-type is a shade of its parent type's colour - darkest to lightest
+// within a type, so the sub-type bar reads as "the same colour, broken down"
+// rather than an unrelated palette.
 const DECK_CLASS_META = {
-  SWORD_ITEM: { label: "Sword", color: "#4a7fd6" },
-  GUN_ITEM: { label: "Gun", color: "#2fa0d8" },
-  CANE_ITEM: { label: "Cane", color: "#7a5fd6" },
-  MAG_ITEM: { label: "Mag", color: "#d68a4a" },
-  GUARD_ITEM: { label: "Shield", color: "#8a8f96" },
-  ASSIST: { label: "Assist", color: "#3fa845" },
-  A_BEAST_CREATURE: { label: "A.Beast", color: "#cf3030" },
-  MACHINE_CREATURE: { label: "Machine", color: "#8a3f3f" },
-  NATIVE_CREATURE: { label: "Native", color: "#d65f5f" },
-  DARK_CREATURE: { label: "Dark", color: "#6b1f1f" },
-  ATTACK_ACTION: { label: "Attack", color: "#e0a82a" },
-  DEFENSE_ACTION: { label: "Defense", color: "#e0c22a" },
-  BOSS_ATTACK_ACTION: { label: "Boss Attack", color: "#c76e1e" },
-  CONNECT_ONLY_ATTACK_ACTION: { label: "Connect-only", color: "#c7911e" },
-  TECH: { label: "Tech", color: "#d0a63f" },
-  PHOTON_BLAST: { label: "Photon Blast", color: "#e0522a" },
+  SWORD_ITEM: { label: "Sword", color: "#2f6b3d" },
+  GUN_ITEM: { label: "Gun", color: "#458f52" },
+  CANE_ITEM: { label: "Cane", color: "#5fa86b" },
+  MAG_ITEM: { label: "Mag", color: "#84c28d" },
+  GUARD_ITEM: { label: "Shield", color: "#b2ddb6" },
+  ATTACK_ACTION: { label: "Attack", color: "#a85f50" },
+  DEFENSE_ACTION: { label: "Defense", color: "#c2776a" },
+  BOSS_ATTACK_ACTION: { label: "Boss Attack", color: "#dd9a8e" },
+  CONNECT_ONLY_ATTACK_ACTION: { label: "Connect-only", color: "#e8b6ac" },
+  TECH: { label: "Tech", color: "#f0cec6" },
+  PHOTON_BLAST: { label: "Photon Blast", color: "#8e4034" },
+  ASSIST: { label: "Assist", color: "#dcc84f" },
+  A_BEAST_CREATURE: { label: "A.Beast", color: "#3d5580" },
+  MACHINE_CREATURE: { label: "Machine", color: "#4f6f9f" },
+  NATIVE_CREATURE: { label: "Native", color: "#6f8fbf" },
+  DARK_CREATURE: { label: "Dark", color: "#9db3d6" },
 };
 
-function compositionBar(counts, meta, total) {
-  const wrap = el("div", "comp-bar-wrap");
-  const bar = el("div", "comp-bar");
-  const legend = el("div", "comp-legend");
-  const entries = [...counts.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
-  for (const [key, n] of entries) {
-    const m = meta[key] ?? { label: key ?? "Unknown", color: "#888" };
-    const pct = total ? (n / total) * 100 : 0;
-    const seg = el("div", "comp-seg");
-    seg.style.width = `${pct}%`;
-    seg.style.background = m.color;
-    seg.title = `${m.label}: ${n} (${pct.toFixed(0)}%)`;
-    bar.appendChild(seg);
-    const item = el("span", "comp-legend-item");
-    const swatch = el("span", "comp-swatch");
-    swatch.style.background = m.color;
-    item.appendChild(swatch);
-    item.appendChild(document.createTextNode(`${m.label}: ${n} (${pct.toFixed(0)}%)`));
-    legend.appendChild(item);
+// A segment's own label lives inside it, but a small slice can't fit "Weapon
+// 18 (60%)" - it degrades to a shorter form, then just the count, then
+// nothing (the title attribute still carries the full detail on hover).
+function segmentLabel(name, n, pct) {
+  if (pct >= 16) return `${name} ${n} (${pct.toFixed(0)}%)`;
+  if (pct >= 8) return `${name} ${n}`;
+  if (pct >= 4) return String(n);
+  return "";
+}
+
+function compSeg(n, meta, total) {
+  const pct = total ? (n / total) * 100 : 0;
+  const seg = el("div", "comp-seg");
+  seg.style.width = `${pct}%`;
+  seg.style.background = meta.color;
+  seg.title = `${meta.label}: ${n} (${pct.toFixed(0)}%)`;
+  const text = segmentLabel(meta.label, n, pct);
+  if (text) seg.appendChild(el("span", "comp-seg-label", text));
+  return seg;
+}
+
+// The type bar and the sub-type bar directly below it, drawn with no gap so
+// they read as one connected shape - both are scaled to the same total and
+// walked in the same type-then-subtype order, so a type's segment always
+// sits directly above its own sub-type segments.
+function deckCompositionBars(typeCounts, classCounts, total) {
+  const wrap = el("div", "comp-bars");
+  const typeBar = el("div", "comp-bar comp-bar-type");
+  for (const key of DECK_TYPE_ORDER) {
+    const n = typeCounts.get(key) ?? 0;
+    if (n > 0) typeBar.appendChild(compSeg(n, DECK_TYPE_META[key], total));
   }
-  wrap.append(bar, legend);
+  const classBar = el("div", "comp-bar comp-bar-class");
+  for (const key of DECK_CLASS_ORDER) {
+    const n = classCounts.get(key) ?? 0;
+    if (n > 0) classBar.appendChild(compSeg(n, DECK_CLASS_META[key], total));
+  }
+  wrap.append(typeBar, classBar);
   return wrap;
 }
 
-function costStats(body) {
-  const wrap = el("div", "cost-stats");
-  const costs = body.map((card) => card?.cost ?? 0);
+// A sequential blue scale rather than a categorical palette - cost is a
+// number, not a kind of card, so the bar should read as a gradient (cheap to
+// expensive) rather than implying costs are unrelated categories.
+function costColor(index, count) {
+  const t = count <= 1 ? 0 : index / (count - 1);
+  return `hsl(213, 50%, ${78 - t * 40}%)`;
+}
+
+function costBar(bodyCards) {
+  const wrap = el("div", "cost-block");
+  const costs = bodyCards.map((card) => card?.cost ?? 0);
   const avg = costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : 0;
   wrap.appendChild(el("p", "hint", `Average cost: ${avg.toFixed(2)} across ${costs.length} cards`));
   const hist = new Map();
   for (const cost of costs) hist.set(cost, (hist.get(cost) ?? 0) + 1);
-  const maxCount = Math.max(1, ...hist.values());
-  const row = el("div", "cost-hist");
-  for (const cost of [...hist.keys()].sort((a, b) => a - b)) {
+  const sortedCosts = [...hist.keys()].sort((a, b) => a - b);
+  const bar = el("div", "comp-bar cost-bar");
+  sortedCosts.forEach((cost, i) => {
     const n = hist.get(cost);
-    const col = el("div", "cost-hist-col");
-    const barEl = el("div", "cost-hist-bar");
-    barEl.style.height = `${(n / maxCount) * 100}%`;
-    barEl.title = `Cost ${cost}: ${n} ${n === 1 ? "card" : "cards"}`;
-    col.appendChild(barEl);
-    col.appendChild(el("span", "cost-hist-count", String(n)));
-    col.appendChild(el("span", "cost-hist-label", String(cost)));
-    row.appendChild(col);
-  }
-  wrap.appendChild(row);
+    const pct = costs.length ? (n / costs.length) * 100 : 0;
+    const seg = el("div", "comp-seg");
+    seg.style.width = `${pct}%`;
+    seg.style.background = costColor(i, sortedCosts.length);
+    seg.title = `Cost ${cost}: ${n} ${n === 1 ? "card" : "cards"} (${pct.toFixed(0)}%)`;
+    // Spelling out "Cost"/"cards" rather than showing two bare numbers is the
+    // point here - which number is the price and which is the card count
+    // shouldn't depend on remembering which one came first.
+    let text = "";
+    if (pct >= 18) text = `Cost ${cost} · ${n} ${n === 1 ? "card" : "cards"}`;
+    else if (pct >= 9) text = `Cost ${cost}: ${n}`;
+    else if (pct >= 4) text = String(n);
+    if (text) seg.appendChild(el("span", "comp-seg-label", text));
+    bar.appendChild(seg);
+  });
+  wrap.appendChild(bar);
   return wrap;
 }
 
@@ -710,10 +757,9 @@ function deckStatsPanel(bodyCards) {
     classCounts.set(card.class, (classCounts.get(card.class) ?? 0) + 1);
   }
   panel.appendChild(el("p", "deck-stats-label", "Card types"));
-  panel.appendChild(compositionBar(typeCounts, DECK_TYPE_META, bodyCards.length));
-  panel.appendChild(el("p", "deck-stats-label", "Sub-types"));
-  panel.appendChild(compositionBar(classCounts, DECK_CLASS_META, bodyCards.length));
-  panel.appendChild(costStats(bodyCards));
+  panel.appendChild(deckCompositionBars(typeCounts, classCounts, bodyCards.length));
+  panel.appendChild(el("p", "deck-stats-label", "Card cost"));
+  panel.appendChild(costBar(bodyCards));
   return panel;
 }
 
