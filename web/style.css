@@ -843,11 +843,11 @@ dialog.item-dialog h2 {
 }
 .comp-bars, .cost-bar {
   border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--border);
+  border: 1px solid black;
+  background: black;
 }
 .comp-bar-type { border-radius: 6px 6px 0 0; }
-.comp-bar-class { border-radius: 0 0 6px 6px; border-top: 1px solid var(--hover-bg); }
+.comp-bar-class { border-radius: 0 0 6px 6px; }
 .cost-bar { border-radius: 6px; }
 .comp-seg {
   height: 100%;
@@ -862,7 +862,7 @@ dialog.item-dialog h2 {
    not between every sub-type (Sword | Mag are both still Weapon) - JS
    marks the last sub-type segment of each type with .comp-seg-type-end. */
 .comp-bar-type .comp-seg:not(:last-child),
-.comp-bar-class .comp-seg.comp-seg-type-end:not(:last-child) { border-right: 2px solid #000; }
+.comp-bar-class .comp-seg.comp-seg-type-end:not(:last-child) { border-right: 1px solid #000; }
 .comp-seg-label {
   padding: 0 4px;
   font-size: 0.7rem;
@@ -879,6 +879,14 @@ dialog.item-dialog h2 {
 /* Deck body cards (not the fixed SC slot) are drag-reorderable. */
 .deck-grid .card-cell[draggable="true"] { cursor: grab; }
 .deck-grid .card-cell.dragging { opacity: 0.4; }
+/* Marks where the dragged card will land if dropped now - an empty slot
+   rather than a highlighted existing card, so it reads as "a gap opens
+   here" instead of "this card is the target". */
+.drag-placeholder {
+  border: 2px dashed var(--accent);
+  border-radius: 8px;
+  background: var(--hover-bg);
+}
 
 /* ---------------- dialogs ---------------- */
 

@@ -525,6 +525,54 @@ for (let i = 0; i < 20; i++) {
 out.deckCountAfterSecondAdd = await evaluate(`document.querySelectorAll('.deck-grid .card-cell').length`);
 out.deckSecondAddIncreasedCount = out.deckCountAfterSecondAdd === out.deckCountAfterRemove + 1;
 
+// ---- drag-and-drop reorder placeholder -----------------------------------
+// A synthetic DragEvent sequence, same technique the file-drop simulation
+// above already relies on - a headless run has no real pointer to drag with.
+out.dragPlaceholderAppears = await evaluate(`(() => {
+  const cells = [...document.querySelectorAll('.deck-grid .card-cell[draggable="true"]')];
+  if (cells.length < 3) return 'not-enough-cells';
+  const from = cells[0], to = cells[2];
+  const dt = new DataTransfer();
+  from.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+  const rect = to.getBoundingClientRect();
+  to.dispatchEvent(new DragEvent('dragover', {
+    bubbles: true, dataTransfer: dt, clientX: rect.right - 2, clientY: rect.top + rect.height / 2,
+  }));
+  const present = !!document.querySelector('.drag-placeholder');
+  from.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+  return present;
+})()`);
+out.dragPlaceholderGoneAfterDragend = await evaluate(`!document.querySelector('.drag-placeholder')`);
+
+const namesBeforeDrag = await evaluate(
+  `[...document.querySelectorAll('.deck-grid .card-cell[draggable="true"] .card-tile-name')].map(e => e.textContent)`
+);
+await evaluate(`(() => {
+  const cells = [...document.querySelectorAll('.deck-grid .card-cell[draggable="true"]')];
+  const from = cells[0], to = cells[2];
+  const dt = new DataTransfer();
+  from.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+  const rect = to.getBoundingClientRect();
+  const coords = { clientX: rect.right - 2, clientY: rect.top + rect.height / 2 };
+  to.dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: dt, ...coords }));
+  to.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: dt, ...coords }));
+  from.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+})()`);
+for (let i = 0; i < 20; i++) {
+  const n = await evaluate(`document.querySelectorAll('.deck-grid .card-cell[draggable="true"]').length`);
+  if (n === namesBeforeDrag.length) break;
+  await sleep(150);
+}
+await sleep(300);
+const namesAfterDrag = await evaluate(
+  `[...document.querySelectorAll('.deck-grid .card-cell[draggable="true"]')].map(e => e.querySelector('.card-tile-name').textContent)`
+);
+// Card 1 dropped just after (what was) card 3: card 2 and 3 each shift left
+// one slot, and card 1 lands where card 4 used to be.
+out.dragReorderedCorrectly = namesAfterDrag[0] === namesBeforeDrag[1]
+  && namesAfterDrag[1] === namesBeforeDrag[2]
+  && namesAfterDrag[2] === namesBeforeDrag[0];
+
 // ---- the range reference page -------------------------------------------
 // Separate load (it doesn't hold a save's state), so run it in its own tab
 // rather than trying to navigate the already-loaded editor away from itself.

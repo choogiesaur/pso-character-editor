@@ -866,6 +866,13 @@ function renderDecks(c) {
       "can't be reordered or removed here. Drag the other cards to reorder them; Remove takes a card out."
   ));
   const deckGrid = el("div", "card-grid deck-grid");
+  // A single reusable placeholder that follows the pointer during a drag,
+  // landing wherever the card would actually go if dropped there - dragover
+  // and drop are handled on the grid itself (not per-cell) so the placeholder
+  // can sit between any two cells, not just on top of one.
+  const dragPlaceholder = el("div", "card-cell drag-placeholder");
+  let dragFromIdx = null;
+
   ids.forEach((id, idx) => {
     const card = cardsById.get(id);
     if (!card) {
@@ -896,27 +903,57 @@ function renderDecks(c) {
     if (idx > 0) {
       cell.draggable = true;
       cell.addEventListener("dragstart", (e) => {
+        dragFromIdx = idx;
+        dragPlaceholder.style.height = `${cell.offsetHeight}px`;
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", String(idx));
         cell.classList.add("dragging");
       });
-      cell.addEventListener("dragend", () => cell.classList.remove("dragging"));
-      cell.addEventListener("dragover", (e) => {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "move";
-      });
-      cell.addEventListener("drop", (e) => {
-        e.preventDefault();
-        const fromIdx = Number(e.dataTransfer.getData("text/plain"));
-        if (!Number.isInteger(fromIdx) || fromIdx === idx || fromIdx === 0) return;
-        const body = ids.slice(1);
-        const [moved] = body.splice(fromIdx - 1, 1);
-        body.splice(idx - 1, 0, moved);
-        tryWriteDeck([ids[0], ...body]);
+      cell.addEventListener("dragend", () => {
+        cell.classList.remove("dragging");
+        dragPlaceholder.remove();
+        dragFromIdx = null;
       });
     }
     deckGrid.appendChild(cell);
   });
+
+  // The SC cell isn't draggable, so hovering it (or empty grid space past
+  // the last card) leaves the placeholder wherever it already sat - it can
+  // never land before slot 0.
+  deckGrid.addEventListener("dragover", (e) => {
+    if (dragFromIdx === null) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const target = e.target.closest(".card-cell");
+    if (!target) { deckGrid.appendChild(dragPlaceholder); return; }
+    if (target === dragPlaceholder || !target.draggable) return;
+    const rect = target.getBoundingClientRect();
+    const before = e.clientX < rect.left + rect.width / 2;
+    deckGrid.insertBefore(dragPlaceholder, before ? target : target.nextSibling);
+  });
+  deckGrid.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const fromIdx = dragFromIdx;
+    const hadPlaceholder = dragPlaceholder.isConnected;
+    let toBodyIdx = 0;
+    if (hadPlaceholder) {
+      for (const child of deckGrid.children) {
+        if (child === dragPlaceholder) break;
+        if (child.draggable) toBodyIdx++;
+      }
+    }
+    dragPlaceholder.remove();
+    if (fromIdx === null || !hadPlaceholder) return;
+    const fromBody = fromIdx - 1;
+    const insertAt = toBodyIdx > fromBody ? toBodyIdx - 1 : toBodyIdx;
+    if (insertAt === fromBody) return;
+    const body = ids.slice(1);
+    const [moved] = body.splice(fromBody, 1);
+    body.splice(insertAt, 0, moved);
+    tryWriteDeck([ids[0], ...body]);
+  });
+
   deckCol.appendChild(deckGrid);
   cols.appendChild(deckCol);
 
