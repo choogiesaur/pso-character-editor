@@ -504,6 +504,38 @@ out.rangesHitsDialogTileCount = await evaluate(
 );
 out.rangesHitsDialogSubtitle = await evaluate(`[...document.querySelectorAll('.modal-subtitle')].pop()?.textContent`);
 
+// ---- HP/AP/TP/MV under every card tile, matching the overlay's own values --
+// The range reference check just above navigated away to ep3-ranges.html, a
+// separate page with no loaded save - the editor's own tabs don't exist
+// there. Navigate back and reload the fixture rather than assume the editor
+// is still where an earlier block left it.
+await send("Page.navigate", { url: `http://127.0.0.1:${PORT}/web/ep3.html` });
+await sleep(1500);
+await evaluate(`
+  (async () => {
+    const mk = (name, b64) => {
+      const bin = atob(b64); const u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      return new File([u], name);
+    };
+    const dt = new DataTransfer();
+    dt.items.add(mk("PSO3_SYSTEM.gci", ${JSON.stringify(b64("test/gc/ep3/ep3-system-fixture.gci"))}));
+    dt.items.add(mk("PSO3_CHARACTER.gci", ${JSON.stringify(b64("test/gc/ep3/ep3-character-fixture.gci"))}));
+    const input = document.getElementById("file-input");
+    input.files = dt.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  })()
+`);
+for (let i = 0; i < 40 && !(await evaluate(`!document.getElementById("editor").hidden`)); i++) await sleep(250);
+await evaluate(`document.querySelector('.vtab[data-section="cards"]').click()`);
+for (let i = 0; i < 40 && !(await evaluate(`!!document.querySelector('.card-cell')`)); i++) await sleep(150);
+await sleep(300);
+out.tileStatsCount = await evaluate(`document.querySelectorAll('.tile-stats').length`);
+out.aliveAqhuTileStats = await evaluate(`(() => {
+  const cell = [...document.querySelectorAll('.card-cell')].find(c => (c.querySelector('.card-tile')?.title ?? '').includes('#656)'));
+  return cell ? [...cell.querySelectorAll('.tile-stat')].map(e => e.textContent) : null;
+})()`);
+
 out.jsErrors = errors;
 console.log(JSON.stringify(out, null, 1));
 cleanup();

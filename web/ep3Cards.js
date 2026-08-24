@@ -275,6 +275,18 @@ export function cardTile(card, { count = 0, owned = true, onClick, badge, countT
   if (countText !== "") {
     tile.appendChild(el("span", "card-tile-count", countText ?? (count > 0 ? `\u00d7${count}` : "0")));
   }
+  // Same four boxes as the card detail overlay's stat panel, scaled down to
+  // fit a grid tile. All four are always drawn - a blank MV box on a card
+  // that can't move is what the game itself shows, not an omission - so a
+  // stat-less tile (a mag, a shield) still gets the row, just empty.
+  const stats = el("div", "tile-stats");
+  for (const [key, value] of [["HP", card.hp], ["AP", card.ap], ["TP", card.tp], ["MV", card.mv]]) {
+    const cell = el("div", "tile-stat");
+    cell.appendChild(el("span", "tile-stat-key", key));
+    cell.appendChild(el("span", "tile-stat-val", value ?? ""));
+    stats.appendChild(cell);
+  }
+  tile.appendChild(stats);
   tile.title = `${card.name} (#${card.id}) — ${card.rank}, cost ${card.cost}`;
   if (onClick) tile.addEventListener("click", () => onClick(card));
   return tile;

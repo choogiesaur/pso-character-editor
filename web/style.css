@@ -750,6 +750,28 @@ dialog.item-dialog h2 {
   min-height: 1.8em;
 }
 .card-tile-count { font-size: 0.72rem; color: var(--muted); }
+
+/* HP/AP/TP/MV under the tile, the same four boxes as the detail overlay's
+   stat panel at a scale that fits a ~132px grid tile. */
+.tile-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+}
+.tile-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 1px 3px;
+  font-size: 0.62rem;
+  line-height: 1.3;
+}
+.tile-stat-key { color: var(--muted); font-weight: 600; }
+.tile-stat-val { font-variant-numeric: tabular-nums; }
+
 .card-cell-controls { display: flex; justify-content: center; align-items: center; gap: 0.35rem; }
 .qty-label { font-size: 0.75rem; color: var(--muted); }
 .count-input { font-size: 0.8rem; padding: 0.15rem 0.3rem; }
@@ -1247,3 +1269,7 @@ button.edge-chip:hover, button.edge-chip:focus-visible {
 .range-example-img { width: 100%; border-radius: 6px; }
 .range-example-name { font-size: 0.78rem; }
 .range-example-hits { font-size: 0.68rem; color: var(--muted); }
+
+#download-button {
+  margin-top: 2em;
+}
