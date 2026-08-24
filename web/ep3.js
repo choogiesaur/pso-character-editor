@@ -646,7 +646,6 @@ const DECK_CLASS_BY_TYPE = {
   ASSIST: ["ASSIST"],
   CREATURE: ["A_BEAST_CREATURE", "MACHINE_CREATURE", "NATIVE_CREATURE", "DARK_CREATURE"],
 };
-const DECK_CLASS_ORDER = DECK_TYPE_ORDER.flatMap((t) => DECK_CLASS_BY_TYPE[t]);
 // Each sub-type is a shade of its parent type's colour - darkest to lightest
 // within a type, so the sub-type bar reads as "the same colour, broken down"
 // rather than an unrelated palette.
@@ -719,10 +718,21 @@ function deckCompositionBars(typeCounts, classCounts, total) {
     const n = typeCounts.get(key) ?? 0;
     if (n > 0) typeBar.appendChild(compSeg(n, DECK_TYPE_META[key], total));
   }
+  // Walked per parent type, not as one flat list, so the last sub-type
+  // segment of each type can be marked - the divider belongs at a type
+  // boundary (Mag | Attack), not between every sub-type (Sword | Mag are
+  // both still Weapon).
   const classBar = el("div", "comp-bar comp-bar-class");
-  for (const key of DECK_CLASS_ORDER) {
-    const n = classCounts.get(key) ?? 0;
-    if (n > 0) classBar.appendChild(compSeg(n, DECK_CLASS_META[key], total));
+  for (const typeKey of DECK_TYPE_ORDER) {
+    let lastSeg = null;
+    for (const classKey of DECK_CLASS_BY_TYPE[typeKey]) {
+      const n = classCounts.get(classKey) ?? 0;
+      if (n > 0) {
+        lastSeg = compSeg(n, DECK_CLASS_META[classKey], total);
+        classBar.appendChild(lastSeg);
+      }
+    }
+    if (lastSeg) lastSeg.classList.add("comp-seg-type-end");
   }
   wrap.append(typeBar, classBar);
   return wrap;
