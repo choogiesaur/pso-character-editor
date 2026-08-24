@@ -649,23 +649,28 @@ const DECK_CLASS_BY_TYPE = {
 // Each sub-type is a shade of its parent type's colour - darkest to lightest
 // within a type, so the sub-type bar reads as "the same colour, broken down"
 // rather than an unrelated palette.
+// None of these may equal their parent type's own colour above - a shade
+// list built by spreading light-to-dark around the type's base colour can
+// land exactly on it as one of the middle stops (Cane/Weapon, Boss Attack/
+// Action and Native/Creature all did, until every value here was re-checked
+// against its parent).
 const DECK_CLASS_META = {
-  SWORD_ITEM: { label: "Sword", color: "#2f6b3d" },
-  GUN_ITEM: { label: "Gun", color: "#458f52" },
-  CANE_ITEM: { label: "Cane", color: "#5fa86b" },
-  MAG_ITEM: { label: "Mag", color: "#84c28d" },
-  GUARD_ITEM: { label: "Shield", color: "#b2ddb6" },
-  ATTACK_ACTION: { label: "Attack", color: "#a85f50" },
-  DEFENSE_ACTION: { label: "Defense", color: "#c2776a" },
-  BOSS_ATTACK_ACTION: { label: "Boss Attack", color: "#dd9a8e" },
-  CONNECT_ONLY_ATTACK_ACTION: { label: "Connect-only", color: "#e8b6ac" },
-  TECH: { label: "Tech", color: "#f0cec6" },
-  PHOTON_BLAST: { label: "Photon Blast", color: "#8e4034" },
+  SWORD_ITEM: { label: "Sword", color: "#2a5c38" },
+  GUN_ITEM: { label: "Gun", color: "#3f7d4f" },
+  CANE_ITEM: { label: "Cane", color: "#6bbf78" },
+  MAG_ITEM: { label: "Mag", color: "#96d29f" },
+  GUARD_ITEM: { label: "Shield", color: "#c3e8c9" },
+  ATTACK_ACTION: { label: "Attack", color: "#9c4f40" },
+  DEFENSE_ACTION: { label: "Defense", color: "#b96a5a" },
+  BOSS_ATTACK_ACTION: { label: "Boss Attack", color: "#d68877" },
+  CONNECT_ONLY_ATTACK_ACTION: { label: "Connect-only", color: "#eab19f" },
+  TECH: { label: "Tech", color: "#f4cec2" },
+  PHOTON_BLAST: { label: "Photon Blast", color: "#7a3226" },
   ASSIST: { label: "Assist", color: "#dcc84f" },
-  A_BEAST_CREATURE: { label: "A.Beast", color: "#3d5580" },
-  MACHINE_CREATURE: { label: "Machine", color: "#4f6f9f" },
-  NATIVE_CREATURE: { label: "Native", color: "#6f8fbf" },
-  DARK_CREATURE: { label: "Dark", color: "#9db3d6" },
+  DARK_CREATURE: { label: "Dark", color: "#2c3c5e" },
+  A_BEAST_CREATURE: { label: "A.Beast", color: "#3f5a86" },
+  MACHINE_CREATURE: { label: "Machine", color: "#5478a8" },
+  NATIVE_CREATURE: { label: "Native", color: "#8fb0d9" },
 };
 
 // A segment's own label lives inside it, but a small slice can't fit
