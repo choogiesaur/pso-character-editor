@@ -670,26 +670,42 @@ const DECK_CLASS_META = {
 };
 
 // A segment's own label lives inside it, but a small slice can't fit
-// "Weapon · 18 cards" - it degrades to a shorter "Action: 19" form, then
-// just the count, then nothing (the title attribute still carries the full
-// detail, percentage included, on hover). Same dot/colon split as the cost
-// bar below, so the two read as one convention rather than two.
-function segmentLabel(name, n, pct) {
-  if (pct >= 16) return `${name} · ${n} ${n === 1 ? "card" : "cards"}`;
-  if (pct >= 8) return `${name}: ${n}`;
-  if (pct >= 4) return String(n);
-  return "";
-}
-
+// "Weapon · 18 cards" - it degrades through shorter forms (dropping the
+// unit word, then the name) down to nothing, the title attribute always
+// carrying the full detail, percentage included, on hover. Which form
+// actually fits depends on the label's own length as well as the segment's
+// width, so this is decided by measuring the real rendered text (see
+// fitSegmentLabels) rather than guessing from a percentage cutoff - a
+// percentage threshold can't tell "Gun" and "Boss Attack" apart.
 function compSeg(n, meta, total) {
   const pct = total ? (n / total) * 100 : 0;
   const seg = el("div", "comp-seg");
   seg.style.width = `${pct}%`;
   seg.style.background = meta.color;
   seg.title = `${meta.label}: ${n} (${pct.toFixed(0)}%)`;
-  const text = segmentLabel(meta.label, n, pct);
-  if (text) seg.appendChild(el("span", "comp-seg-label", text));
+  seg._labelForms = [
+    `${meta.label} · ${n} ${n === 1 ? "card" : "cards"}`,
+    `${meta.label} · ${n}`,
+    String(n),
+  ];
   return seg;
+}
+
+// Runs once the bars are actually in the document (their width isn't known
+// before then): for each segment, tries its label forms longest first and
+// keeps the first one that doesn't overflow, leaving the segment blank if
+// even the bare count doesn't fit.
+function fitSegmentLabels(root) {
+  for (const seg of root.querySelectorAll(".comp-seg")) {
+    const forms = seg._labelForms;
+    if (!forms) continue;
+    for (const form of forms) {
+      const label = el("span", "comp-seg-label", form);
+      seg.appendChild(label);
+      if (label.scrollWidth <= seg.clientWidth) break;
+      seg.removeChild(label);
+    }
+  }
 }
 
 // The type bar and the sub-type bar directly below it, drawn with no gap so
@@ -729,22 +745,13 @@ function costBar(bodyCards) {
   for (const cost of costs) hist.set(cost, (hist.get(cost) ?? 0) + 1);
   const sortedCosts = [...hist.keys()].sort((a, b) => a - b);
   const bar = el("div", "comp-bar cost-bar");
+  // Spelling out "Cost N"/"cards" rather than showing two bare numbers is
+  // the point here - which value is the price and which is the card count
+  // shouldn't depend on remembering which one came first.
   sortedCosts.forEach((cost, i) => {
     const n = hist.get(cost);
-    const pct = costs.length ? (n / costs.length) * 100 : 0;
-    const seg = el("div", "comp-seg");
-    seg.style.width = `${pct}%`;
-    seg.style.background = costColor(i, sortedCosts.length);
-    seg.title = `Cost ${cost}: ${n} ${n === 1 ? "card" : "cards"} (${pct.toFixed(0)}%)`;
-    // Spelling out "Cost"/"cards" rather than showing two bare numbers is the
-    // point here - which number is the price and which is the card count
-    // shouldn't depend on remembering which one came first.
-    let text = "";
-    if (pct >= 18) text = `Cost ${cost} · ${n} ${n === 1 ? "card" : "cards"}`;
-    else if (pct >= 9) text = `Cost ${cost}: ${n}`;
-    else if (pct >= 4) text = String(n);
-    if (text) seg.appendChild(el("span", "comp-seg-label", text));
-    bar.appendChild(seg);
+    const meta = { label: `Cost ${cost}`, color: costColor(i, sortedCosts.length) };
+    bar.appendChild(compSeg(n, meta, costs.length));
   });
   wrap.appendChild(bar);
   return wrap;
@@ -951,6 +958,9 @@ function renderDecks(c) {
   cols.appendChild(availCol);
 
   sectionContentEl.appendChild(cols);
+  // The bars' segments only have a real pixel width once they're in the
+  // document, so label-fitting runs here rather than while building them.
+  fitSegmentLabels(cols);
   repaintAvail();
 }
 

@@ -855,8 +855,10 @@ dialog.item-dialog h2 {
   overflow: hidden;
 }
 /* A hard line between e.g. weapon and action - the colours already tell
-   them apart, but a boundary reads faster than a colour change alone. */
-.comp-bar-type .comp-seg:not(:last-child) { border-right: 2px solid #000; }
+   them apart, but a boundary reads faster than a colour change alone. Same
+   treatment on the sub-type bar directly beneath it. */
+.comp-bar-type .comp-seg:not(:last-child),
+.comp-bar-class .comp-seg:not(:last-child) { border-right: 2px solid #000; }
 .comp-seg-label {
   padding: 0 4px;
   font-size: 0.7rem;
