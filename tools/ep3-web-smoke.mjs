@@ -472,11 +472,48 @@ out.blockFilterOnlyDefenseAction = await evaluate(`(async () => {
   const names = [...document.querySelectorAll('.card-grid:not(.boss-section .card-grid) .card-tile-name')].map(e => e.textContent);
   return names.length > 0 && names.every(n => byName.get(n)?.class === 'DEFENSE_ACTION');
 })()`);
+// Grant a class-restricted weapon (search narrows the existing bulk "Give"
+// action to just this card) so the SC-equip check below has something to
+// actually reject - the fixture's own decks only own what those decks
+// already use, which may not include a job-restricted card otherwise.
+// Clear filters first: the earlier Targeting/"Block (defense)" chip is
+// still on from the block-filter check above and would leave the search
+// matching nothing (a rifle isn't a block card).
+await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent === 'Clear filters')?.click()`);
+await sleep(300);
+await evaluate(`(() => {
+  const s = document.querySelector('.filter-search');
+  s.value = 'Rifle';
+  s.dispatchEvent(new Event('input', { bubbles: true }));
+})()`);
+await sleep(400);
+await evaluate(`document.querySelector('.bulk-give')?.click()`);
+await sleep(600);
+await evaluate(`(() => {
+  const s = document.querySelector('.filter-search');
+  s.value = '';
+  s.dispatchEvent(new Event('input', { bubbles: true }));
+})()`);
+await sleep(300);
+
 await evaluate(`document.querySelector('.vtab[data-section="decks"]').click()`);
 await sleep(1200);
 out.targetingRowOnDecks = await evaluate(
   `[...document.querySelectorAll('.filter-row')].some(r => r.querySelector('.filter-label')?.textContent === 'Targeting')`
 );
+
+// ---- SC equip restriction: a Ranger-only rifle must not be addable to a
+// Hunter-class SC's deck ("Boss" deck's SC, Sil'fer, is HU_SC).
+const rifleCountBeforeReject = await evaluate(`document.querySelectorAll('.deck-grid .card-cell').length`);
+out.rifleTileFoundInAvail = await evaluate(
+  `!!document.querySelector('.avail-grid .card-tile[title^="Rifle ("]')`
+);
+await evaluate(`document.querySelector('.avail-grid .card-tile[title^="Rifle ("] .card-tile-action')?.click()`);
+await sleep(500);
+// Meaningful only if the tile was actually there to click - otherwise an
+// unclicked Add button would trivially leave the count unchanged too.
+out.rifleRejectedForHunterSc = out.rifleTileFoundInAvail &&
+  await evaluate(`document.querySelectorAll('.deck-grid .card-cell').length`) === rifleCountBeforeReject;
 
 // ---- deck management: composition bars, add/remove ----------------------
 out.deckStatsPanelPresent = await evaluate(`!!document.querySelector('.deck-stats')`);

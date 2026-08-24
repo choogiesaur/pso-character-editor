@@ -15,6 +15,8 @@ import {
   CARD_COLORS,
   cardColors,
   isCollectable,
+  cardEquipRestriction,
+  scCanEquip,
 } from "./ep3Cards.js";
 import { verifyDeck, deckErrorText, DeckError, shortfallForDecks, DECK_VERIFY_SLOTS } from "../src/ep3DeckRules.js";
 import {
@@ -850,6 +852,25 @@ function renderDecks(c) {
     renderSection();
   };
 
+  // Some ITEM cards are further restricted to specific SC characters (job,
+  // gender and/or race - e.g. a rifle usable only by a Ranger-class SC).
+  // The game enforces this in its own deck editor rather than as a
+  // server-side deck check, so it's kept separate from verifyDeck above:
+  // it only ever gates adding a card, never blocks removing or reordering
+  // an existing one (which could otherwise strand an already-illegal card
+  // from before this check existed).
+  const scCard = definitionFor(ids[0]);
+  const tryAddCard = (card) => {
+    if (!scCanEquip(card, scCard)) {
+      const rule = cardEquipRestriction(card);
+      alert(
+        `${card.name} can only be equipped by ${rule.text}, and ${scCard?.name ?? "this deck's SC"} doesn't qualify.`
+      );
+      return;
+    }
+    tryWriteDeck([...ids, card.id]);
+  };
+
   // Two columns: the selected deck in the middle of the page, the character's
   // available cards down the right - the page's own left nav is the third.
   const cols = el("div", "deck-columns");
@@ -985,7 +1006,7 @@ function renderDecks(c) {
         count: counts[card.id],
         owned: true,
         actionLabel: "Add",
-        onAction: () => tryWriteDeck([...ids, card.id]),
+        onAction: () => tryAddCard(card),
         onClick: () => openCardDetail(card, abilitiesByName, {
           allCards,
           onOpenCard: (other) => openCardDetail(other, abilitiesByName, { allCards }),

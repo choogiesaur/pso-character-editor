@@ -88,6 +88,102 @@ export function cardTargeting(card) {
   return null;
 }
 
+// ------------------------------------------------------------ SC equip rules
+
+// The original game's 12 character classes - job, gender and race. A closed,
+// unchanging set (this is Ep1&2's own class roster), so it's a plain lookup
+// rather than something to parse rules out of.
+const SC_CLASS_CODES = {
+  HUmar: { job: "HU", gender: "male", race: "human" },
+  HUnewearl: { job: "HU", gender: "female", race: "newman" },
+  HUcast: { job: "HU", gender: "male", race: "android" },
+  HUcaseal: { job: "HU", gender: "female", race: "android" },
+  RAmar: { job: "RA", gender: "male", race: "human" },
+  RAmarl: { job: "RA", gender: "female", race: "human" },
+  RAcast: { job: "RA", gender: "male", race: "android" },
+  RAcaseal: { job: "RA", gender: "female", race: "android" },
+  FOmar: { job: "FO", gender: "male", race: "human" },
+  FOmarl: { job: "FO", gender: "female", race: "human" },
+  FOnewm: { job: "FO", gender: "male", race: "newman" },
+  FOnewearl: { job: "FO", gender: "female", race: "newman" },
+};
+
+// An SC card's own flavour text is "<side letter> <ClassCode> <Job> <Race>",
+// e.g. "H HUmar Hunter Human" - the class code is the reliable part to key
+// off (one of the 12 above), rather than trusting the spelling of the job/
+// race words written out after it for a human reader.
+export function scClassInfo(card) {
+  const code = card?.flavour?.split(" ")[1];
+  return code ? SC_CLASS_CODES[code] ?? null : null;
+}
+
+// card.usability marks who a card's *effect* can target (SC/NOT_SC/FC/
+// SAME_TEAM...) for Action/Assist cards, and separately - only ever on ITEM
+// cards - which characters can equip it at all (job/gender/race). Only the
+// second kind matters for deck legality; the rest govern who can be played
+// on/by whom once the card is already in play, not whether it belongs in
+// the deck. Every value actually appearing in the card table is covered
+// here, hand-written rather than parsed - the table is small, finite and
+// won't grow (the Ep3 card list is fixed), and a couple of entries don't
+// even follow the same naming pattern as the rest (see the last one).
+const SC_EQUIP_RULES = {
+  HU_CLASS_SC: { text: "Hunter-class characters", test: (sc) => sc.job === "HU" },
+  RA_CLASS_SC: { text: "Ranger-class characters", test: (sc) => sc.job === "RA" },
+  FO_CLASS_SC: { text: "Force-class characters", test: (sc) => sc.job === "FO" },
+  HU_OR_RA_CLASS_SC: { text: "Hunter or Ranger-class characters", test: (sc) => sc.job === "HU" || sc.job === "RA" },
+  HU_OR_FO_CLASS_SC: { text: "Hunter or Force-class characters", test: (sc) => sc.job === "HU" || sc.job === "FO" },
+  RA_OR_FO_CLASS_SC: { text: "Ranger or Force-class characters", test: (sc) => sc.job === "RA" || sc.job === "FO" },
+  HUNTER_ANDROID_SC: { text: "Android characters", test: (sc) => sc.race === "android" },
+  HUNTER_NON_ANDROID_SC: { text: "Non-android characters", test: (sc) => sc.race !== "android" },
+  HUNTER_FEMALE_SC: { text: "Female characters", test: (sc) => sc.gender === "female" },
+  HUNTER_HUMAN_FEMALE_SC: { text: "Human female characters", test: (sc) => sc.race === "human" && sc.gender === "female" },
+  HUNTER_HUNEWEARL_CLASS_SC: {
+    text: "HUnewearl characters",
+    test: (sc) => sc.job === "HU" && sc.race === "newman" && sc.gender === "female",
+  },
+  HUNTER_HU_CLASS_ANDROID_SC: { text: "Hunter-class android characters", test: (sc) => sc.job === "HU" && sc.race === "android" },
+  HUNTER_HU_CLASS_MALE_SC: { text: "Hunter-class male characters", test: (sc) => sc.job === "HU" && sc.gender === "male" },
+  HUNTER_FO_CLASS_FEMALE_SC: { text: "Force-class female characters", test: (sc) => sc.job === "FO" && sc.gender === "female" },
+  HUNTER_HU_OR_RA_CLASS_HUMAN_SC: {
+    text: "Hunter or Ranger-class human characters",
+    test: (sc) => (sc.job === "HU" || sc.job === "RA") && sc.race === "human",
+  },
+  HUNTER_NON_RA_CLASS_HUMAN_SC: { text: "Non-Ranger human characters", test: (sc) => sc.job !== "RA" && sc.race === "human" },
+  HUNTER_NON_RA_CLASS_NON_NEWMAN_SC: {
+    text: "Non-Ranger, non-newman characters",
+    test: (sc) => sc.job !== "RA" && sc.race !== "newman",
+  },
+  HUNTER_RA_CLASS_ANDROID_SC: { text: "Ranger-class android characters", test: (sc) => sc.job === "RA" && sc.race === "android" },
+  HUNTER_RA_CLASS_FEMALE_SC: { text: "Ranger-class female characters", test: (sc) => sc.job === "RA" && sc.gender === "female" },
+  HUNTER_RA_CLASS_MALE_SC: { text: "Ranger-class male characters", test: (sc) => sc.job === "RA" && sc.gender === "male" },
+  HUNTER_RA_OR_FO_CLASS_FEMALE_SC: {
+    text: "Ranger or Force-class female characters",
+    test: (sc) => (sc.job === "RA" || sc.job === "FO") && sc.gender === "female",
+  },
+  // Doesn't follow the "_CLASS_" naming the others use, but the same shape:
+  // job, race and gender conditions ANDed together (not Force, not newman,
+  // male - i.e. a male Hunter or Ranger, human or android).
+  HUNTER_NON_NEWMAN_NON_FORCE_MALE_SC: {
+    text: "Non-newman, non-Force male characters",
+    test: (sc) => sc.race !== "newman" && sc.job !== "FO" && sc.gender === "male",
+  },
+};
+
+export function cardEquipRestriction(card) {
+  return SC_EQUIP_RULES[card.usability] ?? null;
+}
+
+// Whether the deck's own SC character can equip this card, per the card's
+// own usability field - true for anything with no equip restriction (the
+// vast majority of cards) or when the SC's class can't be determined (an
+// unrecognized/placeholder SC shouldn't block on missing data).
+export function scCanEquip(card, scCard) {
+  const rule = cardEquipRestriction(card);
+  if (!rule) return true;
+  const sc = scClassInfo(scCard);
+  return !sc || rule.test(sc);
+}
+
 // The nine connection colours, in the order the card table lists them. Cards
 // link where an edge colour matches, so these are gameplay data, not styling.
 export const CARD_COLORS = ["blue", "red", "yellow", "orange", "purple", "green", "brown", "gray", "white"];
