@@ -16,7 +16,7 @@ import {
   cardColors,
   isCollectable,
 } from "./ep3Cards.js";
-import { verifyDeck, deckErrorText, DeckError, shortfallForDecks } from "../src/ep3DeckRules.js";
+import { verifyDeck, deckErrorText, DeckError, shortfallForDecks, DECK_VERIFY_SLOTS } from "../src/ep3DeckRules.js";
 import {
   rareTokenBudget,
   trimRareCardsToFit,
@@ -625,6 +625,98 @@ function renderCards(c) {
 
 // ---------- decks ----------
 
+// Type/sub-type labels and colors for the deck composition bars. The SC card
+// (deck slot 0) is never part of these - it's fixed and excluded from the
+// 30-card limit, so it isn't "composition" in the sense being measured here.
+const DECK_TYPE_META = {
+  ITEM: { label: "Weapon", color: "#4a7fd6" },
+  ASSIST: { label: "Assist", color: "#3fa845" },
+  CREATURE: { label: "Creature", color: "#cf3030" },
+  ACTION: { label: "Action", color: "#e0a82a" },
+};
+const DECK_CLASS_META = {
+  SWORD_ITEM: { label: "Sword", color: "#4a7fd6" },
+  GUN_ITEM: { label: "Gun", color: "#2fa0d8" },
+  CANE_ITEM: { label: "Cane", color: "#7a5fd6" },
+  MAG_ITEM: { label: "Mag", color: "#d68a4a" },
+  GUARD_ITEM: { label: "Shield", color: "#8a8f96" },
+  ASSIST: { label: "Assist", color: "#3fa845" },
+  A_BEAST_CREATURE: { label: "A.Beast", color: "#cf3030" },
+  MACHINE_CREATURE: { label: "Machine", color: "#8a3f3f" },
+  NATIVE_CREATURE: { label: "Native", color: "#d65f5f" },
+  DARK_CREATURE: { label: "Dark", color: "#6b1f1f" },
+  ATTACK_ACTION: { label: "Attack", color: "#e0a82a" },
+  DEFENSE_ACTION: { label: "Defense", color: "#e0c22a" },
+  BOSS_ATTACK_ACTION: { label: "Boss Attack", color: "#c76e1e" },
+  CONNECT_ONLY_ATTACK_ACTION: { label: "Connect-only", color: "#c7911e" },
+  TECH: { label: "Tech", color: "#d0a63f" },
+  PHOTON_BLAST: { label: "Photon Blast", color: "#e0522a" },
+};
+
+function compositionBar(counts, meta, total) {
+  const wrap = el("div", "comp-bar-wrap");
+  const bar = el("div", "comp-bar");
+  const legend = el("div", "comp-legend");
+  const entries = [...counts.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  for (const [key, n] of entries) {
+    const m = meta[key] ?? { label: key ?? "Unknown", color: "#888" };
+    const pct = total ? (n / total) * 100 : 0;
+    const seg = el("div", "comp-seg");
+    seg.style.width = `${pct}%`;
+    seg.style.background = m.color;
+    seg.title = `${m.label}: ${n} (${pct.toFixed(0)}%)`;
+    bar.appendChild(seg);
+    const item = el("span", "comp-legend-item");
+    const swatch = el("span", "comp-swatch");
+    swatch.style.background = m.color;
+    item.appendChild(swatch);
+    item.appendChild(document.createTextNode(`${m.label}: ${n} (${pct.toFixed(0)}%)`));
+    legend.appendChild(item);
+  }
+  wrap.append(bar, legend);
+  return wrap;
+}
+
+function costStats(body) {
+  const wrap = el("div", "cost-stats");
+  const costs = body.map((card) => card?.cost ?? 0);
+  const avg = costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : 0;
+  wrap.appendChild(el("p", "hint", `Average cost: ${avg.toFixed(2)} across ${costs.length} cards`));
+  const hist = new Map();
+  for (const cost of costs) hist.set(cost, (hist.get(cost) ?? 0) + 1);
+  const maxCount = Math.max(1, ...hist.values());
+  const row = el("div", "cost-hist");
+  for (const cost of [...hist.keys()].sort((a, b) => a - b)) {
+    const n = hist.get(cost);
+    const col = el("div", "cost-hist-col");
+    const barEl = el("div", "cost-hist-bar");
+    barEl.style.height = `${(n / maxCount) * 100}%`;
+    barEl.title = `Cost ${cost}: ${n} ${n === 1 ? "card" : "cards"}`;
+    col.appendChild(barEl);
+    col.appendChild(el("span", "cost-hist-count", String(n)));
+    col.appendChild(el("span", "cost-hist-label", String(cost)));
+    row.appendChild(col);
+  }
+  wrap.appendChild(row);
+  return wrap;
+}
+
+function deckStatsPanel(bodyCards) {
+  const panel = el("div", "deck-stats");
+  const typeCounts = new Map();
+  const classCounts = new Map();
+  for (const card of bodyCards) {
+    typeCounts.set(card.type, (typeCounts.get(card.type) ?? 0) + 1);
+    classCounts.set(card.class, (classCounts.get(card.class) ?? 0) + 1);
+  }
+  panel.appendChild(el("p", "deck-stats-label", "Card types"));
+  panel.appendChild(compositionBar(typeCounts, DECK_TYPE_META, bodyCards.length));
+  panel.appendChild(el("p", "deck-stats-label", "Sub-types"));
+  panel.appendChild(compositionBar(classCounts, DECK_CLASS_META, bodyCards.length));
+  panel.appendChild(costStats(bodyCards));
+  return panel;
+}
+
 function renderDecks(c) {
   const decks = c.decks;
   const counts = c.cardCounts;
@@ -666,6 +758,27 @@ function renderDecks(c) {
 
   const deck = c.deck(state.selectedDeck);
   const ids = deck.cardIds;
+  const definitionFor = (id) => cardsById.get(id);
+  const maxBodyCards = DECK_VERIFY_SLOTS - 1;
+
+  // Applies a candidate card-list to the deck, but only if the game would
+  // still accept it - the same check newserv runs when a deck is loaded, so
+  // this catches ownership/copy-limit/type-restriction problems before they
+  // become a deck the game silently deletes.
+  const tryWriteDeck = (newIds) => {
+    if (newIds.length - 1 > maxBodyCards) {
+      alert(`A deck can only hold ${maxBodyCards} cards plus its SC card.`);
+      return;
+    }
+    const { code, cardId } = verifyDeck(newIds, definitionFor, counts);
+    if (code !== 0) {
+      const cardName = definitionFor(cardId)?.name ?? (cardId != null ? `#${cardId}` : "");
+      alert(`That change would make this deck illegal: ${deckErrorText(code)}${cardName ? ` (${cardName})` : ""}.`);
+      return;
+    }
+    deck.setCardIds(newIds);
+    renderSection();
+  };
 
   // Two columns: the selected deck in the middle of the page, the character's
   // available cards down the right - the page's own left nav is the third.
@@ -677,11 +790,15 @@ function renderDecks(c) {
   const playable = Math.max(0, ids.length - 1);
   head.appendChild(el("p", "hint", `Card Count ${playable}/30${deck.modified ? ` — last saved ${deck.modified}` : ""}`));
   deckCol.appendChild(head);
+
+  const bodyCards = ids.slice(1).map(definitionFor).filter(Boolean);
+  deckCol.appendChild(deckStatsPanel(bodyCards));
+
   deckCol.appendChild(el(
     "p",
     "hint",
-    "The first entry is the story character (SC) card, which the game excludes from the 30-card limit. " +
-      "Deck contents are read-only for now."
+    "The first entry is the story character (SC) card, which the game excludes from the 30-card limit and which " +
+      "can't be reordered or removed here. Drag the other cards to reorder them; Remove takes a card out."
   ));
   const deckGrid = el("div", "card-grid deck-grid");
   ids.forEach((id, idx) => {
@@ -697,6 +814,13 @@ function renderDecks(c) {
       owned: counts[id] > 0,
       badge: idx === 0 ? "SC" : undefined,
       countText: `${inDeck} / ${counts[id]}`,
+      actionLabel: idx === 0 ? undefined : "Remove",
+      actionClass: "remove",
+      onAction: idx === 0 ? undefined : () => {
+        const newIds = [...ids];
+        newIds.splice(idx, 1);
+        tryWriteDeck(newIds);
+      },
       onClick: () => openCardDetail(card, abilitiesByName, {
         allCards,
         onOpenCard: (other) => openCardDetail(other, abilitiesByName, { allCards }),
@@ -704,6 +828,28 @@ function renderDecks(c) {
         offlineRank: state.characterFile.offlineRankFor(card.id, card.rank),
       }),
     }));
+    if (idx > 0) {
+      cell.draggable = true;
+      cell.addEventListener("dragstart", (e) => {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", String(idx));
+        cell.classList.add("dragging");
+      });
+      cell.addEventListener("dragend", () => cell.classList.remove("dragging"));
+      cell.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+      });
+      cell.addEventListener("drop", (e) => {
+        e.preventDefault();
+        const fromIdx = Number(e.dataTransfer.getData("text/plain"));
+        if (!Number.isInteger(fromIdx) || fromIdx === idx || fromIdx === 0) return;
+        const body = ids.slice(1);
+        const [moved] = body.splice(fromIdx - 1, 1);
+        body.splice(idx - 1, 0, moved);
+        tryWriteDeck([ids[0], ...body]);
+      });
+    }
     deckGrid.appendChild(cell);
   });
   deckCol.appendChild(deckGrid);
@@ -714,7 +860,8 @@ function renderDecks(c) {
   availCol.appendChild(el(
     "p",
     "hint",
-    "Only cards this character holds - the only ones the game would let into a deck."
+    "Only cards this character holds - the only ones the game would let into a deck. Add puts a card at the " +
+      "end of the deck."
   ));
   const availGrid = el("div", "card-grid avail-grid");
   const repaintAvail = (rebuild = false) => {
@@ -730,6 +877,8 @@ function renderDecks(c) {
       cell.appendChild(cardTile(card, {
         count: counts[card.id],
         owned: true,
+        actionLabel: "Add",
+        onAction: () => tryWriteDeck([...ids, card.id]),
         onClick: () => openCardDetail(card, abilitiesByName, {
           allCards,
           onOpenCard: (other) => openCardDetail(other, abilitiesByName, { allCards }),

@@ -244,9 +244,16 @@ export function buildFilterBar({ filters, abilities, costs, colors = CARD_COLORS
 
 // `countText` overrides the quantity line - the deck view uses the game's own
 // "in deck / owned" form there, which only means something with a deck in hand.
-export function cardTile(card, { count = 0, owned = true, onClick, badge, countText } = {}) {
-  const tile = el("button", "card-tile");
-  tile.type = "button";
+export function cardTile(
+  card,
+  { count = 0, owned = true, onClick, badge, countText, actionLabel, actionClass, onAction } = {}
+) {
+  // A plain button can't host the action button below without nesting
+  // interactive elements, so the tile itself is a div acting as a button
+  // (role + tabIndex + keydown), matching how .bulk-give already does this.
+  const tile = el("div", "card-tile");
+  tile.setAttribute("role", "button");
+  tile.tabIndex = 0;
   if (!owned) tile.classList.add("unowned");
 
   // Art, with the rank in the top-right corner and the cost shown as pips
@@ -287,8 +294,20 @@ export function cardTile(card, { count = 0, owned = true, onClick, badge, countT
     stats.appendChild(cell);
   }
   tile.appendChild(stats);
+  if (actionLabel && onAction) {
+    const action = el("button", actionClass ? `card-tile-action ${actionClass}` : "card-tile-action", actionLabel);
+    action.type = "button";
+    action.addEventListener("click", (e) => { e.stopPropagation(); onAction(card); });
+    tile.appendChild(action);
+  }
   tile.title = `${card.name} (#${card.id}) — ${card.rank}, cost ${card.cost}`;
-  if (onClick) tile.addEventListener("click", () => onClick(card));
+  if (onClick) {
+    tile.addEventListener("click", () => onClick(card));
+    tile.addEventListener("keydown", (e) => {
+      if (e.target !== tile) return;
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(card); }
+    });
+  }
   return tile;
 }
 

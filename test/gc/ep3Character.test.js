@@ -151,6 +151,26 @@ test("deck geometry matches the documented struct", () => {
   assert.equal(file.characters.find((c) => !c.isEmpty).decks.length, NUM_DECKS);
 });
 
+test("setCardIds writes a deck body and re-terminates it", () => {
+  const { decrypted } = loadFixture();
+  const file = new Ep3CharacterFileView(decrypted);
+  const c = file.characters.find((ch) => !ch.isEmpty && ch.decks.some((d) => !d.isEmpty));
+  const deck = c.decks.find((d) => !d.isEmpty);
+  const originalLength = deck.cardIds.length;
+
+  const sc = deck.cardIds[0];
+  const shorter = [sc, 9, 15];
+  deck.setCardIds(shorter);
+  assert.deepEqual(deck.cardIds, shorter);
+
+  const longer = [sc, 9, 15, 341, 582, 582, 582];
+  deck.setCardIds(longer);
+  assert.deepEqual(deck.cardIds, longer);
+  assert.ok(longer.length !== originalLength, "test should exercise a different length than the fixture's own deck");
+
+  assert.throws(() => deck.setCardIds(new Array(50).fill(1)), /at most 49/);
+});
+
 test("rejects a buffer that isn't an Episode III character file", () => {
   assert.throws(() => new Ep3CharacterFileView(new Uint8Array(1024)), /expected 103600 bytes/);
 });

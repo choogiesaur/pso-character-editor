@@ -169,6 +169,16 @@ export class Ep3DeckView {
     return first === 0 || first >= 0xff00;
   }
 
+  // Writes a full deck body in one call: the given IDs (index 0 is the SC
+  // card), then a single terminating zero. Slots after that stay whatever
+  // they were - cardIds only ever reads up to the first zero/0xff00 entry,
+  // so anything past the terminator is dead weight, not worth normalizing.
+  setCardIds(ids) {
+    if (ids.length >= DECK_CARD_SLOTS) throw new Error(`deck can hold at most ${DECK_CARD_SLOTS - 1} cards`);
+    ids.forEach((id, i) => this.setCardId(i, id));
+    this.setCardId(ids.length, 0);
+  }
+
   get modified() {
     const year = this.buf.u16(this.o + DECK_OFF.year, true);
     if (year === 0 || year === 0xffff) return null;

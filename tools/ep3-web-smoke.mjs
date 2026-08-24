@@ -478,6 +478,44 @@ out.targetingRowOnDecks = await evaluate(
   `[...document.querySelectorAll('.filter-row')].some(r => r.querySelector('.filter-label')?.textContent === 'Targeting')`
 );
 
+// ---- deck management: composition bars, add/remove ----------------------
+out.deckStatsPanelPresent = await evaluate(`!!document.querySelector('.deck-stats')`);
+out.deckCompBarSegments = await evaluate(`document.querySelectorAll('.deck-stats .comp-seg').length`);
+out.deckCostHistCols = await evaluate(`document.querySelectorAll('.cost-hist-col').length`);
+out.deckScCardHasNoRemoveButton = await evaluate(
+  `!document.querySelector('.deck-grid .card-cell')?.querySelector('.card-tile-action')`
+);
+
+const deckCountBeforeAdd = await evaluate(`document.querySelectorAll('.deck-grid .card-cell').length`);
+await evaluate(`document.querySelector('.avail-grid .card-tile-action')?.click()`);
+for (let i = 0; i < 20; i++) {
+  const n = await evaluate(`document.querySelectorAll('.deck-grid .card-cell').length`);
+  if (n > deckCountBeforeAdd) break;
+  await sleep(150);
+}
+out.deckCountAfterAdd = await evaluate(`document.querySelectorAll('.deck-grid .card-cell').length`);
+out.deckAddIncreasedCount = out.deckCountAfterAdd === deckCountBeforeAdd + 1;
+
+await evaluate(`document.querySelector('.deck-grid .card-cell .card-tile-action.remove')?.click()`);
+for (let i = 0; i < 20; i++) {
+  const n = await evaluate(`document.querySelectorAll('.deck-grid .card-cell').length`);
+  if (n < out.deckCountAfterAdd) break;
+  await sleep(150);
+}
+out.deckCountAfterRemove = await evaluate(`document.querySelectorAll('.deck-grid .card-cell').length`);
+out.deckRemoveDecreasedCount = out.deckCountAfterRemove === out.deckCountAfterAdd - 1;
+
+// Remove freed a slot, so this Add should succeed even if the earlier one hit
+// the 30-card cap (the fixture's own saved deck may already have been full).
+await evaluate(`document.querySelector('.avail-grid .card-tile-action')?.click()`);
+for (let i = 0; i < 20; i++) {
+  const n = await evaluate(`document.querySelectorAll('.deck-grid .card-cell').length`);
+  if (n > out.deckCountAfterRemove) break;
+  await sleep(150);
+}
+out.deckCountAfterSecondAdd = await evaluate(`document.querySelectorAll('.deck-grid .card-cell').length`);
+out.deckSecondAddIncreasedCount = out.deckCountAfterSecondAdd === out.deckCountAfterRemove + 1;
+
 // ---- the range reference page -------------------------------------------
 // Separate load (it doesn't hold a save's state), so run it in its own tab
 // rather than trying to navigate the already-loaded editor away from itself.

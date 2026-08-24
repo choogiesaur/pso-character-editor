@@ -677,6 +677,20 @@ dialog.item-dialog h2 {
   text-align: center;
   width: 100%;
 }
+.card-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.card-tile-action {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--hover-bg);
+  color: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.2rem 0;
+  cursor: pointer;
+}
+.card-tile-action:hover { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.card-tile-action.remove:hover { background: var(--error); color: #fff; border-color: var(--error); }
 
 /* The art, with rank and cost overlaid on it the way the game does. */
 .card-art {
@@ -766,7 +780,7 @@ dialog.item-dialog h2 {
   border: 1px solid var(--border);
   border-radius: 3px;
   padding: 1px 3px;
-  font-size: 0.62rem;
+  font-size: 1rem;
   line-height: 1.3;
 }
 .tile-stat-key { color: var(--muted); font-weight: 600; }
@@ -798,6 +812,44 @@ dialog.item-dialog h2 {
 .deck-chooser { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
 .deck-head h3 { margin-bottom: 0.15rem; }
 .vtab-action { margin-top: 0.75rem; width: 100%; }
+
+/* Deck composition: two stacked bars (type, sub-type) plus a cost histogram,
+   read from the deck's own 30 non-SC cards. */
+.deck-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.6rem 0 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--hover-bg);
+}
+.deck-stats-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); margin: 0.2rem 0 0; }
+.deck-stats-label:first-child { margin-top: 0; }
+.comp-bar-wrap { display: flex; flex-direction: column; gap: 0.3rem; }
+.comp-bar {
+  display: flex;
+  height: 0.85rem;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--border);
+}
+.comp-seg { height: 100%; }
+.comp-legend { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; }
+.comp-legend-item { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.76rem; color: var(--muted); }
+.comp-swatch { width: 0.6rem; height: 0.6rem; border-radius: 2px; flex: none; }
+
+.cost-stats { display: flex; flex-direction: column; gap: 0.4rem; }
+.cost-hist { display: flex; align-items: flex-end; gap: 0.4rem; height: 3.2rem; }
+.cost-hist-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.15rem; flex: 1; height: 100%; }
+.cost-hist-bar { width: 100%; max-width: 1.4rem; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--accent); }
+.cost-hist-count { font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+.cost-hist-label { font-size: 0.68rem; color: var(--muted); }
+
+/* Deck body cards (not the fixed SC slot) are drag-reorderable. */
+.deck-grid .card-cell[draggable="true"] { cursor: grab; }
+.deck-grid .card-cell.dragging { opacity: 0.4; }
 
 /* ---------------- dialogs ---------------- */
 
