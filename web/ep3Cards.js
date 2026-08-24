@@ -184,6 +184,29 @@ export function scCanEquip(card, scCard) {
   return !sc || rule.test(sc);
 }
 
+// The non-equip usability values - who a card's effect can target, not who
+// can equip it. Less certain ground than the equip rules above: the card
+// table gives no distinct wording for FC vs NOT_SC (both appear on cards
+// whose own text says "no effect against Story Characters" or "Story
+// Characters cannot use this card"), so both read the same way here rather
+// than asserting a difference between them that isn't evidenced anywhere.
+const USABILITY_TARGETING_TEXT = {
+  SC: "Only a Story Character",
+  NOT_SC: "Not a Story Character",
+  FC: "Not a Story Character",
+  SAME_TEAM: "Same team only",
+  SAME_TEAM_NOT_SAME_PLAYER: "A teammate, not yourself",
+};
+
+// A human-readable version of card.usability for display - the equip text
+// above for a restricted ITEM card, otherwise the targeting text, otherwise
+// null (NONE, or nothing recognized).
+export function usabilityText(card) {
+  const equip = cardEquipRestriction(card);
+  if (equip) return equip.text;
+  return USABILITY_TARGETING_TEXT[card.usability] ?? null;
+}
+
 // The nine connection colours, in the order the card table lists them. Cards
 // link where an edge colour matches, so these are gameplay data, not styling.
 export const CARD_COLORS = ["blue", "red", "yellow", "orange", "purple", "green", "brown", "gray", "white"];
@@ -749,7 +772,7 @@ export function openCardDetail(card, abilitiesByName, context = {}) {
     };
     // Cost is already the pip row on the card and target mode is spelled out
     // by the range grid, so neither is repeated here.
-    if (card.usability && card.usability !== "NONE") fact("Usable when", card.usability);
+    fact("Usable when", usabilityText(card));
     if (context.count !== undefined) fact("You hold", context.count > 0 ? `${context.count} copies` : "none");
     right.appendChild(facts);
 

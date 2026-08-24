@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { scClassInfo, cardEquipRestriction, scCanEquip, isCollectable } from "../web/ep3Cards.js";
+import { scClassInfo, cardEquipRestriction, scCanEquip, isCollectable, usabilityText } from "../web/ep3Cards.js";
 
 // usability values that govern who a card's effect can target in play
 // (Action/Assist cards), not who can equip it - these carry no equip
@@ -109,4 +109,23 @@ test("every SC class combination appearing in the real card table parses", () =>
   for (const sc of scs) {
     assert.ok(scClassInfo(sc), `${sc.name} (#${sc.id}) flavour "${sc.flavour}" didn't parse`);
   }
+});
+
+test("usabilityText prefers the equip rule's own text over a targeting label", () => {
+  assert.equal(usabilityText({ usability: "RA_CLASS_SC" }), "Ranger-class characters");
+});
+
+test("usabilityText covers every non-equip value seen in the real card table", () => {
+  const cards = JSON.parse(readFileSync("web/data/ep3-cards.json", "utf8"));
+  const seen = new Set(cards.map((c) => c.usability).filter((u) => u && u !== "NONE"));
+  for (const usability of seen) {
+    if (NON_EQUIP_USABILITY.has(usability) && usability !== "NONE") {
+      assert.ok(usabilityText({ usability }), `no display text for ${usability}`);
+    }
+  }
+});
+
+test("usabilityText returns null for NONE or an unset usability", () => {
+  assert.equal(usabilityText({ usability: "NONE" }), null);
+  assert.equal(usabilityText({}), null);
 });
