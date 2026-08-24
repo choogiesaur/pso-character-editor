@@ -63,6 +63,31 @@ export const isCollectable = (card) =>
   !card.placeholderArt && !card.playerCharacterSlot && !card.bossOnlyColors &&
   !card.bossCreature && !card.bossLocked;
 
+// How a card behaves in battle - not just "does it attack": a card either
+// attacks (and `hits` already says how many things), defends against one
+// (a guard-type Action card, played on the opponent's turn), supports
+// (an Assist card buffing self/team/everyone), or does neither (a mag,
+// shield, or passive summoner creature - equipped/set but never itself
+// acting). These are mutually exclusive by construction - confirmed against
+// the whole table, not assumed.
+export const TARGETING_KINDS = ["single", "multiple", "everyone", "block", "special", "passive"];
+export const TARGETING_LABEL = {
+  single: "Single target",
+  multiple: "Multiple targets",
+  everyone: "Everyone",
+  block: "Block (defense)",
+  special: "Special (assist)",
+  passive: "Passive (no attack)",
+};
+
+export function cardTargeting(card) {
+  if (card.hits) return card.hits;
+  if (card.class === "DEFENSE_ACTION") return "block";
+  if (card.type === "ASSIST") return "special";
+  if (card.range || card.type === "ITEM" || card.type === "CREATURE") return "passive";
+  return null;
+}
+
 // The nine connection colours, in the order the card table lists them. Cards
 // link where an edge colour matches, so these are gameplay data, not styling.
 export const CARD_COLORS = ["blue", "red", "yellow", "orange", "purple", "green", "brown", "gray", "white"];
@@ -90,6 +115,7 @@ export function makeFilterState() {
     // `ability` against a card's tag would miss that card entirely, so the
     // filter also carries every spelling the selected ability answers to.
     abilityNames: null,
+    targeting: new Set(),
     owned: "all",
   };
 }
@@ -107,6 +133,7 @@ export function cardMatches(card, count, f) {
     const names = f.abilityNames ?? new Set([f.ability]);
     if (!(card.abilities ?? []).some((a) => names.has(a.name))) return false;
   }
+  if (f.targeting.size && !f.targeting.has(cardTargeting(card))) return false;
   if (f.search) {
     const q = f.search.toLowerCase();
     const hay = `${card.id} ${card.name} ${(card.abilities ?? []).map((a) => a.name).join(" ")}`.toLowerCase();
@@ -191,6 +218,7 @@ export function buildFilterBar({ filters, abilities, costs, colors = CARD_COLORS
     filters.colors.clear();
     filters.ability = "";
     filters.abilityNames = null;
+    filters.targeting.clear();
     filters.owned = "all";
     onChange(true);
   });
@@ -208,6 +236,7 @@ export function buildFilterBar({ filters, abilities, costs, colors = CARD_COLORS
     chip.prepend(dot);
   }
   bar.appendChild(colourRow);
+  bar.appendChild(chipRow("Targeting", TARGETING_KINDS, filters.targeting, onChange, (v) => TARGETING_LABEL[v]));
   return bar;
 }
 
@@ -253,7 +282,7 @@ export function cardTile(card, { count = 0, owned = true, onClick, badge, countT
 
 // ---------------------------------------------------------------- dialogs
 
-function openDialog(build, { title, subtitle } = {}) {
+export function openDialog(build, { title, subtitle } = {}) {
   const back = el("div", "modal-backdrop");
   const panel = el("div", "modal");
   const close = el("button", "modal-close", "×");

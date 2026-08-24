@@ -2,7 +2,7 @@
 // what it actually hits, and example cards. Read-only - no save file
 // involved, just web/data/ep3-cards.json.
 
-import { el, cardImage, isCollectable } from "./ep3Cards.js";
+import { el, cardImage, isCollectable, cardTile, openDialog } from "./ep3Cards.js";
 
 const HITS_LABEL = { single: "Single target", multiple: "Multiple targets", everyone: "Everyone" };
 const HITS_ORDER = ["single", "multiple", "everyone"];
@@ -43,27 +43,57 @@ function hitsSummary(cards) {
   const parts = [];
   for (const key of HITS_ORDER) {
     const n = counts.get(key);
-    if (n) parts.push(`${HITS_LABEL[key]}: ${n}`);
+    if (n) parts.push({ key, label: HITS_LABEL[key], count: n });
   }
   const none = counts.get("none");
-  if (none) parts.push(`No attack (equipment/buff): ${none}`);
-  const dominant = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
-  return { parts, total, mixed: counts.size > 1, dominant: dominant ? dominant[0] : "none" };
+  if (none) parts.push({ key: "none", label: "No attack (equipment/buff)", count: none });
+  return { parts, total };
+}
+
+// "Multiple targets: 16" opens the 16 cards it's counting - every one of
+// them, not just the ones a player can obtain, because the number has to
+// match what was clicked. Cards nobody can actually collect are marked
+// rather than hidden, the same way the main collection page handles them.
+function openHitsCards(label, cards) {
+  openDialog((body) => {
+    const grid = el("div", "card-grid");
+    for (const c of [...cards].sort((a, b) => a.id - b.id)) {
+      grid.appendChild(cardTile(c, {
+        countText: "",
+        badge: isCollectable(c) ? undefined : "N/A",
+      }));
+    }
+    body.appendChild(grid);
+  }, { title: label, subtitle: `${cards.length} ${cards.length === 1 ? "card" : "cards"}` });
+}
+
+function hitsLine(groupCards, parts) {
+  const p = el("p", "hint range-group-hits");
+  parts.forEach((part, i) => {
+    if (i > 0) p.appendChild(document.createTextNode(" · "));
+    const matching = groupCards.filter((c) => (c.hits ?? "none") === part.key);
+    const btn = el("button", "linklike", `${part.label}: ${part.count}`);
+    btn.type = "button";
+    btn.addEventListener("click", () => openHitsCards(part.label, matching));
+    p.appendChild(btn);
+  });
+  return p;
 }
 
 function exampleCards(cards, n = 6) {
-  // Named, collectable cards read better as examples than boss/unused ones,
-  // and a spread across hit types (when the group has more than one) shows
-  // the split rather than n copies of the same label.
+  // Cross-referenced against the actual list of usable cards: a boss/unused
+  // entry isn't something anyone can put in a deck, so it doesn't belong as
+  // an example of what a shape "looks like" to a player - even where that
+  // means a hits-bucket with no collectable member goes unrepresented rather
+  // than showing a card nobody can hold.
+  const usable = cards.filter(isCollectable);
   const pools = new Map();
-  for (const c of cards) {
+  for (const c of usable) {
     const key = c.hits ?? "none";
     if (!pools.has(key)) pools.set(key, []);
     pools.get(key).push(c);
   }
-  for (const pool of pools.values()) {
-    pool.sort((a, b) => (isCollectable(b) - isCollectable(a)) || a.id - b.id);
-  }
+  for (const pool of pools.values()) pool.sort((a, b) => a.id - b.id);
   const keys = [...pools.keys()];
   const picked = [];
   let i = 0;
@@ -91,17 +121,9 @@ function renderGroup(range, cards) {
   head.appendChild(rangeGridFull(range));
 
   const info = el("div", "range-group-info");
-  const { parts, total, mixed } = hitsSummary(cards);
+  const { parts, total } = hitsSummary(cards);
   info.appendChild(el("p", "range-group-count", `${total} ${total === 1 ? "card uses" : "cards use"} this shape`));
-  const summary = el("p", "hint", parts.join(" · "));
-  info.appendChild(summary);
-  if (mixed) {
-    info.appendChild(el(
-      "p",
-      "hint range-group-warning",
-      "Cards sharing this exact shape don't all hit the same way - see below."
-    ));
-  }
+  info.appendChild(hitsLine(cards, parts));
   head.appendChild(info);
   group.appendChild(head);
 
@@ -125,7 +147,7 @@ function renderNoRangeGroup(cards) {
     `${total} ${total === 1 ? "card attacks" : "cards attack"} (or affect${total === 1 ? "s" : ""} the field) ` +
       "without a range grid at all"
   ));
-  info.appendChild(el("p", "hint", parts.join(" · ")));
+  info.appendChild(hitsLine(cards, parts));
   info.appendChild(el(
     "p",
     "hint",
@@ -158,13 +180,24 @@ async function main() {
     byShape.get(key).cards.push(c);
   }
 
-  const groups = [...byShape.values()].sort((a, b) => b.cards.length - a.cards.length);
-  container.appendChild(el(
-    "p",
-    "hint",
-    `${groups.length} distinct range shapes across ${cards.length} cards, plus ${noRange.length} with no range ` +
-      "grid at all."
-  ));
+  // A shape only a boss/unused card ever uses isn't something a player can
+  // meet in a deck they're building, so it drops off the reference entirely
+  // rather than showing a group with nothing collectable in it.
+  const allGroups = [...byShape.values()].sort((a, b) => b.cards.length - a.cards.length);
+  const groups = allGroups.filter(({ cards: groupCards }) => groupCards.some(isCollectable));
+  const droppedShapes = allGroups.length - groups.length;
+  const droppedCards = allGroups.length - groups.length
+    ? allGroups.filter(({ cards: groupCards }) => !groupCards.some(isCollectable))
+        .reduce((n, g) => n + g.cards.length, 0)
+    : 0;
+
+  const summaryText = droppedShapes
+    ? `${groups.length} distinct range shapes across ${cards.length - droppedCards} usable cards, plus ${noRange.length} ` +
+      `with no range grid at all (${droppedShapes} boss-only ${droppedShapes === 1 ? "shape" : "shapes"}, ` +
+      `${droppedCards} ${droppedCards === 1 ? "card" : "cards"}, omitted).`
+    : `${groups.length} distinct range shapes across ${cards.length} cards, plus ${noRange.length} with no range ` +
+      "grid at all.";
+  container.appendChild(el("p", "hint", summaryText));
   for (const { range, cards: groupCards } of groups) {
     container.appendChild(renderGroup(range, groupCards));
   }

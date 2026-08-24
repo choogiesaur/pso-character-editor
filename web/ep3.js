@@ -796,6 +796,10 @@ document.getElementById("glossary-button").addEventListener("click", async () =>
   });
 });
 
+document.getElementById("ranges-button").addEventListener("click", () => {
+  window.location.href = "./ep3-ranges.html";
+});
+
 document.getElementById("back-button").addEventListener("click", () => {
   window.location.href = "./index.html";
 });

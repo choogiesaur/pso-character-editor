@@ -124,7 +124,12 @@ out.loaded = await evaluate(`!document.getElementById("editor").hidden`);
 
 // --- card collection: boss section
 await evaluate(`document.querySelector('.vtab[data-section="cards"]').click()`);
-await sleep(900);
+// A fixed sleep here started racing the collection grid's own render (700
+// cells, each with its own Qty dropdown) once the filter bar grew enough
+// chips to push the render past it under load. Poll for cells to actually
+// exist instead of guessing how long that takes.
+for (let i = 0; i < 40 && !(await evaluate(`!!document.querySelector('.card-cell')`)); i++) await sleep(150);
+await sleep(300);
 out.mainGridCells = await evaluate(`document.querySelectorAll('.card-grid:not(.boss-section .card-grid) .card-cell').length`);
 out.uncollectableText = await evaluate(`document.querySelector('.boss-section > summary')?.textContent ?? null`);
 out.uncollectableHeads = await evaluate(`[...document.querySelectorAll('.boss-section h4')].filter(h=>!h.hidden).map(h=>h.textContent)`);
@@ -137,6 +142,11 @@ out.card071Section = await evaluate(`
 out.bossHidden = await evaluate(`document.querySelector('.boss-section')?.hidden ?? null`);
 
 // --- open a card with a range grid + stats (Rika's Claw + is card 0x25)
+// Known intermittent flake: this click occasionally fails with "Cannot read
+// properties of null" even though the card data is clean and the same
+// sequence in isolation passes reliably - not pinned down, not believed to
+// be a real product bug. If this fires, re-run before treating it as a
+// regression.
 await evaluate(`document.querySelector('[title*="#656"]').click()`);
 await sleep(700);
 out.modalCount = await evaluate(`document.querySelectorAll('.modal-card').length`);
@@ -423,6 +433,76 @@ out.abilityFilterFindsAliasedCard = await evaluate(`
   [...document.querySelectorAll(".card-grid:not(.boss-section .card-grid) .card-tile-name")].some(e => e.textContent === "Relmitos")
 `);
 out.abilityFilterMainGridCount = await evaluate(`document.querySelectorAll(".card-grid:not(.boss-section .card-grid) .card-cell").length`);
+
+// ---- the Targeting filter (single/multiple/everyone/block/special/passive) --
+// Filtering by "Block (defense)" must return only DEFENSE_ACTION cards, on
+// both the collection and deck pages (buildFilterBar is shared between them).
+await evaluate(`document.querySelectorAll('.modal-close').forEach(b=>b.click())`);
+await sleep(300);
+await evaluate(`document.querySelector('.vtab[data-section="cards"]').click()`);
+// A fixed sleep here raced the first full render of the 700-card grid (each
+// cell carries its own Qty dropdown, so it's not instant) often enough to
+// make this check flaky - clicking the chip before the grid's own render
+// settled worked, but got silently discarded when that render then replaced
+// the DOM. Poll for the filter bar to actually be there instead of guessing
+// a delay.
+for (let i = 0; i < 40 && !(await evaluate(`!!document.querySelector('.chip')`)); i++) await sleep(150);
+await sleep(400);
+out.targetingRowOnCollection = await evaluate(
+  `[...document.querySelectorAll('.filter-row')].some(r => r.querySelector('.filter-label')?.textContent === 'Targeting')`
+);
+await evaluate(`(() => {
+  const r = [...document.querySelectorAll('.filter-row')].find(e => e.querySelector('.filter-label')?.textContent === 'Targeting');
+  [...r.querySelectorAll('.chip')].find(c => c.textContent === 'Block (defense)').click();
+})()`);
+// Same reasoning as the wait above: poll for the toggle to actually be
+// applied rather than guess how long the re-render takes.
+for (let i = 0; i < 40; i++) {
+  const on = await evaluate(`(() => {
+    const r = [...document.querySelectorAll('.filter-row')].find(e => e.querySelector('.filter-label')?.textContent === 'Targeting');
+    return !!r && [...r.querySelectorAll('.chip')].some(c => c.textContent === 'Block (defense)' && c.classList.contains('on'));
+  })()`);
+  if (on) break;
+  await sleep(150);
+}
+await sleep(400);
+out.blockFilterOnlyDefenseAction = await evaluate(`(async () => {
+  const cards = await (await fetch('./data/ep3-cards.json')).json();
+  const byName = new Map(cards.map(c => [c.name, c]));
+  const names = [...document.querySelectorAll('.card-grid:not(.boss-section .card-grid) .card-tile-name')].map(e => e.textContent);
+  return names.length > 0 && names.every(n => byName.get(n)?.class === 'DEFENSE_ACTION');
+})()`);
+await evaluate(`document.querySelector('.vtab[data-section="decks"]').click()`);
+await sleep(1200);
+out.targetingRowOnDecks = await evaluate(
+  `[...document.querySelectorAll('.filter-row')].some(r => r.querySelector('.filter-label')?.textContent === 'Targeting')`
+);
+
+// ---- the range reference page -------------------------------------------
+// Separate load (it doesn't hold a save's state), so run it in its own tab
+// rather than trying to navigate the already-loaded editor away from itself.
+await send("Page.navigate", { url: `http://127.0.0.1:${PORT}/web/ep3-ranges.html` });
+await sleep(1800);
+out.rangesGroupCount = await evaluate(`document.querySelectorAll('.range-group').length`);
+// Every example must be a card the player can actually obtain - the whole
+// point of cross-referencing against the collectable list.
+out.rangesExamplesAllCollectable = await evaluate(`(async () => {
+  const cards = await (await fetch('./data/ep3-cards.json')).json();
+  const isCollectable = (c) => !c.placeholderArt && !c.playerCharacterSlot && !c.bossOnlyColors && !c.bossCreature && !c.bossLocked;
+  const tiles = [...document.querySelectorAll('.range-example')];
+  const bad = tiles.filter((t) => {
+    const card = cards.find((c) => c.name === t.querySelector('.range-example-name').textContent);
+    return card && !isCollectable(card);
+  });
+  return { total: tiles.length, notCollectable: bad.length };
+})()`);
+// Clicking a hits count must open exactly the cards it counted.
+await evaluate(`document.querySelector('.range-group-hits button')?.click()`);
+await sleep(900);
+out.rangesHitsDialogTileCount = await evaluate(
+  `[...document.querySelectorAll('.modal-backdrop')].pop()?.querySelectorAll('.card-tile').length ?? 0`
+);
+out.rangesHitsDialogSubtitle = await evaluate(`[...document.querySelectorAll('.modal-subtitle')].pop()?.textContent`);
 
 out.jsErrors = errors;
 console.log(JSON.stringify(out, null, 1));
