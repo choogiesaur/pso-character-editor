@@ -241,6 +241,21 @@ export class UnitDetailsView {
   set modifier(v) {
     this.buf.setI16(this.o + 6, v, false);
   }
+
+  // Which of the character's 4 unit-equip slots this item is using. Real
+  // PSO overwrites the *entire* data1[4] byte with the slot index (0-3)
+  // while a unit is equipped, and resets it to 0 while it isn't - see
+  // newserv's PlayerInventoryT::equip_item_index/unequip_item_index, which
+  // do `data1[4] = slot - 9` / `data1[4] = 0` unconditionally rather than
+  // masking a bit. That clobbers whatever isUnidentified had held, which is
+  // the game's own behavior (a unit's identified state isn't tracked once
+  // it's equipped), not a mapping bug here.
+  get equippedSlotIndex() {
+    return this.buf.u8(this.o + 4);
+  }
+  set equippedSlotIndex(v) {
+    this.buf.setU8(this.o + 4, v);
+  }
 }
 
 export class ToolDetailsView {

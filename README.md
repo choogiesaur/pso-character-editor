@@ -62,6 +62,17 @@ fixed table, not a formula — see `src/levelExp.js` for where that table came
 from and its confidence caveats): changing level snaps experience to that
 level's minimum, and changing experience recomputes the level.
 
+The "Equipped" checkbox in Inventory enforces the same rules the game does
+(ported from newserv's `PlayerInventoryT::equip_item_index`/
+`unequip_item_index`): checking it for a weapon, armor, shield, or mag
+auto-unchecks any other equipped item of that same kind, since only one of
+each can be worn at once — checked against a real character's save, which
+had exactly one of each equipped and no units. Units are the exception: up
+to 4 can be equipped simultaneously, each tracked by its own slot index
+(0-3) stored in the unit's own item data rather than by inventory position,
+and unequipping armor also unequips any units riding on it (units need
+armor worn to function). Attempting to equip a 5th unit is refused.
+
 Inventory (30 slots) and bank (200 slots) always show every slot - there's no
 "number of items" field to set. A slot counts as an item once you fill it
 (via "Edit item…") and stops once you empty it ("Clear"); the actual stored

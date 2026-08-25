@@ -6,7 +6,7 @@ import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encrypt
 import { loadItemNames, decoratedItemName } from "./itemSearch.js";
 import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
-import { WeaponDetailsView } from "../src/itemDetails.js";
+import { WeaponDetailsView, UnitDetailsView } from "../src/itemDetails.js";
 
 const state = {
   loadedFiles: [], // { name, bytes, sniff }
@@ -429,10 +429,10 @@ function renderInventory(c) {
   const table = document.createElement("table");
   table.className = "items";
   table.innerHTML =
-    '<thead><tr><th class="row-actions-header"></th><th>#</th><th>Equipped</th><th>Item</th><th>data1</th><th>data2</th><th>Meseta</th></tr></thead>';
+    '<thead><tr><th>#</th><th class="row-actions-header"></th><th>Equipped</th><th>Item</th><th>data1</th><th>data2</th><th>Meseta</th></tr></thead>';
   const tbody = document.createElement("tbody");
   c.inventory.items.forEach((slot, i) => {
-    tbody.appendChild(itemRow(i, slot, true));
+    tbody.appendChild(itemRow(i, slot, true, c));
   });
   table.appendChild(tbody);
   fieldset.appendChild(table);
@@ -454,10 +454,10 @@ function renderBank(c) {
   const table = document.createElement("table");
   table.className = "items";
   table.innerHTML =
-    '<thead><tr><th class="row-actions-header"></th><th>#</th><th>Amount</th><th>Item</th><th>data1</th><th>data2</th></tr></thead>';
+    '<thead><tr><th>#</th><th class="row-actions-header"></th><th>Amount</th><th>Item</th><th>data1</th><th>data2</th></tr></thead>';
   const tbody = document.createElement("tbody");
   c.bank.items.forEach((slot, i) => {
-    tbody.appendChild(itemRow(i, slot, false));
+    tbody.appendChild(itemRow(i, slot, false, c));
   });
   table.appendChild(tbody);
   fieldset.appendChild(table);
@@ -478,6 +478,91 @@ function displayNameForSlot(slot) {
     return decoratedItemName(baseName, { isSRank: weapon.isSRank, customName: weapon.customName });
   }
   return baseName;
+}
+
+// Which mutually-exclusive equip slot (if any) an inventory item competes
+// for - mirrors newserv's ItemData::default_equip_slot() /
+// can_be_equipped_in_slot(). Weapon/armor/shield/mag each allow at most one
+// equipped item at a time; units allow up to 4 simultaneously, each in its
+// own slot (see UnitDetailsView.equippedSlotIndex). Tools/meseta can't be
+// equipped at all in-game (default_equip_slot() throws for those), so
+// there's nothing to enforce for them.
+function equipCategoryOf(slot) {
+  if (slot.data.category === 0x00) return "weapon";
+  if (slot.data.category === 0x02) return "mag";
+  if (slot.data.category === 0x01) {
+    if (slot.data.type === 0x01) return "armor";
+    if (slot.data.type === 0x02) return "shield";
+    if (slot.data.type === 0x03) return "unit";
+  }
+  return null;
+}
+
+const UNIT_EQUIP_SLOT_COUNT = 4;
+
+// Applies an equip/unequip toggle with the same constraints the real game
+// enforces, instead of letting the checkbox set the raw flag directly:
+//  - weapon/armor/shield/mag: equipping one auto-unequips any other
+//    already-equipped item of that same category (newserv's
+//    equip_item_index unequips whatever was in the slot first).
+//  - unit: up to 4 can be equipped at once; equipping assigns the lowest
+//    free slot index (0-3), refused once all 4 are taken.
+//  - unequipping armor also unequips every currently-equipped unit, since
+//    units require armor to be worn (newserv's unequip_item_index cascade).
+// Returns false if the toggle was refused (caller should revert the
+// checkbox); true otherwise. Only inventory slots reach this - bank items
+// have no equip concept.
+function setEquipped(c, slot, equipped) {
+  const category = equipCategoryOf(slot);
+  if (!category) {
+    slot.equipped = equipped;
+    return true;
+  }
+
+  if (!equipped) {
+    slot.equipped = false;
+    if (category === "unit") {
+      new UnitDetailsView(slot.data.buf.bytes, slot.data.o).equippedSlotIndex = 0;
+    } else if (category === "armor") {
+      for (const other of c.inventory.items) {
+        if (other.present && other.equipped && equipCategoryOf(other) === "unit") {
+          other.equipped = false;
+          new UnitDetailsView(other.data.buf.bytes, other.data.o).equippedSlotIndex = 0;
+        }
+      }
+    }
+    return true;
+  }
+
+  if (category === "unit") {
+    const usedSlots = new Set(
+      c.inventory.items
+        .filter((s) => s !== slot && s.present && s.equipped && equipCategoryOf(s) === "unit")
+        .map((s) => new UnitDetailsView(s.data.buf.bytes, s.data.o).equippedSlotIndex),
+    );
+    let freeSlot = -1;
+    for (let i = 0; i < UNIT_EQUIP_SLOT_COUNT; i++) {
+      if (!usedSlots.has(i)) {
+        freeSlot = i;
+        break;
+      }
+    }
+    if (freeSlot < 0) {
+      alert("All 4 unit slots are already equipped. Unequip one first.");
+      return false;
+    }
+    new UnitDetailsView(slot.data.buf.bytes, slot.data.o).equippedSlotIndex = freeSlot;
+    slot.equipped = true;
+    return true;
+  }
+
+  for (const other of c.inventory.items) {
+    if (other !== slot && other.present && other.equipped && equipCategoryOf(other) === category) {
+      other.equipped = false;
+    }
+  }
+  slot.equipped = true;
+  return true;
 }
 
 const EDIT_ICON_SVG = '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>';
@@ -505,11 +590,11 @@ function iconButton(title, svgInner) {
 // meseta cell's presence and the data1/search display both depend on what
 // kind of item this is, and patching them independently drifted out of
 // sync (the search box updated but the raw-hex field next to it didn't).
-function itemRow(index, slot, isInventorySlot) {
+function itemRow(index, slot, isInventorySlot, c) {
   let tr = document.createElement("tr");
 
   function rebuild() {
-    const fresh = itemRow(index, slot, isInventorySlot);
+    const fresh = itemRow(index, slot, isInventorySlot, c);
     tr.replaceWith(fresh);
     tr = fresh;
   }
@@ -545,7 +630,17 @@ function itemRow(index, slot, isInventorySlot) {
     const equipCb = document.createElement("input");
     equipCb.type = "checkbox";
     equipCb.checked = slot.equipped;
-    equipCb.addEventListener("change", () => (slot.equipped = equipCb.checked));
+    equipCb.addEventListener("change", () => {
+      const applied = setEquipped(c, slot, equipCb.checked);
+      if (!applied) {
+        equipCb.checked = slot.equipped;
+        return;
+      }
+      // Equipping/unequipping can change other rows too (auto-unequipped
+      // sibling of the same category, or units cascaded off with their
+      // armor), so redraw the whole section rather than just this row.
+      renderSectionContent();
+    });
     middleTd.appendChild(equipCb);
   } else {
     middleTd.appendChild(numberInput(slot.amount, (v) => (slot.amount = v), { min: 0 }));
@@ -577,7 +672,7 @@ function itemRow(index, slot, isInventorySlot) {
   data2Td.className = "raw-hex-display";
   data2Td.textContent = slot.data.data2Hex;
 
-  tr.append(actionsTd, indexTd, middleTd, itemTd, data1Td, data2Td);
+  tr.append(indexTd, actionsTd, middleTd, itemTd, data1Td, data2Td);
 
   if (isInventorySlot) {
     const meseTd = document.createElement("td");

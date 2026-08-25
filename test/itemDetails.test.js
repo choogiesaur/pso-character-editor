@@ -100,6 +100,21 @@ test("unit modifier round-trips", () => {
   assert.equal(u.modifier, -30);
 });
 
+test("unit equippedSlotIndex round-trips and overwrites the whole byte (matching newserv's equip/unequip)", () => {
+  const b = new Uint8Array(20);
+  const u = new UnitDetailsView(b, 0);
+  u.isUnidentified = true;
+  // isUnidentified and equippedSlotIndex share data1[4]: setting the bit
+  // shows up as a nonzero "slot index" until the item is actually equipped.
+  assert.equal(u.equippedSlotIndex, 0x40);
+  u.equippedSlotIndex = 2;
+  assert.equal(u.equippedSlotIndex, 2);
+  // Equipping clobbers the unidentified bit that lived in the same byte -
+  // this is the real game's behavior (newserv overwrites data1[4] wholesale
+  // with the slot index), not something to work around here.
+  assert.equal(u.isUnidentified, false);
+});
+
 test("Trimate: tool stack count decodes correctly", () => {
   const b = bytesFromHex("03000200000a000000000000");
   const t = new ToolDetailsView(b, 0);

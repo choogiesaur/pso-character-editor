@@ -41,6 +41,12 @@ export class ItemDataView {
     return this.buf.u8(this.o);
   }
 
+  // data1[1]: the sub-type within a category (weapon kind, or 01/02/03 for
+  // armor/shield/unit within category 0x01).
+  get type() {
+    return this.buf.u8(this.o + 1);
+  }
+
   // data1[0] == 0, with data1[1] in one of two special ranges, marks an
   // "S-rank" weapon (a custom-named, player-rolled-stats weapon) - see
   // newserv's ItemData::is_s_rank_weapon().
