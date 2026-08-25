@@ -3,7 +3,7 @@
 // edits the card collection through src/ep3Character.js.
 
 import { GciFile, GciSystemFile, GciDataType, decryptGciCharacterData, encryptGciCharacterData } from "../src/gci.js";
-import { Ep3CharacterFileView, NUM_CARD_IDS } from "../src/ep3Character.js";
+import { Ep3CharacterFileView, NUM_CARD_IDS, NUM_DECKS } from "../src/ep3Character.js";
 import {
   el,
   cardTile,
@@ -12,6 +12,7 @@ import {
   cardMatches,
   openCardDetail,
   openAbilityGlossary,
+  openDialog,
   CARD_COLORS,
   cardColors,
   isCollectable,
@@ -790,13 +791,71 @@ function deckStatsPanel(bodyCards) {
   return panel;
 }
 
+// A deck slot is created by naming it and giving it an SC card - the game
+// itself always has all 25 slots present, "empty" just means the first card
+// id is 0 (see Ep3DeckView.isEmpty), so there's no real add/remove at the
+// struct level, only picking an empty slot and filling it in or the reverse.
+function openNewDeckDialog(c, emptyIndex) {
+  // Not filtered to what the collection owns: verifyDeck (src/ep3DeckRules.js)
+  // never checks ownership for the SC slot, only for the 30 cards under it,
+  // so any real SC card is a legal choice regardless of the collection.
+  const scCards = allCards
+    .filter((card) => (card.type === "HUNTERS_SC" || card.type === "ARKZ_SC") && isCollectable(card))
+    .sort((a, b) => a.id - b.id);
+  openDialog((body, dismiss) => {
+    const form = el("div", "new-deck-form");
+    const nameInput = textInput("", () => {}, 10);
+    form.appendChild(field("Deck name", nameInput));
+
+    const scSelect = document.createElement("select");
+    for (const [type, sideLabel] of [["HUNTERS_SC", "Hunters"], ["ARKZ_SC", "Arkz"]]) {
+      const group = document.createElement("optgroup");
+      group.label = sideLabel;
+      for (const card of scCards.filter((sc) => sc.type === type)) {
+        const o = document.createElement("option");
+        o.value = String(card.id);
+        o.textContent = card.name;
+        group.appendChild(o);
+      }
+      scSelect.appendChild(group);
+    }
+    form.appendChild(field("Story character", scSelect));
+
+    const actions = el("div", "dialog-actions");
+    const createBtn = el("button", null, "Create deck");
+    createBtn.type = "button";
+    createBtn.addEventListener("click", () => {
+      const deck = c.deck(emptyIndex);
+      deck.name = nameInput.value.trim() || "New Deck";
+      deck.setCardIds([Number(scSelect.value)]);
+      state.selectedDeck = emptyIndex;
+      dismiss();
+      renderSection();
+    });
+    actions.appendChild(createBtn);
+    form.appendChild(actions);
+    body.appendChild(form);
+  }, { title: "New deck" });
+}
+
 function renderDecks(c) {
   const decks = c.decks;
   const counts = c.cardCounts;
   const built = decks.map((d, i) => ({ deck: d, index: i })).filter((d) => !d.deck.isEmpty);
+  const emptyIndex = decks.findIndex((d) => d.isEmpty);
+
+  const newDeckBtn = el("button", "secondary", "New deck");
+  newDeckBtn.type = "button";
+  if (emptyIndex === -1) {
+    newDeckBtn.disabled = true;
+    newDeckBtn.title = `All ${NUM_DECKS} deck slots are already used.`;
+  } else {
+    newDeckBtn.addEventListener("click", () => openNewDeckDialog(c, emptyIndex));
+  }
 
   if (!built.length) {
     sectionContentEl.appendChild(el("p", "hint", "This character has no saved decks."));
+    sectionContentEl.appendChild(newDeckBtn);
     return;
   }
   if (!built.some((b) => b.index === state.selectedDeck)) state.selectedDeck = built[0].index;
@@ -827,6 +886,7 @@ function renderDecks(c) {
     }
     chooser.appendChild(tabs);
   }
+  chooser.appendChild(newDeckBtn);
   sectionContentEl.appendChild(chooser);
 
   const deck = c.deck(state.selectedDeck);
@@ -878,7 +938,17 @@ function renderDecks(c) {
 
   const deckCol = el("div", "deck-col");
   const head = el("div", "deck-head");
-  head.appendChild(el("h3", null, deck.name.text || "(unnamed deck)"));
+  const titleRow = el("div", "deck-head-title-row");
+  titleRow.appendChild(el("h3", null, deck.name.text || "(unnamed deck)"));
+  const deleteDeckBtn = el("button", "secondary danger", "Delete deck");
+  deleteDeckBtn.type = "button";
+  deleteDeckBtn.addEventListener("click", () => {
+    if (!confirm(`Delete "${deck.name.text || "this deck"}"? This can't be undone once the file is saved.`)) return;
+    deck.clear();
+    renderSection();
+  });
+  titleRow.appendChild(deleteDeckBtn);
+  head.appendChild(titleRow);
   const playable = Math.max(0, ids.length - 1);
   head.appendChild(el("p", "hint", `Card Count ${playable}/30${deck.modified ? ` — last saved ${deck.modified}` : ""}`));
   deckCol.appendChild(head);

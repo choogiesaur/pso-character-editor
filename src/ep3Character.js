@@ -169,6 +169,14 @@ export class Ep3DeckView {
     return first === 0 || first >= 0xff00;
   }
 
+  // Marks the slot empty again by zeroing the same one value isEmpty itself
+  // checks. Nothing else in the struct needs touching - the name and every
+  // other field are dead bytes once this is zero, exactly as they are on a
+  // slot that was never saved over in the first place.
+  clear() {
+    this.setCardId(0, 0);
+  }
+
   // Writes a full deck body in one call: the given IDs (index 0 is the SC
   // card), then a single terminating zero. Slots after that stay whatever
   // they were - cardIds only ever reads up to the first zero/0xff00 entry,

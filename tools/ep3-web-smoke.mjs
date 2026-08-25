@@ -562,6 +562,42 @@ for (let i = 0; i < 20; i++) {
 out.deckCountAfterSecondAdd = await evaluate(`document.querySelectorAll('.deck-grid .card-cell').length`);
 out.deckSecondAddIncreasedCount = out.deckCountAfterSecondAdd === out.deckCountAfterRemove + 1;
 
+// ---- new deck / delete deck -----------------------------------------------
+const deckTabsBefore = await evaluate(`document.querySelectorAll('.deck-chooser .chip').length`);
+await evaluate(`[...document.querySelectorAll('.deck-chooser button')].find(b => b.textContent === 'New deck')?.click()`);
+// Poll for the dialog's own content rather than guessing how long a modal
+// open + layout takes - the same reasoning as the polling loops elsewhere
+// in this file, since a fixed sleep here raced the dialog often enough to
+// leave nameInput null.
+for (let i = 0; i < 40 && !(await evaluate(`!!document.querySelector('.new-deck-form input[type="text"]')`)); i++) await sleep(150);
+out.newDeckDialogOpen = await evaluate(`document.querySelector('.modal-title')?.textContent === 'New deck'`);
+await evaluate(`(() => {
+  const nameInput = document.querySelector('.new-deck-form input[type="text"]');
+  nameInput.value = 'Smoke Test Deck';
+  nameInput.dispatchEvent(new Event('change', { bubbles: true }));
+  [...document.querySelectorAll('.dialog-actions button')].find(b => b.textContent === 'Create deck')?.click();
+})()`);
+for (let i = 0; i < 20; i++) {
+  const n = await evaluate(`document.querySelectorAll('.deck-chooser .chip').length`);
+  if (n > deckTabsBefore) break;
+  await sleep(150);
+}
+out.deckTabsAfterCreate = await evaluate(`document.querySelectorAll('.deck-chooser .chip').length`);
+out.newDeckCreated = out.deckTabsAfterCreate === deckTabsBefore + 1;
+out.newDeckSelectedAndNamed = await evaluate(
+  `document.querySelector('.deck-chooser .chip.on')?.textContent.includes('Smoke Test Deck')`
+);
+out.newDeckStartsWithOneCard = await evaluate(`document.querySelectorAll('.deck-grid .card-cell').length`) === 1;
+
+await evaluate(`document.querySelector('.deck-head-title-row button.danger')?.click()`);
+for (let i = 0; i < 20; i++) {
+  const n = await evaluate(`document.querySelectorAll('.deck-chooser .chip').length`);
+  if (n === deckTabsBefore) break;
+  await sleep(150);
+}
+out.deckTabsAfterDelete = await evaluate(`document.querySelectorAll('.deck-chooser .chip').length`);
+out.deletedDeckRemoved = out.deckTabsAfterDelete === deckTabsBefore;
+
 // ---- drag-and-drop reorder placeholder -----------------------------------
 // A synthetic DragEvent sequence, same technique the file-drop simulation
 // above already relies on - a headless run has no real pointer to drag with.

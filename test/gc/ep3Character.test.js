@@ -171,6 +171,22 @@ test("setCardIds writes a deck body and re-terminates it", () => {
   assert.throws(() => deck.setCardIds(new Array(50).fill(1)), /at most 49/);
 });
 
+test("clear empties a deck slot, and setCardIds can fill it again", () => {
+  const { decrypted } = loadFixture();
+  const file = new Ep3CharacterFileView(decrypted);
+  const c = file.characters.find((ch) => !ch.isEmpty && ch.decks.some((d) => !d.isEmpty));
+  const deck = c.decks.find((d) => !d.isEmpty);
+  const sc = deck.cardIds[0];
+
+  deck.clear();
+  assert.equal(deck.isEmpty, true);
+  assert.deepEqual(deck.cardIds, []);
+
+  deck.setCardIds([sc]);
+  assert.equal(deck.isEmpty, false);
+  assert.deepEqual(deck.cardIds, [sc]);
+});
+
 test("rejects a buffer that isn't an Episode III character file", () => {
   assert.throws(() => new Ep3CharacterFileView(new Uint8Array(1024)), /expected 103600 bytes/);
 });
