@@ -188,6 +188,9 @@ out.topColours = await evaluate(`[...document.querySelectorAll('.game-card-top .
 out.statBoxes = await evaluate(`[...document.querySelectorAll('.gc-stat')].map(e=>e.querySelector('.gc-stat-key').textContent+'='+e.querySelector('.gc-stat-val').textContent)`);
 out.cardArtLoaded = await evaluate(`(() => { const i = document.querySelector('.game-card-img'); return i && i.complete && i.naturalWidth > 0; })()`);
 
+// Card #656 (Alive Aqhu) is a confirmed single-target card.
+out.cardTargetingSentence = await evaluate(`document.querySelector('.card-targeting')?.textContent ?? null`);
+
 out.glossaryBesideHeading = await evaluate(`
   (() => { const h = [...document.querySelectorAll('.modal-card .section-head')].find(e=>e.querySelector('h4')?.textContent==='Abilities');
     return h ? !!h.querySelector('button') : false; })()
@@ -261,6 +264,20 @@ await evaluate(`document.querySelectorAll('.modal-close')[document.querySelector
 await sleep(300);
 await evaluate(`document.querySelectorAll('.modal-close').forEach(b=>b.click())`);
 await sleep(400);
+
+// Heaven Punisher is a confirmed multiple-target card (shown hitting
+// several squares at once in real gameplay screenshots) - an independent
+// check of the other end of the targeting-sentence feature, not just the
+// single-target case above.
+await evaluate(`(() => { const s = document.querySelector('.filter-search'); s.value = 'Heaven Punisher'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await sleep(400);
+await evaluate(`document.querySelector('.card-tile[title^="Heaven Punisher ("]')?.click()`);
+await sleep(400);
+out.heavenPunisherTargetingSentence = await evaluate(`document.querySelector('.card-targeting')?.textContent ?? null`);
+await evaluate(`document.querySelector('.modal-close')?.click()`);
+await sleep(300);
+await evaluate(`(() => { const s = document.querySelector('.filter-search'); s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await sleep(300);
 
 // The same question as a filter across the whole collection.
 out.colourFilterChips = await evaluate(`(() => { const r=[...document.querySelectorAll('.filter-row')].find(e=>e.querySelector('.filter-label')?.textContent==='Chains on'); return r ? [...r.querySelectorAll('.chip')].map(c=>c.textContent) : null; })()`);

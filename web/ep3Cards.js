@@ -88,6 +88,21 @@ export function cardTargeting(card) {
   return null;
 }
 
+// A full sentence for the card detail overlay's own description, rather
+// than the short chip-style label above.
+const TARGETING_SENTENCE = {
+  single: "Attacks a single target.",
+  multiple: "Attacks multiple targets.",
+  everyone: "Attacks everyone.",
+  block: "Blocks an attack - played in defense, not on your turn.",
+  special: "An assist effect - doesn't attack.",
+  passive: "Passive - equipped or set, but never attacks itself.",
+};
+
+export function cardTargetingSentence(card) {
+  return TARGETING_SENTENCE[cardTargeting(card)] ?? null;
+}
+
 // ------------------------------------------------------------ SC equip rules
 
 // The original game's 12 character classes - job, gender and race. A closed,
@@ -813,9 +828,11 @@ export function openCardDetail(card, abilitiesByName, context = {}) {
       right.appendChild(rankBox);
     }
 
-    if (card.flavour) {
+    const targetingSentence = cardTargetingSentence(card);
+    if (targetingSentence || card.flavour) {
       right.appendChild(el("h4", null, "Description"));
-      right.appendChild(el("p", "card-flavour", card.flavour));
+      if (targetingSentence) right.appendChild(el("p", "card-targeting", targetingSentence));
+      if (card.flavour) right.appendChild(el("p", "card-flavour", card.flavour));
     }
 
     const abilities = card.abilities ?? [];
