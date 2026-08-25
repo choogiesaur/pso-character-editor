@@ -333,6 +333,16 @@ table.items input[type="checkbox"] {
   transform: scale(1.1);
 }
 
+/* Amount inputs (inventory tool stacks, bank item counts): fixed width for
+   3 digits instead of stretching to fill the column. */
+table.items input.amount-input {
+  width: 3.5em;
+}
+
+.add-item-button {
+  margin-top: 0.75rem;
+}
+
 /* Item cell (just the item name; edit/delete live in .row-actions) */
 .item-search-cell {
   min-width: 12em;

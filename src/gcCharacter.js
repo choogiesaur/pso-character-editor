@@ -1,6 +1,7 @@
 import { BufferView } from "./binary.js";
 import { decodeMarked, encodeMarked, decodeAscii, encodeAscii } from "./text.js";
 import { ItemDataView } from "./itemData.js";
+import { ToolDetailsView, maxToolStackSize } from "./itemDetails.js";
 
 // Field layout for PSOGCCharacterFile and PSOGCCharacterFile::Character, as
 // documented in newserv's src/SaveFileFormats.hh, src/PlayerInventory.hh and
@@ -221,6 +222,22 @@ export class InventoryItemSlotView {
   get equipped() { return (this.flags & 8) !== 0; }
   set equipped(v) { this.flags = v ? this.flags | 8 : this.flags & ~8; }
 
+  // Unlike bank items, inventory items have no dedicated "amount" field -
+  // stackable tools store their count in the item's own data1[5] byte
+  // (ItemData::get_tool_item_amount/set_tool_item_amount), and everything
+  // else is inherently a single item. Different tool types have different
+  // max stack sizes (see maxToolStackSize) - anything at or below 1 isn't
+  // actually stackable, so its data1[5] byte means something else (or
+  // nothing) and shouldn't be read/written as a count.
+  get amount() {
+    if (this.data.category !== 0x03 || maxToolStackSize(this.data.type) <= 1) return 1;
+    return new ToolDetailsView(this.data.buf.bytes, this.data.o).stackCount;
+  }
+  set amount(v) {
+    if (this.data.category !== 0x03 || maxToolStackSize(this.data.type) <= 1) return;
+    new ToolDetailsView(this.data.buf.bytes, this.data.o).stackCount = v;
+  }
+
   // Resets the whole slot (present flag, equip flags, extension bytes, and
   // the item itself) back to empty.
   clear() {
@@ -228,7 +245,7 @@ export class InventoryItemSlotView {
   }
 
   toJSON() {
-    return { present: this.present, equipped: this.equipped, item: this.data.toJSON() };
+    return { present: this.present, equipped: this.equipped, amount: this.amount, item: this.data.toJSON() };
   }
 }
 
@@ -257,6 +274,23 @@ export class InventoryView {
     this.buf.bytes.fill(0, this.o + INV_OFF.items, this.o + INV_OFF.items + NUM_INVENTORY_ITEMS * INVENTORY_ITEM_SIZE);
     present.forEach((bytes, i) => this.buf.setBytes(this.o + INV_OFF.items + i * INVENTORY_ITEM_SIZE, bytes));
     this.numItems = present.length;
+  }
+
+  // The real game only ever reads slots below numItems (every lookup in
+  // newserv's PlayerInventoryT is bounded by `x < num_items`) - anything at
+  // or beyond it is inert leftover bytes from earlier gameplay (items moved,
+  // removed, or reordered without the trailing bytes being zeroed), not a
+  // real item, even when its own present flag is still set. Real save files
+  // do carry this: verified against this project's own fixture, where 3 of
+  // 4 non-empty characters have stale present-flagged inventory slots past
+  // their numItems. Called once at load time (see openGciCharacterFile) so
+  // the present-flag-driven UI (every slot's presence decides whether it's
+  // shown as an item, and compact() above trusts presence too) can't
+  // resurrect this garbage as duplicate/phantom items.
+  discardStaleSlotsBeyondCount() {
+    for (let i = this.numItems; i < NUM_INVENTORY_ITEMS; i++) {
+      this.slot(i).clear();
+    }
   }
 
   toJSON() {
@@ -307,6 +341,14 @@ export class BankView {
     this.buf.bytes.fill(0, this.o + BANK_OFF.items, this.o + BANK_OFF.items + NUM_BANK_ITEMS * BANK_ITEM_SIZE);
     present.forEach((bytes, i) => this.buf.setBytes(this.o + BANK_OFF.items + i * BANK_ITEM_SIZE, bytes));
     this.numItems = present.length;
+  }
+
+  // See InventoryView.discardStaleSlotsBeyondCount() - same real-file-observed
+  // issue, applied to the bank's 200 slots.
+  discardStaleSlotsBeyondCount() {
+    for (let i = this.numItems; i < NUM_BANK_ITEMS; i++) {
+      this.slot(i).clear();
+    }
   }
 
   toJSON() {

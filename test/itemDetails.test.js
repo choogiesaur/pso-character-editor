@@ -1,7 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { WeaponDetailsView, ArmorOrShieldDetailsView, UnitDetailsView, ToolDetailsView, isSRankWeaponType } from "../src/itemDetails.js";
+import {
+  WeaponDetailsView,
+  ArmorOrShieldDetailsView,
+  UnitDetailsView,
+  ToolDetailsView,
+  isSRankWeaponType,
+  maxToolStackSize,
+} from "../src/itemDetails.js";
 
 function bytesFromHex(hex, totalLen = 20) {
   const out = new Uint8Array(totalLen);
@@ -113,6 +120,15 @@ test("unit equippedSlotIndex round-trips and overwrites the whole byte (matching
   // this is the real game's behavior (newserv overwrites data1[4] wholesale
   // with the slot index), not something to work around here.
   assert.equal(u.isUnidentified, false);
+});
+
+test("maxToolStackSize matches newserv's DEFAULT_TOOL_LIMITS_V3_V4", () => {
+  assert.equal(maxToolStackSize(0x00), 10); // Monomate family
+  assert.equal(maxToolStackSize(0x02), 1); // tech disks don't stack
+  assert.equal(maxToolStackSize(0x09), 1); // Scape Doll
+  assert.equal(maxToolStackSize(0x10), 99); // Photon Drop
+  assert.equal(maxToolStackSize(0x11), 1); // last table entry
+  assert.equal(maxToolStackSize(0x50), 1); // beyond the table clamps to the last entry
 });
 
 test("Trimate: tool stack count decodes correctly", () => {

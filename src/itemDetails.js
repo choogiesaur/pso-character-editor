@@ -258,6 +258,18 @@ export class UnitDetailsView {
   }
 }
 
+// Max in-inventory/bank stack size per tool subtype (data1[1]) on GameCube -
+// newserv's ItemData::StackLimits::DEFAULT_TOOL_LIMITS_V3_V4. Different tool
+// types cap differently: most consumables (Monomate, Antidote, ...) stack to
+// 10, one-per-slot items (tech disks, Scape Dolls, materials, ...) cap at 1,
+// and Photon Drops uniquely cap at 99. A data1[1] beyond this table's range
+// clamps to the last entry, matching newserv's StackLimits::get().
+export const TOOL_MAX_STACK_SIZES = [10, 10, 1, 10, 10, 10, 10, 10, 10, 1, 1, 1, 1, 1, 1, 1, 99, 1];
+
+export function maxToolStackSize(toolType) {
+  return TOOL_MAX_STACK_SIZES[Math.min(toolType, TOOL_MAX_STACK_SIZES.length - 1)];
+}
+
 export class ToolDetailsView {
   constructor(bytes, offset) {
     this.buf = new BufferView(bytes);

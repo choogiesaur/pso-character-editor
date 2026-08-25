@@ -62,9 +62,36 @@ fixed table, not a formula — see `src/levelExp.js` for where that table came
 from and its confidence caveats): changing level snaps experience to that
 level's minimum, and changing experience recomputes the level.
 
-The "Equipped" checkbox in Inventory enforces the same rules the game does
-(ported from newserv's `PlayerInventoryT::equip_item_index`/
-`unequip_item_index`): checking it for a weapon, armor, shield, or mag
+Inventory (30 slots) and bank (200 slots) only list the slots that actually
+hold an item - there's no "number of items" field, and no need to scroll
+past dozens of blank rows either. A "+ Add item…" button at the end of the
+table opens the same item-picker dialog against the next free slot; the
+edit (pencil) and delete (trash) icons at the start of each row change or
+remove what's there. The actual stored count and packing are recomputed
+automatically at download time, since the save format requires items packed
+contiguously from slot 0 with no gaps.
+
+Real save files can carry inert leftover item bytes past the game's own
+item count (items moved/removed without the trailing bytes being zeroed) -
+`present`-flagged slots the actual game itself never reads, since every
+inventory lookup in newserv is bounded by `x < num_items`. This editor
+clears that leftover data once, at load time (`discardStaleSlotsBeyondCount`
+in `src/gcCharacter.js`), so it can't resurface as phantom duplicate items or
+get baked into the save by the auto-compaction above. Confirmed against this
+project's own fixture file: 3 of its 4 characters had this stale data,
+including one case where it looked like a fully-equipped duplicate mag.
+
+Inventory also shows an **Amount** column for stackable tools (Monomate,
+Antidote, and similar) - unlike bank items, inventory items have no
+dedicated amount field; the count is read from the tool's own item data.
+Different tool types cap at different stack sizes (most consumables at 10,
+one-per-slot items like tech disks/Scape Dolls at 1, Photon Drops uniquely
+at 99 - see `TOOL_MAX_STACK_SIZES` in `src/itemDetails.js`, ported from
+newserv's `DEFAULT_TOOL_LIMITS_V3_V4`), which the input enforces.
+
+Equipping a weapon, armor, shield, or mag (the "Equipped" checkbox) enforces
+the same rule the game does (ported from newserv's
+`PlayerInventoryT::equip_item_index`/`unequip_item_index`): checking it
 auto-unchecks any other equipped item of that same kind, since only one of
 each can be worn at once — checked against a real character's save, which
 had exactly one of each equipped and no units. Units are the exception: up
@@ -72,12 +99,6 @@ to 4 can be equipped simultaneously, each tracked by its own slot index
 (0-3) stored in the unit's own item data rather than by inventory position,
 and unequipping armor also unequips any units riding on it (units need
 armor worn to function). Attempting to equip a 5th unit is refused.
-
-Inventory (30 slots) and bank (200 slots) always show every slot - there's no
-"number of items" field to set. A slot counts as an item once you fill it
-(via "Edit item…") and stops once you empty it ("Clear"); the actual stored
-count and packing are recomputed automatically at download time, since the
-save format requires items packed contiguously from slot 0 with no gaps.
 
 Each item slot has an "Edit item…" button opening a dialog
 (`web/itemEditor.js`) with a category-grouped, searchable picker (Weapons /

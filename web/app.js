@@ -6,7 +6,7 @@ import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encrypt
 import { loadItemNames, decoratedItemName } from "./itemSearch.js";
 import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
-import { WeaponDetailsView, UnitDetailsView } from "../src/itemDetails.js";
+import { WeaponDetailsView, UnitDetailsView, maxToolStackSize } from "../src/itemDetails.js";
 
 const state = {
   loadedFiles: [], // { name, bytes, sniff }
@@ -419,31 +419,54 @@ function renderLevelExperience(c) {
 // automatically at download time (see compactInventoryAndBank below), since
 // the game requires items packed contiguously from slot 0 and there's no
 // sane single number to show while the UI allows filling any slot directly.
+// Only occupied slots get a row - the rest is spare capacity, reached
+// through the "+ Add item…" button instead of scrolling past dozens of
+// blank rows in a fixed 30/200-row table. Picking an item in the dialog is
+// what actually marks the slot present (see itemEditor.js's selectItem);
+// canceling without picking one leaves it untouched.
+function addItemButton(allSlots, c) {
+  const freeSlot = allSlots.find((s) => !s.present);
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "secondary add-item-button";
+  btn.textContent = freeSlot ? "+ Add item…" : `Full (${allSlots.length}/${allSlots.length})`;
+  btn.disabled = !freeSlot || !state.itemNames;
+  if (freeSlot) {
+    btn.addEventListener("click", () => {
+      openItemEditor(freeSlot, state.itemNames, () => renderSectionContent());
+    });
+  }
+  return btn;
+}
+
 function renderInventory(c) {
   const fieldset = document.createElement("fieldset");
   const legend = document.createElement("legend");
-  const presentCount = c.inventory.items.filter((s) => s.present).length;
-  legend.textContent = `Inventory (${presentCount} item${presentCount === 1 ? "" : "s"})`;
+  const allSlots = c.inventory.items;
+  const presentSlots = allSlots.filter((s) => s.present);
+  legend.textContent = `Inventory (${presentSlots.length}/${allSlots.length} items)`;
   fieldset.appendChild(legend);
 
   const table = document.createElement("table");
   table.className = "items";
   table.innerHTML =
-    '<thead><tr><th>#</th><th class="row-actions-header"></th><th>Equipped</th><th>Item</th><th>data1</th><th>data2</th><th>Meseta</th></tr></thead>';
+    '<thead><tr><th>#</th><th class="row-actions-header"></th><th>Equipped</th><th>Amount</th><th>Item</th><th>data1</th><th>data2</th><th>Meseta</th></tr></thead>';
   const tbody = document.createElement("tbody");
-  c.inventory.items.forEach((slot, i) => {
+  presentSlots.forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, true, c));
   });
   table.appendChild(tbody);
   fieldset.appendChild(table);
+  fieldset.appendChild(addItemButton(allSlots, c));
   return fieldset;
 }
 
 function renderBank(c) {
   const fieldset = document.createElement("fieldset");
   const legend = document.createElement("legend");
-  const presentCount = c.bank.items.filter((s) => s.present).length;
-  legend.textContent = `Bank (${presentCount} item${presentCount === 1 ? "" : "s"})`;
+  const allSlots = c.bank.items;
+  const presentSlots = allSlots.filter((s) => s.present);
+  legend.textContent = `Bank (${presentSlots.length}/${allSlots.length} items)`;
   fieldset.appendChild(legend);
 
   const grid = document.createElement("div");
@@ -456,11 +479,12 @@ function renderBank(c) {
   table.innerHTML =
     '<thead><tr><th>#</th><th class="row-actions-header"></th><th>Amount</th><th>Item</th><th>data1</th><th>data2</th></tr></thead>';
   const tbody = document.createElement("tbody");
-  c.bank.items.forEach((slot, i) => {
+  presentSlots.forEach((slot, i) => {
     tbody.appendChild(itemRow(i, slot, false, c));
   });
   table.appendChild(tbody);
   fieldset.appendChild(table);
+  fieldset.appendChild(addItemButton(allSlots, c));
   return fieldset;
 }
 
@@ -478,6 +502,13 @@ function displayNameForSlot(slot) {
     return decoratedItemName(baseName, { isSRank: weapon.isSRank, customName: weapon.customName });
   }
   return baseName;
+}
+
+// Only tools stack past 1, and different tool types cap at different sizes
+// (see maxToolStackSize) - everything else is inherently a single item, so
+// there's nothing to edit.
+function maxAmountForSlot(slot) {
+  return slot.data.category === 0x03 ? maxToolStackSize(slot.data.type) : 1;
 }
 
 // Which mutually-exclusive equip slot (if any) an inventory item competes
@@ -608,19 +639,19 @@ function itemRow(index, slot, isInventorySlot, c) {
   });
   actionsTd.appendChild(editItemBtn);
   // There's no raw "present" checkbox: it's driven by whether a slot has an
-  // item in it at all (via the edit/delete icons here), not toggled directly
-  // - newserv's own debug tooling flags present=0 on a slot that's otherwise
-  // counted as an item as data corruption ("missing present flag"), so
-  // leaving it set while emptying an item wouldn't make sense. The delete
-  // icon only appears once there's actually something to clear.
-  if (slot.present) {
-    const clearBtn = iconButton("Clear item", DELETE_ICON_SVG);
-    clearBtn.addEventListener("click", () => {
-      slot.clear();
-      rebuild();
-    });
-    actionsTd.appendChild(clearBtn);
-  }
+  // item in it at all, not toggled directly - newserv's own debug tooling
+  // flags present=0 on a slot that's otherwise counted as an item as data
+  // corruption ("missing present flag"), so leaving it set while emptying an
+  // item wouldn't make sense. Every row reaching here is already present
+  // (only occupied slots get a row at all - see renderInventory/renderBank),
+  // so clearing always removes this row from the list entirely, which shifts
+  // every row after it - a full section redraw, not a local one.
+  const clearBtn = iconButton("Clear item", DELETE_ICON_SVG);
+  clearBtn.addEventListener("click", () => {
+    slot.clear();
+    renderSectionContent();
+  });
+  actionsTd.appendChild(clearBtn);
 
   const indexTd = document.createElement("td");
   indexTd.textContent = String(index + 1);
@@ -643,7 +674,23 @@ function itemRow(index, slot, isInventorySlot, c) {
     });
     middleTd.appendChild(equipCb);
   } else {
-    middleTd.appendChild(numberInput(slot.amount, (v) => (slot.amount = v), { min: 0 }));
+    const amountInput = numberInput(slot.amount, (v) => (slot.amount = v), { min: 0, max: maxAmountForSlot(slot) });
+    amountInput.className = "amount-input";
+    middleTd.appendChild(amountInput);
+  }
+
+  // Unlike bank, inventory items have no dedicated amount field at all - a
+  // slot only shows one when it actually holds a stackable tool (see
+  // InventoryItemSlotView.amount); everything else is a single item, same
+  // as how the Meseta cell below only appears for meseta.
+  const inventoryAmountTd = document.createElement("td");
+  if (isInventorySlot) {
+    const maxAmount = maxAmountForSlot(slot);
+    if (maxAmount > 1) {
+      const amountInput = numberInput(slot.amount, (v) => (slot.amount = v), { min: 1, max: maxAmount });
+      amountInput.className = "amount-input";
+      inventoryAmountTd.appendChild(amountInput);
+    }
   }
 
   const itemTd = document.createElement("td");
@@ -672,7 +719,11 @@ function itemRow(index, slot, isInventorySlot, c) {
   data2Td.className = "raw-hex-display";
   data2Td.textContent = slot.data.data2Hex;
 
-  tr.append(indexTd, actionsTd, middleTd, itemTd, data1Td, data2Td);
+  if (isInventorySlot) {
+    tr.append(indexTd, actionsTd, middleTd, inventoryAmountTd, itemTd, data1Td, data2Td);
+  } else {
+    tr.append(indexTd, actionsTd, middleTd, itemTd, data1Td, data2Td);
+  }
 
   if (isInventorySlot) {
     const meseTd = document.createElement("td");

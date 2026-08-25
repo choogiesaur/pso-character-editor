@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { GciFile, GciSystemFile, decryptGciCharacterData } from "../src/gci.js";
 import { GcCharacterFileView } from "../src/gcCharacter.js";
+import { seedFromSystemFile, openGciCharacterFile } from "../src/gcSaveEditor.js";
 
 const FIXTURES = "test";
 
@@ -10,14 +11,20 @@ function loadFixture(name) {
   return new Uint8Array(readFileSync(`${FIXTURES}/${name}`));
 }
 
-function realCharacter() {
+// Raw parse with no load-time sanitization, for tests that need to see (or
+// deliberately re-introduce) the stale-data condition discardStaleSlotsBeyondCount
+// exists to clean up.
+function rawCharacterFile() {
   const sysBytes = loadFixture("REDACTED_SYSTEM_00.gci");
   const seed = new GciSystemFile(new GciFile(sysBytes).dataSection).round1Seed;
   const charBytes = loadFixture("REDACTED_CHARACTER_00.gci");
   const gci = new GciFile(charBytes);
   const decrypted = decryptGciCharacterData(gci.dataSection, seed);
-  const file = new GcCharacterFileView(decrypted);
-  return file.characters.find((c) => !c.isEmpty);
+  return new GcCharacterFileView(decrypted);
+}
+
+function realCharacter() {
+  return rawCharacterFile().characters.find((c) => !c.isEmpty);
 }
 
 test("InventoryView.compact() is a no-op on already-packed real inventory data", () => {
@@ -84,6 +91,31 @@ test("InventoryItemSlotView.clear() zeroes the whole slot, not just the item", (
   assert.equal(slot.data.data1Hex, "000000000000000000000000");
 });
 
+test("InventoryItemSlotView.amount reads a stackable tool's real count and is fixed at 1 for everything else", () => {
+  const c = realCharacter();
+  const tool = c.inventory.items.find((s) => s.present && s.data.category === 0x03);
+  assert.ok(tool, "expected at least one tool in the real inventory fixture");
+  assert.equal(tool.amount, tool.data.buf.u8(tool.data.o + 5));
+  assert.ok(tool.amount > 1);
+
+  const weapon = c.inventory.items.find((s) => s.present && s.data.category === 0x00);
+  assert.ok(weapon, "expected at least one weapon in the real inventory fixture");
+  assert.equal(weapon.amount, 1);
+});
+
+test("InventoryItemSlotView.amount round-trips for a stackable tool and is a no-op set for non-stackable items", () => {
+  const c = realCharacter();
+  const slot = c.inventory.slot(0);
+  slot.data.setItemByPrimaryIdentifier("030000"); // Monomate, max stack 10
+  slot.present = true;
+  slot.amount = 7;
+  assert.equal(slot.amount, 7);
+
+  slot.data.setItemByPrimaryIdentifier("030200"); // tech disk, max stack 1 - not stackable
+  slot.amount = 5; // should be silently ignored, same as newserv's set_tool_item_amount
+  assert.equal(slot.amount, 1);
+});
+
 test("BankItemSlotView.clear() zeroes the whole slot", () => {
   const c = realCharacter();
   const slot = c.bank.slot(0);
@@ -94,4 +126,46 @@ test("BankItemSlotView.clear() zeroes the whole slot", () => {
   assert.equal(slot.present, false);
   assert.equal(slot.amount, 0);
   assert.equal(slot.data.data1Hex, "000000000000000000000000");
+});
+
+test("InventoryView.discardStaleSlotsBeyondCount() clears present flags at/beyond numItems, keeping earlier slots untouched", () => {
+  const c = realCharacter();
+  for (const slot of c.inventory.items) slot.clear();
+  c.inventory.slot(0).data.setItemByPrimaryIdentifier("030000");
+  c.inventory.slot(0).present = true;
+  c.inventory.numItems = 1;
+  // Stale garbage: present beyond the real count, as observed in this
+  // project's own fixture (see the real-file regression test below).
+  c.inventory.slot(5).data.setItemByPrimaryIdentifier("030002");
+  c.inventory.slot(5).present = true;
+
+  c.inventory.discardStaleSlotsBeyondCount();
+
+  assert.equal(c.inventory.slot(0).present, true);
+  assert.equal(c.inventory.slot(5).present, false);
+  assert.equal(c.inventory.items.filter((s) => s.present).length, 1);
+});
+
+test("real fixture: a character's raw inventory has present-flagged slots past numItems, which openGciCharacterFile discards on load", () => {
+  // Documents the actual bug found while testing the app in a browser: some
+  // real characters in this project's own fixture carry inert leftover item
+  // bytes (with present still set) past their inventory's numItems - the
+  // real game never reads them (every lookup in newserv's PlayerInventoryT
+  // is bounded by `x < num_items`), but this editor's present-flag-driven
+  // UI would otherwise show them as extra/duplicate items and could even
+  // bake them into the save via compact() on download.
+  const raw = rawCharacterFile();
+  const REDACTED_NAME = raw.characters.find((c) => !c.isEmpty && c.name.text === "REDACTED_NAME");
+  assert.ok(REDACTED_NAME, "expected the REDACTED_NAME fixture character to be present");
+  const staleBeyond = REDACTED_NAME.inventory.items.filter((s, i) => i >= REDACTED_NAME.inventory.numItems && s.present);
+  assert.ok(staleBeyond.length > 0, "expected this real character to reproduce the stale-present-beyond-numItems condition");
+
+  const sysBytes = loadFixture("REDACTED_SYSTEM_00.gci");
+  const seed = seedFromSystemFile(sysBytes);
+  const charBytes = loadFixture("REDACTED_CHARACTER_00.gci");
+  const { characterFile } = openGciCharacterFile(charBytes, seed);
+  const loaded = characterFile.characters.find((c) => !c.isEmpty && c.name.text === "REDACTED_NAME");
+  const staleAfterLoad = loaded.inventory.items.filter((s, i) => i >= loaded.inventory.numItems && s.present);
+  assert.equal(staleAfterLoad.length, 0);
+  assert.equal(loaded.inventory.items.filter((s) => s.present).length, loaded.inventory.numItems);
 });

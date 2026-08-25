@@ -21,6 +21,17 @@ export function openGciCharacterFile(characterGciBytes, round1Seed, options = {}
   }
   const decryptedData = decryptGciCharacterData(gci.dataSection, round1Seed, options);
   const characterFile = new GcCharacterFileView(decryptedData);
+
+  // Real save files can carry inert leftover item bytes past numItems (see
+  // InventoryView.discardStaleSlotsBeyondCount) - clear those once here, at
+  // load time, before anything in the UI has a chance to read `.present`
+  // and treat them as real items.
+  for (const c of characterFile.characters) {
+    if (c.isEmpty) continue;
+    c.inventory.discardStaleSlotsBeyondCount();
+    c.bank.discardStaleSlotsBeyondCount();
+  }
+
   return { gci, decryptedData, round1Seed, characterFile };
 }
 
