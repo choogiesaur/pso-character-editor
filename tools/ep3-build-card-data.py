@@ -41,6 +41,31 @@ EQUIVALENT_SPELLINGS = {
     "A/T Swap Perm.": "A/T Swap Perm",
 }
 
+# Item flavour text is two originally-separate lines (what the item is, then
+# an equip restriction) joined by the same line-joining code as everything
+# else in flavour, with no punctuation between them - "Cane-type item Not
+# for Humanoids" reads as one run-on sentence. Only inserted for a fixed set
+# of clauses confirmed to be a complete restriction on their own, not a
+# guess at every card: several others in the raw data are themselves cut
+# short ("Hunter only unable", "Not for Humanoids Rangers cannot" - missing
+# "equip") by the same kind of window-length issue as the ability-text leak
+# above, and a period there would just dress up a truncation as if it were
+# a finished sentence.
+FLAVOUR_ITEM_TAG_RE = re.compile(r"^(Sword-type items?|Gun-type items?|Cane-type items?|Guard item|Mag)\s+(.+)$")
+FLAVOUR_SAFE_RESTRICTIONS = {
+    "Force only", "Hunter only", "Ranger only",
+    "Forces cannot equip", "Hunters cannot equip", "Rangers cannot equip",
+    "Not for Humanoids", "HUnewearl only",
+    "Hunter or Humanoid only", "Ranger or Humanoid only",
+}
+
+
+def split_flavour_tag(flavour):
+    m = FLAVOUR_ITEM_TAG_RE.match(flavour)
+    if m and m.group(2) in FLAVOUR_SAFE_RESTRICTIONS:
+        return f"{m.group(1)}. {m.group(2)}"
+    return flavour
+
 
 def strip_codes(s):
     return re.sub(r"\s+", " ", CONTROL_CODE.sub(" ", s)).strip()
@@ -268,6 +293,7 @@ def parse(src):
             ln.strip() for ln in text_lines[flavour_start:flavour_start + 5]
             if ln.strip() and not ln.strip().startswith("$") and not ln.strip().startswith("---")
         ))
+        flavour = split_flavour_tag(flavour)
 
         cards.append({
             "id": card_id,
