@@ -189,7 +189,10 @@ out.statBoxes = await evaluate(`[...document.querySelectorAll('.gc-stat')].map(e
 out.cardArtLoaded = await evaluate(`(() => { const i = document.querySelector('.game-card-img'); return i && i.complete && i.naturalWidth > 0; })()`);
 
 // Card #656 (Alive Aqhu) is a confirmed single-target card.
-out.cardTargetingSentence = await evaluate(`document.querySelector('.card-targeting')?.textContent ?? null`);
+out.cardTargetFact = await evaluate(`(() => {
+  const dt = [...document.querySelectorAll('.card-facts dt')].find(d => d.textContent === 'Target');
+  return dt ? dt.nextElementSibling?.textContent : null;
+})()`);
 
 out.glossaryBesideHeading = await evaluate(`
   (() => { const h = [...document.querySelectorAll('.modal-card .section-head')].find(e=>e.querySelector('h4')?.textContent==='Abilities');
@@ -273,7 +276,10 @@ await evaluate(`(() => { const s = document.querySelector('.filter-search'); s.v
 await sleep(400);
 await evaluate(`document.querySelector('.card-tile[title^="Heaven Punisher ("]')?.click()`);
 await sleep(400);
-out.heavenPunisherTargetingSentence = await evaluate(`document.querySelector('.card-targeting')?.textContent ?? null`);
+out.heavenPunisherTargetFact = await evaluate(`(() => {
+  const dt = [...document.querySelectorAll('.card-facts dt')].find(d => d.textContent === 'Target');
+  return dt ? dt.nextElementSibling?.textContent : null;
+})()`);
 await evaluate(`document.querySelector('.modal-close')?.click()`);
 await sleep(300);
 await evaluate(`(() => { const s = document.querySelector('.filter-search'); s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
