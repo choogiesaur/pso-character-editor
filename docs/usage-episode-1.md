@@ -1,0 +1,102 @@
+# Using the Episode I & II editor
+
+Covers the GameCube and Dreamcast character editor - both platforms share
+the same underlying item format, so this one guide covers both. See
+[usage-episode-3.md](usage-episode-3.md) for the separate Episode III card
+and deck editor.
+
+## Loading a save
+
+- **The two drop zones (GameCube and Dreamcast) are just for organization**
+  - which one you drop into doesn't gate anything. Platform, and which
+  role each GC file plays (system/character/guild card), are detected from
+  file contents, not extension or which zone received it - drop a DC file
+  on the GC zone and it still correctly lists itself under Dreamcast.
+- **Clear loaded files** resets everything back to empty, after confirming,
+  since it discards any edits you haven't downloaded yet.
+- **PSO GC stores three separate files per memory card slot**: a system
+  file (unencrypted; holds the encryption seed), a character file, and a
+  guild card file. Drop the system file and the character file together
+  and it decrypts automatically; if you only have the character file,
+  enter its round-1 seed as hex instead.
+- **Dreamcast recovers its own encryption seed from the save** - nothing
+  needs to be entered (the seed field stays available as a fallback).
+
+## Navigating a loaded character
+
+- **A horizontal tab strip switches between character slots** once a GC
+  character file loads - up to 4 of them (the container has physical room
+  for 7, but GC itself only ever shows/uses 4 per memory card block).
+  Dreamcast `.vms` files hold one character each, so there's no strip there.
+- **A vertical tab list switches sections** for the selected character:
+  Details / Inventory / Bank on GC, Details / Inventory on Dreamcast (no
+  Bank tab yet on DC even though the bank is decoded - it's reachable via
+  the JSON dump only, see below).
+
+## Details tab
+
+- **Level and experience are linked** - changing level snaps experience to
+  that level's minimum, and changing experience recomputes the level.
+
+## Inventory and bank
+
+- **Inventory (30 slots) and bank (200 slots) only list the slots that
+  actually hold an item**
+- **A "+ Add item…" button at the end of the table** opens the same
+  item-picker dialog against the next free slot; the edit (pencil) and
+  delete (trash) icons at the start of each row change or remove what's
+  there.
+- **The stored count and packing are recomputed automatically at download
+  time**, since the save format requires items packed contiguously from
+  slot 0 with no gaps - you never need to manage slot numbers by hand.
+- **Inventory shows an Amount column for stackable tools** (Monomate,
+  Antidote, and similar) - unlike bank items, inventory items have no
+  dedicated amount field; the count is read from the tool's own item data.
+  Different tool types cap at different stack sizes, which the input
+  enforces.
+- **A Type column** (Weapon/Armor/Shield/Unit/Mag/Tool/Meseta) follows
+  Amount in both tables.
+- **Equipping a weapon, armor, shield, or mag auto-unchecks any other
+  equipped item of the same kind** - only one of each can be worn at once.
+  Units are the exception: up to 4 can be equipped simultaneously.
+  Attempting to equip a 5th unit is refused.
+
+## Editing an item
+
+Each item slot has an **"Edit item…" button** opening a category-grouped,
+searchable picker (Weapons / Armor / Shields / Units / Mags / Tools) to
+change what the slot holds, plus structured fields for that item's
+instance-specific data:
+
+- **Weapons**: grind, special attack, and up to 3 percentage bonuses.
+  **S-rank weapons** get a custom name and special-ability list instead.
+- **Armor/shields**: slot count (armor only), DEF/EVP bonus.
+- **Units**: modifier.
+- **Tools**: stack count. **Tech disks** get a technique + level picker
+  instead of a plain stack count.
+- **Mags**: DEF/POW/DEX/MIND, synchro, IQ, color, photon blasts.
+
+See [../TECHNICAL.md](../TECHNICAL.md) for exactly what each field decodes
+and how it was verified.
+
+- **Some items share one display name with no other field to distinguish
+  them** - real, distinct catalog items, not picker duplicates or data
+  errors (e.g. six different shields all named "Barrier"). Where that
+  happens, the picker and the inventory/bank row append the item's own hex
+  ID (e.g. "AGITO [001003]") so the choice doesn't look arbitrary.
+- **Items that don't exist on Dreamcast are labeled "(GC only)"** in the
+  picker.
+- **A Details column shows a short text summary** of the same
+  instance-specific fields the edit dialog exposes as controls (grind and
+  bonuses for a weapon, slots/DEF/EVP for armor, etc.) instead of raw
+  `data1`/`data2` hex - still read-only, since real edits go through the
+  "Edit item…" dialog.
+
+## Dreamcast specifics
+
+- **The Details tab additionally shows**: name, class, section ID, meseta,
+  play time, level/experience, stats, guild card number, and the two
+  online-mail identity fields.
+- **Inventory behaves identically to GC's** - same item picker,
+  Details column, and equip behavior, since it's the same underlying item
+  format.

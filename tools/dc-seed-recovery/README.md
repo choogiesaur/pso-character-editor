@@ -83,10 +83,12 @@ node recover.mjs <vmu-image.bin> [more-from-the-same-console.bin ...]
 Runs all three stages and verifies the CRC. Give it several saves from one
 console when you have them - it makes stage 2 much more reliable.
 
-Verified against every reference save available, including two emulated
-consoles whose seeds differ (`0xffed1222` and `0xfffff86f`), and, as a
-control, by recovering a known-correct seed from scratch on a console whose
-two seeds are equal.
+Verified against every reference save available: a real console whose seeds
+differ (`0xd064111c`/`0x111c533a` - the original problem that started this
+investigation), several emulated consoles whose seeds differ too (`0xffed1222`
+and `0xfffff86f`, plus other JPN identities in `vmu/` with their own distinct
+seed[0] values), and, as a control, by recovering a known-correct seed from
+scratch on a console whose two seeds are equal.
 
 ## The other scripts
 
@@ -105,8 +107,10 @@ Stages and dead ends, kept because they document the route:
 | `tail-seed-search.mjs` | Pre-cascade search of the tail; superseded by `cascade-seed0.mjs` |
 | `blind-zero-search.mjs` | Blind 32-bit single-seed search scored by zero-byte count; superseded, kept as the reference for why the old approach could not work |
 
-## Not covered
+## Guild card files
 
-Guild card files (`PSO______GCD`) do not decrypt with the pair recovered for
-the character save, so they carry their own seeds or scheme. There is no
-decoder for them in this project.
+Guild card files (`PSO______GCD`, `PSO______2GC` on V2) use the same cipher
+and the same seed as the character save - recovering it works exactly as
+above, and nothing here is a second secret to find. `src/dcGuildCardFile.js`
+decodes them (different geometry - encrypted region size, checksum length -
+see its own header comment for why); `bin/dump-dc-guild-cards.js` is the CLI.

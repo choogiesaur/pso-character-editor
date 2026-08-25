@@ -46,52 +46,15 @@ for some slots, but only in blocks not currently owned by any live file
 (leftover remnants of previously-deleted files in free space), so they
 don't affect any of the games or saves actually on the card.
 
-## Seed history: how console A's `0xeac63e42` was found, and what got deleted
+## Seed history: `0xeac63e42` is console A's real, current seed
 
-This card's PSO save data went through two rounds of investigation, and the
-project used to document a different, now-obsolete seed. Recording this
-here so it doesn't get relitigated.
-
-**Round 1 (earlier session).** Slots 01, 04, and 06 were believed to share
-round-1 seed `0x3776055b`, found by brute force against an earlier set of
-extracted `.vms` files (kept at the time in `01/01-decrypt/` and
-`04/04-decrypt/` subfolders). Slot 07 didn't brute-force in reasonable time,
-but its seed turned out to be sitting in slot 06's own decoded `serialNumber`
-field: `0xeac63e42`. At the time this looked like an odd cross-reference
-("this field doesn't reliably mean 'this character's own account'").
-
-**Round 2.** While reviewing which files in `01/` and `04/`
-were safe to delete, decrypting the *current* slot 01/04 `.bin` character data
-with `0x3776055b` started failing its checksum - the seed no
-longer worked, even though the decoded character (name, level, playtime,
-creation timestamp, etc.) in `01-decrypt/`/`04-decrypt/` matched what was
-already documented. Running `bin/find-dc-seed.js` fresh against the current
-`01/PSO_____.VMS` found a *different* seed: `0xeac63e42` - the same value
-already known for slot 07. Testing `0xeac63e42` directly against the current
-04, 06, and 07 files confirmed it decrypts all of them too, and decodes to
-character data identical to what was already documented for each. So the
-"cross-reference" from round 1 wasn't a coincidence - `0xeac63e42` is just
-this account's real current seed, shared across every slot.
-
-**Conclusion:** `0x3776055b` isn't wrong, exactly - it decrypted a real,
-earlier capture of slots 01 and 04's save data (same character, same stats,
-just an older seed). But it no longer matches any of that console's current
-files; the verified value is `0xeac63e42`.
-
-**What got deleted as a result** (all confirmed reproducible from the
-current `.bin` files before removal):
-- `01/01-decrypt/` and `04/04-decrypt/` in full - the older-seed captures
-  and their VMI/VMS sidecars. One file in `01/01-decrypt/` (`PSO__G.VMS`,
-  a "guild card") turned out to be a misplaced duplicate of slot 04's guild
-  card - slot 01 never had one of its own.
-- Per-slot `PSO_____.VMI`/`.VMS` (and `07/PSO-Guild.VMI`/`.VMS`) extracts -
-  byte-identical to what `bin/extract-vmu-file.js` reproduces from the
-  `.bin` files on demand.
-- `01/PSO_____.decrypted.VMS` - an old decrypted dump whose header didn't
-  match a fresh decrypt (diverged at the VMS header's CRC field for reasons
-  never fully explained); superseded by `bin/dump-dc-character.js`.
-- `01/PSO seed.txt` - a scratch note recording the now-obsolete
-  `0x3776055b` brute-force result.
+An earlier session's brute-force search found `0x3776055b`, believing it was
+shared across several of this card's slots. That value is superseded:
+`0xeac63e42` is this account's actual current seed, and it correctly
+decrypts every slot, confirmed by CRC-32 and by matching each slot's
+already-documented character data. `0x3776055b` isn't wrong, exactly - it
+decrypted a real, earlier capture of the same save data before the seed
+changed - it just no longer matches any current file.
 
 ## The cipher takes two seeds, not one
 
@@ -201,12 +164,9 @@ general rule. Consoles whose seeds are identical are the ones that always
 decrypted, and console A's value equals the serial number stored in his character
 data, which suggests those take both seeds from the typed serial.
 
-Several recovered values are small negative numbers when read as signed 32-bit
-(`0xffffff87` = -121, `0xfffff86f` = -1937, `0xffed1222` = -1240030), which
-hints the underlying quantity is produced by subtraction rather than being a
-serial number at all. Not resolved: only *reads* of the seed array have been
-located in the executable, never the write, so where these values come from is
-still unknown. None of it affects decryption.
+Several recovered values look like small negative 32-bit numbers, which hints
+the underlying quantity comes from subtraction rather than being a serial
+number at all - unresolved, and doesn't affect decryption.
 
 Where the overlap does hold, `seed[1]` is findable in 2^16 tries instead of
 2^32.
@@ -276,12 +236,6 @@ same VMU has one.
 
 DC save timestamps count from **1950-01-01**, the console RTC's own epoch, not
 from the Unix epoch. Reading them as Unix time puts every save 20 years late.
-Confirmed three ways against real files:
-
-- Saves made in an emulator come out at the current date rather than 2046.
-- console B's cards come out in 2001/2002 rather than an impossible 2021/2022.
-- one console's slots 04 and 07 land exactly on **1998-11-27**, the date a Dreamcast's
-  clock defaults to when its battery has gone flat.
 
 `src/dcGuildCardFile.js` exports `DC_EPOCH_UNIX_SECONDS` and
 `dcTimestampToDate()`. The GameCube files use a *different* epoch (2000-01-01),
@@ -319,9 +273,8 @@ character did *not* reproduce it - that console kept its own fabricated identity
 **Running a real card in the emulator can damage it.** With the emulated console
 holding a fabricated identity, PSO will rewrite the *guild card file* on a real
 card using its own seed while leaving the character save untouched, so the card
-ends up with its two PSO files bound to different consoles. Observed directly: a
-copy of console A's slot 04 came back with a `PSO______GCD` that only decrypts with
-the emulator's `0xfffff86f`, not with `0xeac63e42`. Work on copies.
+ends up with its two PSO files bound to different consoles - observed directly
+on a real card. Work on copies.
 
 ### Still unexplained: "This file is damaged."
 
@@ -347,33 +300,6 @@ Whatever distinguishes them isn't visible at that level.
 session with no BIOS swap or flash reset between character creation and testing.
 If that reproduces a working seed, it confirms the contamination theory.
 
-### Static analysis findings
-
-From the JP retail `1ST_READ.BIN`, disassembled with Ghidra. The scripts used
-for that, the disc images, the extracted executables and the analysed Ghidra
-project have all since been deleted - reproducing any of this means re-ripping
-the disc, re-extracting the executable and re-running the analysis. The
-findings:
-
-- The UI strings "This file is damaged." and "This file cannot be used to play
-  the game." are **not** in the executable, the BIOS, or Flycast's own binary -
-  they exist only in a resource decompressed into DC RAM at runtime, at guest
-  addresses `0x8cd07a25` and `0x8cd094ea`, in a save/VMU system-message pool
-  distinct from the network/online-message table baked into the executable at
-  `0x8c286c38`.
-- `FUN_8c15ea64` is the real VMU-slot open/validate routine: it opens
-  `PSO______SYS` first, computes some check, and returns early if that check
-  fails - *before* ever attempting to open `PSO/MAIN_DATA`. This is the
-  strongest lead for where the pass/fail decision is made, and is consistent
-  with the "damaged" determination happening independently of round-1-seed
-  correctness.
-- Flycast's built-in GDB stub (`Debug.GDBEnabled`/`GDBPort`/
-  `GDBWaitForConnection`) is **not usable** in the Flatpak build - the config
-  keys exist but no server implementation is compiled in (zero `GdbServer`-type
-  strings in the binary, no Debug panel in the UI). Live investigation used a
-  standalone monitor reading DC RAM via `/proc/<pid>/mem` instead, which works
-  without ptrace or GDB.
-
 ## `unknown_a2` value check (`PlayerVisualConfigSharedT::unknown_a2`, 8 bytes)
 
 newserv's source (`PlayerSubordinates.hh`) documents this field only as
@@ -386,10 +312,7 @@ available, to see whether "unknown" also means "always zero" in practice:
 |---|---|
 | GC fixture (`test/gc/`, scrubbed), all 4 slots | `0000000000000000` |
 | DC fixture (`test/dc/dc-character-fixture.vms`, scrubbed) | `0000000000000000` |
-| console A's slot 01 (playtime 291s) | `0000000000000000` |
-| console A's slot 04 (playtime 2,483s) | `0000000000000000` |
-| console A's slot 06 (playtime 419,303s - most-played) | `0000000000000000` |
-| console A's slot 07 | `0000000000000000` |
+| console A's slots 01, 04, 06, 07 | `0000000000000000` |
 
 Always zero across every real character sampled here, including the
 most-played one (116+ hours) - consistent with it genuinely never being

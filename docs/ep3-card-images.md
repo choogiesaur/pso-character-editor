@@ -39,7 +39,9 @@ were distributed.
 ## Card images — extracted
 
 `tools/ep3-extract-card-images.py` does the whole chain in one pass. Point it at
-a `cardtex_full.afs` pulled off your own disc:
+a `cardtex_full.afs` pulled off your own disc using `dolphin-tool` — the
+command-line utility that ships with the [Dolphin](https://dolphin-emu.org/)
+GameCube/Wii emulator, installed alongside the regular `dolphin-emu` binary:
 
 ```sh
 dolphin-tool extract -i "PSO Episode III.rvz" -s cardtex_full.afs -o ./out
@@ -49,7 +51,16 @@ python3 tools/ep3-extract-card-images.py out/files/cardtex_full.afs web/data/ep3
 That produces **4,986 PNGs** (~188 MB). All 700 cards in `ep3-cards.json` get an
 image; the ~84 extra images are ID slots with no card definition.
 
-Under Flatpak, grant Dolphin access to the disc image and the output first:
+**Under Flatpak** (`org.DolphinEmu.dolphin-emu`), `dolphin-tool` isn't a bare
+executable on `PATH` — it has to be invoked through `flatpak run`'s
+`--command=` flag instead:
+
+```sh
+flatpak run --command=dolphin-tool org.DolphinEmu.dolphin-emu extract -i "PSO Episode III.rvz" -s cardtex_full.afs -o ./out
+```
+
+It also needs filesystem access to the disc image and the output directory
+granted first:
 
 ```sh
 flatpak override --user --filesystem=/path/to/games:ro org.DolphinEmu.dolphin-emu
