@@ -291,7 +291,16 @@ export function buildFilterBar({ filters, abilities, costs, colors = CARD_COLORS
   search.placeholder = "Search name, ability or card ID";
   search.className = "filter-search";
   search.value = filters.search;
-  search.addEventListener("input", () => { filters.search = search.value.trim(); onChange(); });
+  // Every keystroke rebuilds a several-hundred-card grid, so typing at
+  // normal speed without this queues up a rebuild per character and the
+  // input visibly lags behind what was typed. Debouncing lets a fast typist
+  // finish a word before the (still real, still synchronous) rebuild runs.
+  let searchDebounce = null;
+  search.addEventListener("input", () => {
+    filters.search = search.value.trim();
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(onChange, 150);
+  });
   top.appendChild(search);
 
   if (showOwnership) {
@@ -501,11 +510,18 @@ export function openAbilityGlossary(abilitiesByName, focusName, { allCards, onOp
 
     // abilitiesByName maps aliases too, so de-duplicate before listing.
     const entries = [...new Set(abilitiesByName.values())].sort((a, b) => a.name.localeCompare(b.name));
-    const countFor = (a) => {
-      if (!allCards) return 0;
-      const names = new Set([a.name, ...(a.aliases ?? [])]);
-      return allCards.filter((c) => isCollectable(c) && (c.abilities ?? []).some((t) => names.has(t.name))).length;
-    };
+    // Counted once per entry up front rather than inside render(): neither
+    // allCards nor an ability's own aliases change while this dialog is
+    // open, so re-scanning all ~700 cards for every visible entry on every
+    // keystroke was pure waste - it only ever produces the same number.
+    const countByName = new Map();
+    if (allCards) {
+      for (const a of entries) {
+        const names = new Set([a.name, ...(a.aliases ?? [])]);
+        countByName.set(a.name, allCards.filter((c) => isCollectable(c) && (c.abilities ?? []).some((t) => names.has(t.name))).length);
+      }
+    }
+    const countFor = (a) => countByName.get(a.name) ?? 0;
     const render = () => {
       const q = search.value.trim().toLowerCase();
       list.replaceChildren();
