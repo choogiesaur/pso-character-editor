@@ -56,13 +56,21 @@ let allCards = [];
 let cardsById = new Map();
 let allAbilities = [];
 let abilitiesByName = new Map();
+// Card id -> real in-game catalog position, for the 508 of 532 collectable
+// cards it's known for (every ITEM/ACTION/CREATURE/ASSIST card - found as a
+// literal array in the game's own executable, see docs/reference/README.md).
+// SC cards and non-collectable cards were never going to be in it - they
+// don't have a catalog position to find.
+let gameOrderById = new Map();
 
 const cardsReady = Promise.all([
   fetch("./data/ep3-cards.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
   fetch("./data/ep3-abilities.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-]).then(([cards, abilities]) => {
+  fetch("./data/ep3-card-order.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+]).then(([cards, abilities, order]) => {
   allCards = cards.slice().sort((a, b) => a.id - b.id);
   cardsById = new Map(allCards.map((c) => [c.id, c]));
+  gameOrderById = new Map(order.map((e) => [e.id, e.position]));
   allAbilities = abilities.slice().sort((a, b) => a.name.localeCompare(b.name));
   // Cards spell some abilities inconsistently ("Tech x2" / "Tech X2"), so the
   // glossary carries the alternates as aliases and every spelling resolves.
@@ -303,6 +311,7 @@ function renderCards(c) {
   sortRow.appendChild(el("span", "filter-label", "Order"));
   const sortSelect = document.createElement("select");
   for (const [value, label] of [
+    ["game", "Game order"],
     ["type", "Card type, then number"],
     ["number", "Card number"],
     ["name", "Name"],
@@ -326,6 +335,21 @@ function renderCards(c) {
     const copy = [...list];
     if (order === "number") return copy.sort((a, b) => a.id - b.id);
     if (order === "name") return copy.sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+    if (order === "game") {
+      // Cards with no confirmed catalog position (SC cards, which the game
+      // shows via the character roster rather than this catalog, and
+      // non-collectable cards, which can't appear in a collection at all)
+      // sort after every card that does, by id among themselves - there's
+      // no real position to approximate for them.
+      return copy.sort((a, b) => {
+        const pa = gameOrderById.get(a.id);
+        const pb = gameOrderById.get(b.id);
+        if (pa !== undefined && pb !== undefined) return pa - pb;
+        if (pa !== undefined) return -1;
+        if (pb !== undefined) return 1;
+        return a.id - b.id;
+      });
+    }
     return copy.sort((a, b) => {
       const ta = TYPE_ORDER.indexOf(a.type);
       const tb = TYPE_ORDER.indexOf(b.type);

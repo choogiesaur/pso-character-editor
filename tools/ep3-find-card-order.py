@@ -3,10 +3,14 @@
 for evidence that the file stores cards in the game's real display order.
 
 Background: web/data/ep3-cards.json's own `id` is card ID, not display
-order - the game's own menus number cards differently. tools/
-ep3-known-card-order.json holds ~355 of the 700 cards where the real
-display position IS known (cross-referenced against two fan sites and
-real screenshots).
+order - the game's own menus number cards differently.
+web/data/ep3-card-order.json holds the display position for every card
+this has been able to confirm - originally built from cross-referencing
+two fan sites against real screenshots, then superseded by a real hit
+this script found directly in the game's own executable (PsoV3.dol): a
+literal position array covering 508 of the 532 collectable cards. It
+lives under web/data/ (not tools/) because the app fetches it directly to
+offer a real "game order" sort.
 
 This script doesn't assume a fixed record layout or a literal contiguous
 array. For every known card, in every position, it looks for that card's
@@ -40,7 +44,7 @@ import struct
 import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_ORDER_FILE = os.path.join(SCRIPT_DIR, "ep3-known-card-order.json")
+DEFAULT_ORDER_FILE = os.path.join(SCRIPT_DIR, "..", "web", "data", "ep3-card-order.json")
 
 
 # ---------------------------------------------------------------- PRS
@@ -286,7 +290,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*", help="files to scan")
     ap.add_argument("--glob", action="append", default=[], help="glob pattern(s) of files to scan, in addition to FILES")
-    ap.add_argument("--known-order", default=DEFAULT_ORDER_FILE, help="JSON file of {position, id, name} entries (default: tools/ep3-known-card-order.json)")
+    ap.add_argument("--known-order", default=DEFAULT_ORDER_FILE, help="JSON file of {position, id, name} entries (default: web/data/ep3-card-order.json)")
     ap.add_argument("--delta", default="-1,0,1", help="comma-separated offsets to also try against each id, e.g. -1,0,1 (default)")
     ap.add_argument("--min-chain", type=int, default=20, help="minimum increasing-chain length to report a file (default 20)")
     ap.add_argument("--min-rate", type=float, default=0.85, help="minimum chain/found ratio to report a file (default 0.85)")

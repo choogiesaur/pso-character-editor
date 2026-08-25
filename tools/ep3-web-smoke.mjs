@@ -141,6 +141,28 @@ out.card071Section = await evaluate(`
 `);
 out.bossHidden = await evaluate(`document.querySelector('.boss-section')?.hidden ?? null`);
 
+// --- "Game order" sort: a real position array found in the game's own
+// executable (see docs/reference/README.md), not a guess - the visible
+// grid should come out in strictly increasing catalog position, and
+// start with the game's own #1 card.
+await evaluate(`(() => {
+  const sel = [...document.querySelectorAll('select')].find(s => [...s.options].some(o => o.value === 'game'));
+  sel.value = 'game';
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
+})()`);
+await sleep(500);
+out.gameOrderFirstCardTitle = await evaluate(
+  `document.querySelector('.card-grid:not(.boss-section .card-grid) .card-tile')?.title ?? null`
+);
+out.gameOrderIsMonotonic = await evaluate(`(async () => {
+  const order = await (await fetch('./data/ep3-card-order.json')).json();
+  const byId = new Map(order.map(e => [e.id, e.position]));
+  const titles = [...document.querySelectorAll('.card-grid:not(.boss-section .card-grid) .card-tile')].map(t => t.title);
+  const ids = titles.map(t => Number((t.match(/#(\\d+)\\)/) || [])[1])).filter(n => !Number.isNaN(n));
+  const positions = ids.map(id => byId.get(id)).filter(p => p !== undefined);
+  return { count: positions.length, monotonic: positions.length > 100 && positions.every((p, i) => i === 0 || p > positions[i - 1]) };
+})()`);
+
 // --- open a card with a range grid + stats (Rika's Claw + is card 0x25)
 // Known intermittent flake: this click occasionally fails with "Cannot read
 // properties of null" even though the card data is clean and the same
