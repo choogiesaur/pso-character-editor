@@ -553,6 +553,11 @@ const rifleCountBeforeReject = await evaluate(`document.querySelectorAll('.deck-
 out.rifleTileFoundInAvail = await evaluate(
   `!!document.querySelector('.avail-grid .card-tile[title^="Rifle ("]')`
 );
+// The Add button itself should be disabled up front, not just fail after a
+// click - checked directly, not just inferred from the count not moving.
+out.rifleAddButtonDisabled = await evaluate(
+  `document.querySelector('.avail-grid .card-tile[title^="Rifle ("] .card-tile-action')?.disabled ?? null`
+);
 await evaluate(`document.querySelector('.avail-grid .card-tile[title^="Rifle ("] .card-tile-action')?.click()`);
 await sleep(500);
 // Meaningful only if the tile was actually there to click - otherwise an
@@ -577,6 +582,12 @@ out.deckScCardHasNoRemoveButton = await evaluate(
   `!document.querySelector('.deck-grid .card-cell')?.querySelector('.card-tile-action')`
 );
 
+// The fixture's deck is already at the 30-card cap at this point, so the
+// first available card's Add button should be disabled for that reason -
+// not just fail silently after a click.
+out.firstAvailAddDisabledAtCap = await evaluate(
+  `document.querySelector('.avail-grid .card-tile-action')?.disabled ?? null`
+);
 const deckCountBeforeAdd = await evaluate(`document.querySelectorAll('.deck-grid .card-cell').length`);
 await evaluate(`document.querySelector('.avail-grid .card-tile-action')?.click()`);
 for (let i = 0; i < 20; i++) {

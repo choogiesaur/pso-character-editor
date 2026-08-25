@@ -692,6 +692,8 @@ dialog.item-dialog h2 {
 }
 .card-tile-action:hover { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .card-tile-action.remove:hover { background: var(--error); color: #fff; border-color: var(--error); }
+.card-tile-action:disabled { opacity: 0.4; cursor: not-allowed; }
+.card-tile-action:disabled:hover { background: var(--hover-bg); color: inherit; border-color: var(--border); }
 
 /* The art, with rank and cost overlaid on it the way the game does. */
 .card-art {
@@ -811,7 +813,7 @@ dialog.item-dialog h2 {
 }
 
 .deck-chooser { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
-.deck-chooser .secondary { margin-left: auto; }
+/* .deck-chooser .secondary { margin-left: auto; } */
 .deck-head h3 { margin-bottom: 0.15rem; }
 .deck-head-title-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .vtab-action { margin-top: 0.75rem; width: 100%; }

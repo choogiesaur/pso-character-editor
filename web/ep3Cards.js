@@ -374,7 +374,10 @@ export function buildFilterBar({ filters, abilities, costs, colors = CARD_COLORS
 // "in deck / owned" form there, which only means something with a deck in hand.
 export function cardTile(
   card,
-  { count = 0, owned = true, onClick, badge, countText, actionLabel, actionClass, onAction } = {}
+  {
+    count = 0, owned = true, onClick, badge, countText,
+    actionLabel, actionClass, onAction, actionDisabled = false, actionDisabledReason,
+  } = {}
 ) {
   // A plain button can't host the action button below without nesting
   // interactive elements, so the tile itself is a div acting as a button
@@ -425,7 +428,12 @@ export function cardTile(
   if (actionLabel && onAction) {
     const action = el("button", actionClass ? `card-tile-action ${actionClass}` : "card-tile-action", actionLabel);
     action.type = "button";
-    action.addEventListener("click", (e) => { e.stopPropagation(); onAction(card); });
+    if (actionDisabled) {
+      action.disabled = true;
+      if (actionDisabledReason) action.title = actionDisabledReason;
+    } else {
+      action.addEventListener("click", (e) => { e.stopPropagation(); onAction(card); });
+    }
     tile.appendChild(action);
   }
   tile.title = `${card.name} (#${card.id}) — ${card.rank}, cost ${card.cost}`;

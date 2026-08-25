@@ -956,6 +956,26 @@ function renderDecks(c) {
     tryWriteDeck([...ids, card.id]);
   };
 
+  // Same rules tryAddCard enforces, checked up front so the Add button can
+  // disable itself instead of only failing after the click - a reason
+  // string when adding would fail, null when it's fine.
+  const whyCantAddCard = (card) => {
+    if (!scCanEquip(card, scCard)) {
+      const rule = cardEquipRestriction(card);
+      return `Only ${rule.text} can equip this, and ${scCard?.name ?? "this deck's SC"} doesn't qualify.`;
+    }
+    const candidate = [...ids, card.id];
+    if (candidate.length - 1 > maxBodyCards) {
+      return `This deck is already at the ${maxBodyCards}-card limit.`;
+    }
+    const { code, cardId } = verifyDeck(candidate, definitionFor, counts);
+    if (code !== 0) {
+      const cardName = definitionFor(cardId)?.name ?? (cardId != null ? `#${cardId}` : "");
+      return `${deckErrorText(code)}${cardName ? ` (${cardName})` : ""}.`;
+    }
+    return null;
+  };
+
   // Two columns: the selected deck in the middle of the page, the character's
   // available cards down the right - the page's own left nav is the third.
   const cols = el("div", "deck-columns");
@@ -1097,10 +1117,13 @@ function renderDecks(c) {
     }
     for (const card of shown) {
       const cell = el("div", "card-cell");
+      const cantAddReason = whyCantAddCard(card);
       cell.appendChild(cardTile(card, {
         count: counts[card.id],
         owned: true,
         actionLabel: "Add",
+        actionDisabled: cantAddReason !== null,
+        actionDisabledReason: cantAddReason,
         onAction: () => tryAddCard(card),
         onClick: () => openCardDetail(card, abilitiesByName, {
           allCards,
