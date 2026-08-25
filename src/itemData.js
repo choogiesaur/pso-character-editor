@@ -40,10 +40,39 @@ export class ItemDataView {
     return this.buf.u8(this.o);
   }
 
-  // The first 3 bytes of data1 (category/type/variant) identify an item's
-  // "kind" independent of its instance-specific data (grind, percentages,
-  // mag stats, etc.) - this is what newserv's item name tables key on.
+  // data1[0] == 0, with data1[1] in one of two special ranges, marks an
+  // "S-rank" weapon (a custom-named, player-rolled-stats weapon) - see
+  // newserv's ItemData::is_s_rank_weapon().
+  get isSRankWeapon() {
+    const t = this.buf.u8(this.o + 1);
+    return this.category === 0x00 && ((t > 0x6f && t < 0x89) || (t > 0xa4 && t < 0xaa));
+  }
+
+  get isTechDisk() {
+    return this.category === 0x03 && this.buf.u8(this.o + 1) === 0x02;
+  }
+
+  // The bytes that identify an item's "kind" independent of its
+  // instance-specific data (grind, percentages, mag level, mag stats,
+  // etc.) - this is what newserv's item name tables key on. This mirrors
+  // newserv's ItemData::primary_identifier() (src/ItemData.cc), which is
+  // NOT simply "the first 3 bytes of data1" for every category:
+  //  - meseta: category only, the rest of data1 is ignored
+  //  - mag: category + type (data1[1]); data1[2] is the mag's *level*, not
+  //    part of its identity, so including it would only ever match a
+  //    freshly-caught level-0 mag and misreport every other mag as unknown
+  //  - S-rank weapon: category + type (data1[1]); data1[2] holds something
+  //    else for these
+  //  - tech disk: category + subtype only (the technique and level live in
+  //    data1[4]/data1[2] but aren't distinguished in the name table, which
+  //    just has one generic "<TECH-DISK>" entry)
+  //  - everything else (weapon/armor/shield/unit/tool): category + type +
+  //    subtype (data1[0..2])
   get primaryIdentifierHex() {
+    if (this.isMeseta) return "040000";
+    if (this.category === 0x02 || this.isSRankWeapon || this.isTechDisk) {
+      return this.buf.hex(this.o, 2).toUpperCase() + "00";
+    }
     return this.buf.hex(this.o, 3).toUpperCase();
   }
 

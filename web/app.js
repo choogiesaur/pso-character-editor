@@ -4,6 +4,8 @@ import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "
 import { CHAR_CLASS_NAMES, SECTION_ID_NAMES } from "../src/gcCharacter.js";
 import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encryption.js";
 import { loadItemNames, createItemSearchInput } from "./itemSearch.js";
+import { MagStatsView } from "../src/magStats.js";
+import { openMagEditor } from "./magEditor.js";
 
 const state = {
   loadedFiles: [], // { name, bytes, sniff }
@@ -470,26 +472,35 @@ function itemRow(index, slot, isInventorySlot) {
   } else {
     itemTd.textContent = "loading item names…";
   }
+  if (slot.data.category === 0x02) {
+    const editMagBtn = document.createElement("button");
+    editMagBtn.type = "button";
+    editMagBtn.className = "secondary edit-mag-button";
+    editMagBtn.textContent = "Edit mag…";
+    editMagBtn.addEventListener("click", () => {
+      openMagEditor(new MagStatsView(slot.data.buf.bytes, slot.data.o), () => rebuild());
+    });
+    itemTd.appendChild(editMagBtn);
+  }
 
+  // data1/data2 are fully determined by whichever item is picked above (plus
+  // instance-specific bytes - grind, percentages, mag stats - that this
+  // editor doesn't expose a structured control for yet). They're read-only
+  // display here rather than free-text: hand-editing raw hex easily
+  // produces a byte pattern the game doesn't recognize as a valid item.
   const data1Td = document.createElement("td");
-  const data1Input = textInput(
-    slot.data.data1Hex,
-    (v) => {
-      slot.data.data1Hex = v;
-      rebuild();
-    },
-    24
-  );
-  data1Input.className = "raw-hex";
-  data1Td.appendChild(data1Input);
+  data1Td.className = "raw-hex-display";
+  data1Td.textContent = slot.data.data1Hex;
 
   const idTd = document.createElement("td");
-  idTd.appendChild(numberInput(slot.data.id, (v) => (slot.data.id = v)));
+  const idInput = numberInput(slot.data.id, (v) => (slot.data.id = v));
+  idInput.title =
+    "A unique instance ID the game assigns each item when it's created (drop, purchase, etc.) - used internally to reference this exact item, e.g. in equip/drop network messages. It has nothing to do with the item's type or stats, and there's normally no reason to change it.";
+  idTd.appendChild(idInput);
 
   const data2Td = document.createElement("td");
-  const data2Input = textInput(slot.data.data2Hex, (v) => (slot.data.data2Hex = v), 8);
-  data2Input.className = "raw-hex";
-  data2Td.appendChild(data2Input);
+  data2Td.className = "raw-hex-display";
+  data2Td.textContent = slot.data.data2Hex;
 
   tr.append(document.createTextNode(String(index)), presentTd, middleTd, itemTd, data1Td, idTd, data2Td);
 
