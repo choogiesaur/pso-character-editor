@@ -9,7 +9,7 @@ function bytesFromHex(hex) {
 }
 
 // Real mag data pulled from a user's actual GC save (a level-200 "Diwari"
-// mag) - see test/REDACTED_CHARACTER_00.gci, character slot 3, inventory
+// mag) - see test/gc-character-fixture.gci, character slot 3, inventory
 // slot 4. Used here as a ground-truth fixture since we don't have newserv
 // unit tests to check against for this format.
 const DIWARI_DATA1 = "023ec8d0d2092425a21f6200";

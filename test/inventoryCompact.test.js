@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { GciFile, GciSystemFile, decryptGciCharacterData } from "../src/gci.js";
 import { GcCharacterFileView } from "../src/gcCharacter.js";
-import { seedFromSystemFile, openGciCharacterFile } from "../src/gcSaveEditor.js";
+import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
 
 const FIXTURES = "test";
 
@@ -15,9 +15,9 @@ function loadFixture(name) {
 // deliberately re-introduce) the stale-data condition discardStaleSlotsBeyondCount
 // exists to clean up.
 function rawCharacterFile() {
-  const sysBytes = loadFixture("REDACTED_SYSTEM_00.gci");
+  const sysBytes = loadFixture("gc-system-fixture.gci");
   const seed = new GciSystemFile(new GciFile(sysBytes).dataSection).round1Seed;
-  const charBytes = loadFixture("REDACTED_CHARACTER_00.gci");
+  const charBytes = loadFixture("gc-character-fixture.gci");
   const gci = new GciFile(charBytes);
   const decrypted = decryptGciCharacterData(gci.dataSection, seed);
   return new GcCharacterFileView(decrypted);
@@ -146,27 +146,31 @@ test("InventoryView.discardStaleSlotsBeyondCount() clears present flags at/beyon
   assert.equal(c.inventory.items.filter((s) => s.present).length, 1);
 });
 
-test("real fixture: a character's raw inventory has present-flagged slots past numItems, which openGciCharacterFile discards on load", () => {
-  // Documents the actual bug found while testing the app in a browser: some
-  // real characters in this project's own fixture carry inert leftover item
-  // bytes (with present still set) past their inventory's numItems - the
-  // real game never reads them (every lookup in newserv's PlayerInventoryT
-  // is bounded by `x < num_items`), but this editor's present-flag-driven
-  // UI would otherwise show them as extra/duplicate items and could even
-  // bake them into the save via compact() on download.
-  // Slot 3 is the specific fixture character known to reproduce this - found
-  // by inspecting every non-empty character in the fixture, not identified
-  // by name here to avoid keeping a real character name in the repo.
-  const raw = rawCharacterFile();
-  const affectedSlot = raw.characters[3];
-  assert.ok(!affectedSlot.isEmpty, "expected fixture character slot 3 to be present");
-  const staleBeyond = affectedSlot.inventory.items.filter((s, i) => i >= affectedSlot.inventory.numItems && s.present);
-  assert.ok(staleBeyond.length > 0, "expected this real character to reproduce the stale-present-beyond-numItems condition");
-
-  const sysBytes = loadFixture("REDACTED_SYSTEM_00.gci");
+test("openGciCharacterFile discards present-flagged slots past numItems at load time (real-world condition, reproduced end to end)", () => {
+  // The underlying unit test above proves InventoryView.discardStaleSlotsBeyondCount()
+  // works in isolation; this proves openGciCharacterFile actually wires it in at
+  // load time, against a full encrypt/decrypt round trip - reproducing the real
+  // bug found while testing the app in a browser (a real character in this
+  // project's own fixture carried inert leftover item bytes, with present
+  // still set, past its inventory's numItems - the real game never reads
+  // those slots, every lookup in newserv's PlayerInventoryT is bounded by
+  // `x < num_items`, but this editor's present-flag-driven UI would
+  // otherwise show them as extra/duplicate items and could even bake them
+  // into the save via compact() on download).
+  const sysBytes = loadFixture("gc-system-fixture.gci");
   const seed = seedFromSystemFile(sysBytes);
-  const charBytes = loadFixture("REDACTED_CHARACTER_00.gci");
-  const { characterFile } = openGciCharacterFile(charBytes, seed);
+  const charBytes = loadFixture("gc-character-fixture.gci");
+
+  // Load once normally, then deliberately reintroduce the stale condition
+  // into slot 3's inventory and re-save, so this test doesn't depend on
+  // which (if any) fixture character happens to already carry it.
+  const opened = openGciCharacterFile(charBytes, seed);
+  const c = opened.characterFile.characters[3];
+  c.inventory.slot(c.inventory.numItems).data.setItemByPrimaryIdentifier("030002"); // Trimate
+  c.inventory.slot(c.inventory.numItems).present = true;
+  const corruptedBytes = saveGciCharacterFile(opened);
+
+  const { characterFile } = openGciCharacterFile(corruptedBytes, seed);
   const loaded = characterFile.characters[3];
   const staleAfterLoad = loaded.inventory.items.filter((s, i) => i >= loaded.inventory.numItems && s.present);
   assert.equal(staleAfterLoad.length, 0);

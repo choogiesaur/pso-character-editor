@@ -19,18 +19,18 @@ function bytesFromHex(hex, totalLen = 20) {
 }
 
 // All fixtures below are real items pulled from a user's actual GC save
-// (test/REDACTED_CHARACTER_00.gci, character slot 3), with any
+// (test/gc-character-fixture.gci, character slot 3), with any
 // personally-identifying details (like the owning character's name) kept
 // out of this file.
 
 test("TWIN: an S-rank weapon decodes its packed custom name correctly", () => {
-  const b = bytesFromHex("007c00fa000084858e608000");
+  const b = bytesFromHex("007c00fa000002854e800000");
   const w = new WeaponDetailsView(b, 0);
   assert.equal(w.isSRank, true);
   assert.equal(w.grind, 250);
   assert.equal(w.sRankSpecialId, 0);
   assert.equal(w.sRankSpecialName, null);
-  assert.equal(w.customName, "REDACTED");
+  assert.equal(w.customName, "TEST");
 });
 
 test("DRAGON SLAYER: an ordinary weapon's percentage bonuses decode correctly", () => {
