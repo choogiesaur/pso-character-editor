@@ -249,6 +249,20 @@ def parse(src):
         # appears ("Heaven" / "Punisher" / "-----------mult"), and slicing
         # from a hardcoded index used to fold that wrapped name into the
         # flavour text ("Punisher Sword-type item...").
+        #
+        # KNOWN ISSUE, patched downstream in the committed JSON rather than
+        # here (no raw source dump was available to test a fix against):
+        # for 37 cards, the real flavour text is short ("Attack action",
+        # "Gun-type item", ...) and the fixed 5-line/non-blank-line window
+        # below runs past its end into the very next thing in the block -
+        # that card's own ability name + description - producing e.g.
+        # "Attack action During a" for Split Boost (real ability text:
+        # "During a physical attack, gain AP..."). Confirmed and fixed by
+        # detecting flavour text whose tail exactly matches the head of one
+        # of the card's own ability descriptions and stripping the overlap.
+        # A real fix here would need to stop at the same boundary that
+        # ends flavour some other way (a blank line, a `$`-prefixed control
+        # code, or the ability name line itself) rather than a fixed count.
         flavour_start = (sep_index + 1) if sep_index is not None else 1
         flavour = strip_codes(" ".join(
             ln.strip() for ln in text_lines[flavour_start:flavour_start + 5]
