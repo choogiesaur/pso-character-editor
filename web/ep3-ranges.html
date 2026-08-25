@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PSO Save Editor — Episode III Range Reference</title>
+<link rel="stylesheet" href="./style.css" />
+<link rel="stylesheet" href="./style-ragol.css" />
+</head>
+<body class="ep3-page">
+<header>
+  <div class="header-actions">
+    <button type="button" id="back-button" class="secondary">← Back to editor</button>
+  </div>
+  <h1>Episode III Range Reference</h1>
+  <p class="subtitle">
+    Every distinct attack range shape in the card table, with what it actually hits and example cards that use it.
+    Reference only &mdash; nothing here is editable.
+  </p>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>What "hits" means</h2>
+    <p class="hint">
+      The range grid shows which squares a card can reach, marked with the "#" square the card occupies and "*"
+      squares it reaches. That's about aiming, not about how many things take damage when it attacks &mdash; a
+      card can reach several squares and still hit only one of them. The game's own card text carries a separate
+      label for that ("<code>sing</code>"/"<code>mult</code>"/"<code>all</code>" on the dashed rule under the card
+      name), shown below as <strong>single</strong> / <strong>multiple</strong> / <strong>everyone</strong>.
+    </p>
+    <p class="hint">
+      The two aren't interchangeable: cards sharing the exact same range shape can differ in how many things they
+      hit, which is why each group below shows its own breakdown rather than one label for the whole shape.
+      Cards with no range at all (mags, shields, decorative equipment) don't attack and are grouped separately at
+      the end.
+    </p>
+  </section>
+
+  <section id="range-groups" class="panel">
+    <p class="hint">Loading&hellip;</p>
+  </section>
+</main>
+
+<script type="module" src="./ep3Ranges.js"></script>
+</body>
+</html>

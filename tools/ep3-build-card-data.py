@@ -221,11 +221,37 @@ def parse(src):
             if desc:
                 tag["description"] = desc
 
-        # Line 0 is the card name and line 1 is a separator rule the game
-        # draws ("-----------sing" and similar - dashes with a stray suffix),
-        # so neither belongs in the description.
+        # Line 0 is the card name; line 1 is a dashed rule the game draws
+        # under it, and that "stray suffix" ("-----------sing" /
+        # "-----------mult") is not decoration - it is the game's own label
+        # for how many things an attack actually hits, confirmed against real
+        # gameplay: a MULTI_RANGE card marked "mult" hits several things, one
+        # marked "sing" (rare) hits only one despite reaching several squares.
+        # It correlates with target_mode (SINGLE_RANGE->sing, MULTI_RANGE->
+        # mult) but isn't identical to it, and it is NOT reliably determined
+        # by the range grid's shape alone - two cards can share an identical
+        # grid and differ here - so it has to come from this marker itself
+        # rather than be inferred from range/targetMode after the fact.
+        HITS_FOR_SUFFIX = {"sing": "single", "mult": "multiple", "all": "everyone"}
+        # The separator sits right after the card's own name, but a long name
+        # ("Heaven Punisher") wraps onto a second line first, so it isn't
+        # reliably the second line of the block - only reliably the first
+        # line that's a run of dashes.
+        sep_index = next(
+            (i for i, ln in enumerate(text_lines[:4]) if re.match(r"^-{5,}\S+$", ln.strip())),
+            None,
+        )
+        sep_m = re.match(r"^-{5,}(\S+)$", text_lines[sep_index].strip()) if sep_index is not None else None
+        hits = HITS_FOR_SUFFIX.get(sep_m.group(1)) if sep_m else None
+
+        # Flavour text starts right after the separator, not at a fixed line -
+        # a long card name wraps onto a second line before the separator ever
+        # appears ("Heaven" / "Punisher" / "-----------mult"), and slicing
+        # from a hardcoded index used to fold that wrapped name into the
+        # flavour text ("Punisher Sword-type item...").
+        flavour_start = (sep_index + 1) if sep_index is not None else 1
         flavour = strip_codes(" ".join(
-            ln.strip() for ln in text_lines[1:6]
+            ln.strip() for ln in text_lines[flavour_start:flavour_start + 5]
             if ln.strip() and not ln.strip().startswith("$") and not ln.strip().startswith("---")
         ))
 
@@ -247,6 +273,10 @@ def parse(src):
             "tp": stat(3),
             "mv": stat(4),
             "targetMode": grab(r"^  Target mode: (\S+)"),
+            # "single" / "multiple" / "everyone", from the game's own card
+            # text (see HITS_FOR_SUFFIX above) - null for cards that don't
+            # attack at all (mags, shields, decorative equipment).
+            "hits": hits,
             "range": range_grid,
             "colors": card_colors,
             # Brown, grey and white connection colours only ever appear on
