@@ -1,0 +1,2542 @@
+[
+ {
+  "position": 1,
+  "id": 341,
+  "name": "Akiko's Wok"
+ },
+ {
+  "position": 2,
+  "id": 9,
+  "name": "Saber"
+ },
+ {
+  "position": 3,
+  "id": 15,
+  "name": "DB's Saber"
+ },
+ {
+  "position": 4,
+  "id": 582,
+  "name": "Durandal"
+ },
+ {
+  "position": 5,
+  "id": 583,
+  "name": "Kaladbolg"
+ },
+ {
+  "position": 6,
+  "id": 339,
+  "name": "Delsaber's Buster"
+ },
+ {
+  "position": 7,
+  "id": 579,
+  "name": "Red Saber"
+ },
+ {
+  "position": 8,
+  "id": 580,
+  "name": "Elysion"
+ },
+ {
+  "position": 9,
+  "id": 361,
+  "name": "Ancient Saber"
+ },
+ {
+  "position": 10,
+  "id": 290,
+  "name": "Lavis Cannon"
+ },
+ {
+  "position": 11,
+  "id": 40,
+  "name": "Sword"
+ },
+ {
+  "position": 12,
+  "id": 356,
+  "name": "Flowen's Sword"
+ },
+ {
+  "position": 13,
+  "id": 588,
+  "name": "Last Survivor"
+ },
+ {
+  "position": 14,
+  "id": 589,
+  "name": "Dragon Slayer"
+ },
+ {
+  "position": 15,
+  "id": 586,
+  "name": "Zanba"
+ },
+ {
+  "position": 16,
+  "id": 584,
+  "name": "Red Sword"
+ },
+ {
+  "position": 17,
+  "id": 585,
+  "name": "Victor Axe"
+ },
+ {
+  "position": 18,
+  "id": 360,
+  "name": "Chain Sword"
+ },
+ {
+  "position": 19,
+  "id": 587,
+  "name": "Sealed J-Sword"
+ },
+ {
+  "position": 20,
+  "id": 366,
+  "name": "Tsumikiri J-Sword"
+ },
+ {
+  "position": 21,
+  "id": 378,
+  "name": "Dark Flow"
+ },
+ {
+  "position": 22,
+  "id": 44,
+  "name": "Dagger"
+ },
+ {
+  "position": 23,
+  "id": 594,
+  "name": "Blade Dance"
+ },
+ {
+  "position": 24,
+  "id": 357,
+  "name": "Cross Scar"
+ },
+ {
+  "position": 25,
+  "id": 592,
+  "name": "Berill's Hands"
+ },
+ {
+  "position": 26,
+  "id": 346,
+  "name": "Akiko's Wok Set"
+ },
+ {
+  "position": 27,
+  "id": 345,
+  "name": "Twin Chakram"
+ },
+ {
+  "position": 28,
+  "id": 590,
+  "name": "Red Dagger"
+ },
+ {
+  "position": 29,
+  "id": 20,
+  "name": "P-Arm's Blade"
+ },
+ {
+  "position": 30,
+  "id": 367,
+  "name": "Lavis Blades"
+ },
+ {
+  "position": 31,
+  "id": 350,
+  "name": "Chameleon Scythe"
+ },
+ {
+  "position": 32,
+  "id": 41,
+  "name": "Partisan"
+ },
+ {
+  "position": 33,
+  "id": 602,
+  "name": "Brionac"
+ },
+ {
+  "position": 34,
+  "id": 603,
+  "name": "Vjaya"
+ },
+ {
+  "position": 35,
+  "id": 595,
+  "name": "Red Partisan"
+ },
+ {
+  "position": 36,
+  "id": 596,
+  "name": "Imperial Pick"
+ },
+ {
+  "position": 37,
+  "id": 16,
+  "name": "Soul Eater"
+ },
+ {
+  "position": 38,
+  "id": 598,
+  "name": "Madam's Umbrella"
+ },
+ {
+  "position": 39,
+  "id": 32,
+  "name": "Madam's Umbrella +"
+ },
+ {
+  "position": 40,
+  "id": 599,
+  "name": "Madam's Parasol"
+ },
+ {
+  "position": 41,
+  "id": 597,
+  "name": "Plantain Huge Fan"
+ },
+ {
+  "position": 42,
+  "id": 601,
+  "name": "Berdysh"
+ },
+ {
+  "position": 43,
+  "id": 11,
+  "name": "Slicer"
+ },
+ {
+  "position": 44,
+  "id": 605,
+  "name": "Slicer of Assassin"
+ },
+ {
+  "position": 45,
+  "id": 335,
+  "name": "Diska of Liberator"
+ },
+ {
+  "position": 46,
+  "id": 606,
+  "name": "Diska of Braveman"
+ },
+ {
+  "position": 47,
+  "id": 353,
+  "name": "Rappy's Fan"
+ },
+ {
+  "position": 48,
+  "id": 347,
+  "name": "Flight Fan"
+ },
+ {
+  "position": 49,
+  "id": 604,
+  "name": "Red Slicer"
+ },
+ {
+  "position": 50,
+  "id": 368,
+  "name": "Flight Cutter"
+ },
+ {
+  "position": 51,
+  "id": 375,
+  "name": "Lightning Partisan"
+ },
+ {
+  "position": 52,
+  "id": 13,
+  "name": "Double Saber"
+ },
+ {
+  "position": 53,
+  "id": 607,
+  "name": "Stag Cutlery"
+ },
+ {
+  "position": 54,
+  "id": 364,
+  "name": "Monkey King Bar"
+ },
+ {
+  "position": 55,
+  "id": 609,
+  "name": "Black King Bar"
+ },
+ {
+  "position": 56,
+  "id": 363,
+  "name": "Meteor Cudgel"
+ },
+ {
+  "position": 57,
+  "id": 365,
+  "name": "Double Cannon"
+ },
+ {
+  "position": 58,
+  "id": 14,
+  "name": "Photon Claw"
+ },
+ {
+  "position": 59,
+  "id": 610,
+  "name": "Silence Claw"
+ },
+ {
+  "position": 60,
+  "id": 354,
+  "name": "Booma's Claw"
+ },
+ {
+  "position": 61,
+  "id": 351,
+  "name": "Morning Glory"
+ },
+ {
+  "position": 62,
+  "id": 376,
+  "name": "Rika's Claw"
+ },
+ {
+  "position": 63,
+  "id": 37,
+  "name": "Rika's Claw +"
+ },
+ {
+  "position": 64,
+  "id": 614,
+  "name": "Heart Of Poumn"
+ },
+ {
+  "position": 65,
+  "id": 340,
+  "name": "Harisen Battle Fan"
+ },
+ {
+  "position": 66,
+  "id": 342,
+  "name": "Toy Hammer"
+ },
+ {
+  "position": 67,
+  "id": 18,
+  "name": "Agito"
+ },
+ {
+  "position": 68,
+  "id": 373,
+  "name": "Sange"
+ },
+ {
+  "position": 69,
+  "id": 374,
+  "name": "Yasha"
+ },
+ {
+  "position": 70,
+  "id": 362,
+  "name": "Yamigarasu"
+ },
+ {
+  "position": 71,
+  "id": 379,
+  "name": "T-Assassin's Sabers"
+ },
+ {
+  "position": 72,
+  "id": 371,
+  "name": "Musashi"
+ },
+ {
+  "position": 73,
+  "id": 618,
+  "name": "Yamato"
+ },
+ {
+  "position": 74,
+  "id": 617,
+  "name": "Asuka"
+ },
+ {
+  "position": 75,
+  "id": 372,
+  "name": "Sange Yasha"
+ },
+ {
+  "position": 76,
+  "id": 28,
+  "name": "Sonic Knuckle +"
+ },
+ {
+  "position": 77,
+  "id": 10,
+  "name": "Handgun"
+ },
+ {
+  "position": 78,
+  "id": 336,
+  "name": "Custom Ray VOO"
+ },
+ {
+  "position": 79,
+  "id": 624,
+  "name": "Varista"
+ },
+ {
+  "position": 80,
+  "id": 625,
+  "name": "Bravace"
+ },
+ {
+  "position": 81,
+  "id": 56,
+  "name": "Suppressed Gun"
+ },
+ {
+  "position": 82,
+  "id": 620,
+  "name": "Red Handgun"
+ },
+ {
+  "position": 83,
+  "id": 390,
+  "name": "Yasminkov 2000H"
+ },
+ {
+  "position": 84,
+  "id": 621,
+  "name": "Handgun:Guld"
+ },
+ {
+  "position": 85,
+  "id": 622,
+  "name": "Handgun:Milla"
+ },
+ {
+  "position": 86,
+  "id": 291,
+  "name": "Heaven Punisher"
+ },
+ {
+  "position": 87,
+  "id": 52,
+  "name": "Rifle"
+ },
+ {
+  "position": 88,
+  "id": 631,
+  "name": "Drill Launcher"
+ },
+ {
+  "position": 89,
+  "id": 380,
+  "name": "Visk-235W"
+ },
+ {
+  "position": 90,
+  "id": 632,
+  "name": "Wals-MK2"
+ },
+ {
+  "position": 91,
+  "id": 633,
+  "name": "Justy-23ST"
+ },
+ {
+  "position": 92,
+  "id": 384,
+  "name": "Frozen Shooter"
+ },
+ {
+  "position": 93,
+  "id": 627,
+  "name": "Holy Ray"
+ },
+ {
+  "position": 94,
+  "id": 388,
+  "name": "Yasminkov 3000R"
+ },
+ {
+  "position": 95,
+  "id": 629,
+  "name": "Snow Queen"
+ },
+ {
+  "position": 96,
+  "id": 630,
+  "name": "Yasminkov 7000V"
+ },
+ {
+  "position": 97,
+  "id": 385,
+  "name": "Anti-Android Rifle"
+ },
+ {
+  "position": 98,
+  "id": 58,
+  "name": "C-Bringer's Rifle"
+ },
+ {
+  "position": 99,
+  "id": 38,
+  "name": "C-Bringer's Rifle +"
+ },
+ {
+  "position": 100,
+  "id": 348,
+  "name": "Samba Maracas"
+ },
+ {
+  "position": 101,
+  "id": 12,
+  "name": "Mechgun"
+ },
+ {
+  "position": 102,
+  "id": 637,
+  "name": "MA60 Vise"
+ },
+ {
+  "position": 103,
+  "id": 337,
+  "name": "LK14 Combat"
+ },
+ {
+  "position": 104,
+  "id": 638,
+  "name": "HS25 Justice"
+ },
+ {
+  "position": 105,
+  "id": 369,
+  "name": "Rocket Punch"
+ },
+ {
+  "position": 106,
+  "id": 636,
+  "name": "Twin Psychogun"
+ },
+ {
+  "position": 107,
+  "id": 634,
+  "name": "Red Mechgun"
+ },
+ {
+  "position": 108,
+  "id": 635,
+  "name": "Yasminkov 9000M"
+ },
+ {
+  "position": 109,
+  "id": 386,
+  "name": "Guld Milla"
+ },
+ {
+  "position": 110,
+  "id": 53,
+  "name": "Shot"
+ },
+ {
+  "position": 111,
+  "id": 643,
+  "name": "Crush Bullet"
+ },
+ {
+  "position": 112,
+  "id": 381,
+  "name": "Meteor Smash"
+ },
+ {
+  "position": 113,
+  "id": 33,
+  "name": "Meteor Smash +"
+ },
+ {
+  "position": 114,
+  "id": 644,
+  "name": "Final Impact"
+ },
+ {
+  "position": 115,
+  "id": 17,
+  "name": "Inferno Bazooka"
+ },
+ {
+  "position": 116,
+  "id": 642,
+  "name": "Maser Beam"
+ },
+ {
+  "position": 117,
+  "id": 391,
+  "name": "Power Maser"
+ },
+ {
+  "position": 118,
+  "id": 57,
+  "name": "Flame Visit"
+ },
+ {
+  "position": 119,
+  "id": 640,
+  "name": "Burning Visit"
+ },
+ {
+  "position": 120,
+  "id": 389,
+  "name": "Baranz Launcher"
+ },
+ {
+  "position": 121,
+  "id": 641,
+  "name": "Panzer Faust"
+ },
+ {
+  "position": 122,
+  "id": 639,
+  "name": "Iron Faust"
+ },
+ {
+  "position": 123,
+  "id": 382,
+  "name": "Spread Needle"
+ },
+ {
+  "position": 124,
+  "id": 396,
+  "name": "Dark Meteor"
+ },
+ {
+  "position": 125,
+  "id": 392,
+  "name": "Guilty Light"
+ },
+ {
+  "position": 126,
+  "id": 394,
+  "name": "NUG2000-Bazooka"
+ },
+ {
+  "position": 127,
+  "id": 64,
+  "name": "Cane"
+ },
+ {
+  "position": 128,
+  "id": 397,
+  "name": "Club of Zumiuran"
+ },
+ {
+  "position": 129,
+  "id": 649,
+  "name": "Club Of Laconium"
+ },
+ {
+  "position": 130,
+  "id": 650,
+  "name": "Mace Of Adaman"
+ },
+ {
+  "position": 131,
+  "id": 401,
+  "name": "Sting Tip"
+ },
+ {
+  "position": 132,
+  "id": 646,
+  "name": "Windmill"
+ },
+ {
+  "position": 133,
+  "id": 31,
+  "name": "WINDMILL +"
+ },
+ {
+  "position": 134,
+  "id": 647,
+  "name": "Summit Moon"
+ },
+ {
+  "position": 135,
+  "id": 411,
+  "name": "Evil Curst"
+ },
+ {
+  "position": 136,
+  "id": 417,
+  "name": "Branch of Paku Paku"
+ },
+ {
+  "position": 137,
+  "id": 66,
+  "name": "Rod"
+ },
+ {
+  "position": 138,
+  "id": 416,
+  "name": "Broom"
+ },
+ {
+  "position": 139,
+  "id": 654,
+  "name": "Rabbit Wand"
+ },
+ {
+  "position": 140,
+  "id": 398,
+  "name": "Battle Verge"
+ },
+ {
+  "position": 141,
+  "id": 651,
+  "name": "Plantain Leaf"
+ },
+ {
+  "position": 142,
+  "id": 652,
+  "name": "Fatsia"
+ },
+ {
+  "position": 143,
+  "id": 656,
+  "name": "Alive Aqhu"
+ },
+ {
+  "position": 144,
+  "id": 655,
+  "name": "Brave Hammer"
+ },
+ {
+  "position": 145,
+  "id": 653,
+  "name": "Hildebear's Cane"
+ },
+ {
+  "position": 146,
+  "id": 29,
+  "name": "BEARS CANE +"
+ },
+ {
+  "position": 147,
+  "id": 412,
+  "name": "Hildeblue's Cane"
+ },
+ {
+  "position": 148,
+  "id": 413,
+  "name": "Demonic Fork"
+ },
+ {
+  "position": 149,
+  "id": 400,
+  "name": "Caduceus"
+ },
+ {
+  "position": 150,
+  "id": 70,
+  "name": "C-Sorcerer's Cane"
+ },
+ {
+  "position": 151,
+  "id": 409,
+  "name": "Dark Bridge"
+ },
+ {
+  "position": 152,
+  "id": 292,
+  "name": "Psycho Wand"
+ },
+ {
+  "position": 153,
+  "id": 65,
+  "name": "Wand"
+ },
+ {
+  "position": 154,
+  "id": 659,
+  "name": "Fire Scepter:Agni"
+ },
+ {
+  "position": 155,
+  "id": 399,
+  "name": "Ice Staff Dagon"
+ },
+ {
+  "position": 156,
+  "id": 660,
+  "name": "Storm Wand:Indra"
+ },
+ {
+  "position": 157,
+  "id": 414,
+  "name": "Plantain Fan"
+ },
+ {
+  "position": 158,
+  "id": 657,
+  "name": "The Sigh of a God"
+ },
+ {
+  "position": 159,
+  "id": 403,
+  "name": "Twinkle Star"
+ },
+ {
+  "position": 160,
+  "id": 69,
+  "name": "Magical Piece"
+ },
+ {
+  "position": 161,
+  "id": 402,
+  "name": "Prophets of Motav"
+ },
+ {
+  "position": 162,
+  "id": 405,
+  "name": "Mahu"
+ },
+ {
+  "position": 163,
+  "id": 408,
+  "name": "Gal Wind"
+ },
+ {
+  "position": 164,
+  "id": 406,
+  "name": "Hitogata Kosiki"
+ },
+ {
+  "position": 165,
+  "id": 419,
+  "name": "Barrier"
+ },
+ {
+  "position": 166,
+  "id": 420,
+  "name": "Soul Barrier"
+ },
+ {
+  "position": 167,
+  "id": 23,
+  "name": "Shield"
+ },
+ {
+  "position": 168,
+  "id": 421,
+  "name": "Divinity Barrier"
+ },
+ {
+  "position": 169,
+  "id": 425,
+  "name": "Shifta Merge"
+ },
+ {
+  "position": 170,
+  "id": 424,
+  "name": "God's Shield Genbu"
+ },
+ {
+  "position": 171,
+  "id": 428,
+  "name": "Shield of Delsaber"
+ },
+ {
+  "position": 172,
+  "id": 661,
+  "name": "Kasami Bracer"
+ },
+ {
+  "position": 173,
+  "id": 426,
+  "name": "Custom Barrier V.OO"
+ },
+ {
+  "position": 174,
+  "id": 34,
+  "name": "DB's Shield"
+ },
+ {
+  "position": 175,
+  "id": 427,
+  "name": "Flowen's Shield"
+ },
+ {
+  "position": 176,
+  "id": 662,
+  "name": "Standstill Shield"
+ },
+ {
+  "position": 177,
+  "id": 36,
+  "name": "S-STILL SHIELD +"
+ },
+ {
+  "position": 178,
+  "id": 22,
+  "name": "Mag"
+ },
+ {
+  "position": 179,
+  "id": 48,
+  "name": "Vayu"
+ },
+ {
+  "position": 180,
+  "id": 61,
+  "name": "Madhu"
+ },
+ {
+  "position": 181,
+  "id": 430,
+  "name": "Bhirava"
+ },
+ {
+  "position": 182,
+  "id": 431,
+  "name": "Ravana"
+ },
+ {
+  "position": 183,
+  "id": 432,
+  "name": "Soniti"
+ },
+ {
+  "position": 184,
+  "id": 433,
+  "name": "Pitri"
+ },
+ {
+  "position": 185,
+  "id": 434,
+  "name": "Churel"
+ },
+ {
+  "position": 186,
+  "id": 435,
+  "name": "Preta"
+ },
+ {
+  "position": 187,
+  "id": 449,
+  "name": "Sato"
+ },
+ {
+  "position": 188,
+  "id": 443,
+  "name": "Rati"
+ },
+ {
+  "position": 189,
+  "id": 438,
+  "name": "Kapu Kapu"
+ },
+ {
+  "position": 190,
+  "id": 444,
+  "name": "Savitri"
+ },
+ {
+  "position": 191,
+  "id": 446,
+  "name": "Rukmin"
+ },
+ {
+  "position": 192,
+  "id": 450,
+  "name": "Bhima"
+ },
+ {
+  "position": 193,
+  "id": 437,
+  "name": "Omochao"
+ },
+ {
+  "position": 194,
+  "id": 675,
+  "name": "Chao+"
+ },
+ {
+  "position": 195,
+  "id": 86,
+  "name": "Booma"
+ },
+ {
+  "position": 196,
+  "id": 87,
+  "name": "Gobooma"
+ },
+ {
+  "position": 197,
+  "id": 88,
+  "name": "Gigobooma"
+ },
+ {
+  "position": 198,
+  "id": 454,
+  "name": "Bartle"
+ },
+ {
+  "position": 199,
+  "id": 455,
+  "name": "Barble"
+ },
+ {
+  "position": 200,
+  "id": 456,
+  "name": "Tollaw"
+ },
+ {
+  "position": 201,
+  "id": 89,
+  "name": "Savage Wolf"
+ },
+ {
+  "position": 202,
+  "id": 90,
+  "name": "Barbarous Wolf"
+ },
+ {
+  "position": 203,
+  "id": 461,
+  "name": "Gulgus"
+ },
+ {
+  "position": 204,
+  "id": 91,
+  "name": "Rag Rappy"
+ },
+ {
+  "position": 205,
+  "id": 49,
+  "name": "Rag Rappy +"
+ },
+ {
+  "position": 206,
+  "id": 92,
+  "name": "Al Rappy"
+ },
+ {
+  "position": 207,
+  "id": 457,
+  "name": "El Rappy"
+ },
+ {
+  "position": 208,
+  "id": 484,
+  "name": "Love Rappy"
+ },
+ {
+  "position": 209,
+  "id": 504,
+  "name": "St. Rappy"
+ },
+ {
+  "position": 210,
+  "id": 506,
+  "name": "Egg Rappy"
+ },
+ {
+  "position": 211,
+  "id": 94,
+  "name": "Mothmant"
+ },
+ {
+  "position": 212,
+  "id": 93,
+  "name": "Monest"
+ },
+ {
+  "position": 213,
+  "id": 459,
+  "name": "Mothvert"
+ },
+ {
+  "position": 214,
+  "id": 460,
+  "name": "Mothvist"
+ },
+ {
+  "position": 215,
+  "id": 486,
+  "name": "Gi Gue"
+ },
+ {
+  "position": 216,
+  "id": 487,
+  "name": "Ul Gibbon"
+ },
+ {
+  "position": 217,
+  "id": 488,
+  "name": "Zol Gibbon"
+ },
+ {
+  "position": 218,
+  "id": 95,
+  "name": "Hildebear"
+ },
+ {
+  "position": 219,
+  "id": 96,
+  "name": "Hildeblue"
+ },
+ {
+  "position": 220,
+  "id": 463,
+  "name": "Hildelt"
+ },
+ {
+  "position": 221,
+  "id": 489,
+  "name": "Gibbles"
+ },
+ {
+  "position": 222,
+  "id": 42,
+  "name": "Gibbles +"
+ },
+ {
+  "position": 223,
+  "id": 55,
+  "name": "Hallo Rappy +"
+ },
+ {
+  "position": 224,
+  "id": 97,
+  "name": "Evil Shark"
+ },
+ {
+  "position": 225,
+  "id": 98,
+  "name": "Pal Shark"
+ },
+ {
+  "position": 226,
+  "id": 99,
+  "name": "Guil Shark"
+ },
+ {
+  "position": 227,
+  "id": 465,
+  "name": "Vulmer"
+ },
+ {
+  "position": 228,
+  "id": 466,
+  "name": "Govulmer"
+ },
+ {
+  "position": 229,
+  "id": 100,
+  "name": "Poison Lily"
+ },
+ {
+  "position": 230,
+  "id": 468,
+  "name": "Ob Lily"
+ },
+ {
+  "position": 231,
+  "id": 469,
+  "name": "Mil Lily"
+ },
+ {
+  "position": 232,
+  "id": 105,
+  "name": "Hidoom"
+ },
+ {
+  "position": 233,
+  "id": 106,
+  "name": "Migium"
+ },
+ {
+  "position": 234,
+  "id": 104,
+  "name": "Pan Arms"
+ },
+ {
+  "position": 235,
+  "id": 107,
+  "name": "Pofuilly Slime"
+ },
+ {
+  "position": 236,
+  "id": 108,
+  "name": "Pouilly Slime"
+ },
+ {
+  "position": 237,
+  "id": 102,
+  "name": "Grass Assassin"
+ },
+ {
+  "position": 238,
+  "id": 470,
+  "name": "Crimson Assassin"
+ },
+ {
+  "position": 239,
+  "id": 103,
+  "name": "Nano Dragon"
+ },
+ {
+  "position": 240,
+  "id": 54,
+  "name": "Nano Dragon +"
+ },
+ {
+  "position": 241,
+  "id": 490,
+  "name": "Merillia"
+ },
+ {
+  "position": 242,
+  "id": 491,
+  "name": "Meriltas"
+ },
+ {
+  "position": 243,
+  "id": 507,
+  "name": "Merikle"
+ },
+ {
+  "position": 244,
+  "id": 508,
+  "name": "Mericus"
+ },
+ {
+  "position": 245,
+  "id": 109,
+  "name": "Dubchic"
+ },
+ {
+  "position": 246,
+  "id": 473,
+  "name": "Gillchich"
+ },
+ {
+  "position": 247,
+  "id": 471,
+  "name": "Dubchich"
+ },
+ {
+  "position": 248,
+  "id": 111,
+  "name": "Canadine"
+ },
+ {
+  "position": 249,
+  "id": 112,
+  "name": "Canane"
+ },
+ {
+  "position": 250,
+  "id": 476,
+  "name": "Canabin"
+ },
+ {
+  "position": 251,
+  "id": 477,
+  "name": "Canune"
+ },
+ {
+  "position": 252,
+  "id": 497,
+  "name": "Recon"
+ },
+ {
+  "position": 253,
+  "id": 39,
+  "name": "Recon +"
+ },
+ {
+  "position": 254,
+  "id": 498,
+  "name": "Recobox"
+ },
+ {
+  "position": 255,
+  "id": 113,
+  "name": "Sinow Beat"
+ },
+ {
+  "position": 256,
+  "id": 50,
+  "name": "Sinow Beat +"
+ },
+ {
+  "position": 257,
+  "id": 474,
+  "name": "Sinow Blue"
+ },
+ {
+  "position": 258,
+  "id": 475,
+  "name": "Sinow Red"
+ },
+ {
+  "position": 259,
+  "id": 495,
+  "name": "Sinow Berill"
+ },
+ {
+  "position": 260,
+  "id": 496,
+  "name": "Sinow Spigell"
+ },
+ {
+  "position": 261,
+  "id": 499,
+  "name": "Sinow Zoa"
+ },
+ {
+  "position": 262,
+  "id": 500,
+  "name": "Sinow Zele"
+ },
+ {
+  "position": 263,
+  "id": 115,
+  "name": "Garanz"
+ },
+ {
+  "position": 264,
+  "id": 478,
+  "name": "Baranz"
+ },
+ {
+  "position": 265,
+  "id": 511,
+  "name": "Epsilon"
+ },
+ {
+  "position": 266,
+  "id": 116,
+  "name": "Dimenian"
+ },
+ {
+  "position": 267,
+  "id": 117,
+  "name": "La Dimenian"
+ },
+ {
+  "position": 268,
+  "id": 118,
+  "name": "So Dimenian"
+ },
+ {
+  "position": 269,
+  "id": 479,
+  "name": "Arlan"
+ },
+ {
+  "position": 270,
+  "id": 480,
+  "name": "Merlan"
+ },
+ {
+  "position": 271,
+  "id": 481,
+  "name": "Del-D"
+ },
+ {
+  "position": 272,
+  "id": 120,
+  "name": "Claw"
+ },
+ {
+  "position": 273,
+  "id": 121,
+  "name": "Bulk"
+ },
+ {
+  "position": 274,
+  "id": 122,
+  "name": "Bulclaw"
+ },
+ {
+  "position": 275,
+  "id": 124,
+  "name": "Dark Gunner"
+ },
+ {
+  "position": 276,
+  "id": 125,
+  "name": "Death Gunner"
+ },
+ {
+  "position": 277,
+  "id": 123,
+  "name": "Dark Belra"
+ },
+ {
+  "position": 278,
+  "id": 483,
+  "name": "Indi Belra"
+ },
+ {
+  "position": 279,
+  "id": 51,
+  "name": "Indi Belra +"
+ },
+ {
+  "position": 280,
+  "id": 126,
+  "name": "Chaos Sorcerer"
+ },
+ {
+  "position": 281,
+  "id": 482,
+  "name": "Gran Sorcerer"
+ },
+ {
+  "position": 282,
+  "id": 127,
+  "name": "Chaos Bringer"
+ },
+ {
+  "position": 283,
+  "id": 59,
+  "name": "Chaos Bringer +"
+ },
+ {
+  "position": 284,
+  "id": 501,
+  "name": "Deldepth"
+ },
+ {
+  "position": 285,
+  "id": 502,
+  "name": "Morfos"
+ },
+ {
+  "position": 286,
+  "id": 510,
+  "name": "Il Gil"
+ },
+ {
+  "position": 287,
+  "id": 503,
+  "name": "Delbiter"
+ },
+ {
+  "position": 288,
+  "id": 138,
+  "name": "Attack"
+ },
+ {
+  "position": 289,
+  "id": 139,
+  "name": "Heavy Attack"
+ },
+ {
+  "position": 290,
+  "id": 140,
+  "name": "Slash"
+ },
+ {
+  "position": 291,
+  "id": 141,
+  "name": "Heavy Slash"
+ },
+ {
+  "position": 292,
+  "id": 147,
+  "name": "Long Arm"
+ },
+ {
+  "position": 293,
+  "id": 148,
+  "name": "Snipe"
+ },
+ {
+  "position": 294,
+  "id": 149,
+  "name": "Round Slay"
+ },
+ {
+  "position": 295,
+  "id": 153,
+  "name": "Chaotic Attack"
+ },
+ {
+  "position": 296,
+  "id": 154,
+  "name": "Stab"
+ },
+ {
+  "position": 297,
+  "id": 156,
+  "name": "Cross Slay"
+ },
+ {
+  "position": 298,
+  "id": 142,
+  "name": "Assault"
+ },
+ {
+  "position": 299,
+  "id": 185,
+  "name": "Damaged Blow"
+ },
+ {
+  "position": 300,
+  "id": 143,
+  "name": "Split Boost"
+ },
+ {
+  "position": 301,
+  "id": 178,
+  "name": "Ghost Blast"
+ },
+ {
+  "position": 302,
+  "id": 183,
+  "name": "Mighty Knuckle"
+ },
+ {
+  "position": 303,
+  "id": 157,
+  "name": "Attack 6"
+ },
+ {
+  "position": 304,
+  "id": 170,
+  "name": "Kamikaze Attack"
+ },
+ {
+  "position": 305,
+  "id": 177,
+  "name": "Berserk"
+ },
+ {
+  "position": 306,
+  "id": 60,
+  "name": "Berserk +"
+ },
+ {
+  "position": 307,
+  "id": 184,
+  "name": "Madness"
+ },
+ {
+  "position": 308,
+  "id": 172,
+  "name": "Half Attack"
+ },
+ {
+  "position": 309,
+  "id": 186,
+  "name": "Unit Blow"
+ },
+ {
+  "position": 310,
+  "id": 193,
+  "name": "Combo"
+ },
+ {
+  "position": 311,
+  "id": 523,
+  "name": "FL Attack"
+ },
+ {
+  "position": 312,
+  "id": 524,
+  "name": "NA Attack"
+ },
+ {
+  "position": 313,
+  "id": 525,
+  "name": "AB Attack"
+ },
+ {
+  "position": 314,
+  "id": 526,
+  "name": "MC Attack"
+ },
+ {
+  "position": 315,
+  "id": 527,
+  "name": "DK Attack"
+ },
+ {
+  "position": 316,
+  "id": 528,
+  "name": "SW Attack"
+ },
+ {
+  "position": 317,
+  "id": 529,
+  "name": "GN Attack"
+ },
+ {
+  "position": 318,
+  "id": 530,
+  "name": "CN Attack"
+ },
+ {
+  "position": 319,
+  "id": 531,
+  "name": "SH Attack"
+ },
+ {
+  "position": 320,
+  "id": 144,
+  "name": "Punch"
+ },
+ {
+  "position": 321,
+  "id": 145,
+  "name": "Right Heavy Punch"
+ },
+ {
+  "position": 322,
+  "id": 182,
+  "name": "Overswing"
+ },
+ {
+  "position": 323,
+  "id": 167,
+  "name": "Penetrate"
+ },
+ {
+  "position": 324,
+  "id": 158,
+  "name": "Thread"
+ },
+ {
+  "position": 325,
+  "id": 62,
+  "name": "Thread +"
+ },
+ {
+  "position": 326,
+  "id": 163,
+  "name": "Bind"
+ },
+ {
+  "position": 327,
+  "id": 180,
+  "name": "Acid"
+ },
+ {
+  "position": 328,
+  "id": 174,
+  "name": "Heavy Blow"
+ },
+ {
+  "position": 329,
+  "id": 188,
+  "name": "Knock Out"
+ },
+ {
+  "position": 330,
+  "id": 532,
+  "name": "Hand Break"
+ },
+ {
+  "position": 331,
+  "id": 534,
+  "name": "Drop"
+ },
+ {
+  "position": 332,
+  "id": 518,
+  "name": "Shock Blow"
+ },
+ {
+  "position": 333,
+  "id": 519,
+  "name": "Bind Kill"
+ },
+ {
+  "position": 334,
+  "id": 536,
+  "name": "Duel Strike"
+ },
+ {
+  "position": 335,
+  "id": 160,
+  "name": "Charge"
+ },
+ {
+  "position": 336,
+  "id": 164,
+  "name": "Critical"
+ },
+ {
+  "position": 337,
+  "id": 161,
+  "name": "Concentration"
+ },
+ {
+  "position": 338,
+  "id": 514,
+  "name": "Lock on 1"
+ },
+ {
+  "position": 339,
+  "id": 515,
+  "name": "Lock on 2"
+ },
+ {
+  "position": 340,
+  "id": 516,
+  "name": "Lock on 3"
+ },
+ {
+  "position": 341,
+  "id": 535,
+  "name": "First Attack"
+ },
+ {
+  "position": 342,
+  "id": 165,
+  "name": "TP Attack"
+ },
+ {
+  "position": 343,
+  "id": 166,
+  "name": "HP Attack"
+ },
+ {
+  "position": 344,
+  "id": 517,
+  "name": "Change Attack"
+ },
+ {
+  "position": 345,
+  "id": 171,
+  "name": "Drain"
+ },
+ {
+  "position": 346,
+  "id": 520,
+  "name": "Rage"
+ },
+ {
+  "position": 347,
+  "id": 521,
+  "name": "Acceleration"
+ },
+ {
+  "position": 348,
+  "id": 195,
+  "name": "Technique"
+ },
+ {
+  "position": 349,
+  "id": 151,
+  "name": "Double Attack"
+ },
+ {
+  "position": 350,
+  "id": 152,
+  "name": "Rush"
+ },
+ {
+  "position": 351,
+  "id": 522,
+  "name": "Snatch"
+ },
+ {
+  "position": 352,
+  "id": 216,
+  "name": "Foie"
+ },
+ {
+  "position": 353,
+  "id": 217,
+  "name": "Gifoie"
+ },
+ {
+  "position": 354,
+  "id": 218,
+  "name": "Rafoie"
+ },
+ {
+  "position": 355,
+  "id": 219,
+  "name": "Barta"
+ },
+ {
+  "position": 356,
+  "id": 220,
+  "name": "Gibarta"
+ },
+ {
+  "position": 357,
+  "id": 221,
+  "name": "Rabarta"
+ },
+ {
+  "position": 358,
+  "id": 222,
+  "name": "Zonde"
+ },
+ {
+  "position": 359,
+  "id": 223,
+  "name": "Gizonde"
+ },
+ {
+  "position": 360,
+  "id": 224,
+  "name": "Razonde"
+ },
+ {
+  "position": 361,
+  "id": 225,
+  "name": "Resta"
+ },
+ {
+  "position": 362,
+  "id": 226,
+  "name": "Anti"
+ },
+ {
+  "position": 363,
+  "id": 228,
+  "name": "Grants"
+ },
+ {
+  "position": 364,
+  "id": 229,
+  "name": "Megid"
+ },
+ {
+  "position": 365,
+  "id": 230,
+  "name": "Shifta"
+ },
+ {
+  "position": 366,
+  "id": 237,
+  "name": "Earthquake"
+ },
+ {
+  "position": 367,
+  "id": 239,
+  "name": "Tornado"
+ },
+ {
+  "position": 368,
+  "id": 240,
+  "name": "Tempest"
+ },
+ {
+  "position": 369,
+  "id": 242,
+  "name": "Explosion"
+ },
+ {
+  "position": 370,
+  "id": 533,
+  "name": "Virus"
+ },
+ {
+  "position": 371,
+  "id": 243,
+  "name": "Punishment"
+ },
+ {
+  "position": 372,
+  "id": 198,
+  "name": "Dodge"
+ },
+ {
+  "position": 373,
+  "id": 197,
+  "name": "Guard"
+ },
+ {
+  "position": 374,
+  "id": 203,
+  "name": "Wall"
+ },
+ {
+  "position": 375,
+  "id": 540,
+  "name": "Patience"
+ },
+ {
+  "position": 376,
+  "id": 564,
+  "name": "Resist"
+ },
+ {
+  "position": 377,
+  "id": 202,
+  "name": "Protection"
+ },
+ {
+  "position": 378,
+  "id": 210,
+  "name": "Defender"
+ },
+ {
+  "position": 379,
+  "id": 204,
+  "name": "Reduction"
+ },
+ {
+  "position": 380,
+  "id": 538,
+  "name": "Survival"
+ },
+ {
+  "position": 381,
+  "id": 539,
+  "name": "Solid"
+ },
+ {
+  "position": 382,
+  "id": 212,
+  "name": "Avert"
+ },
+ {
+  "position": 383,
+  "id": 664,
+  "name": "Half Defense"
+ },
+ {
+  "position": 384,
+  "id": 199,
+  "name": "Cancel"
+ },
+ {
+  "position": 385,
+  "id": 574,
+  "name": "Aegis Guard"
+ },
+ {
+  "position": 386,
+  "id": 214,
+  "name": "Piety"
+ },
+ {
+  "position": 387,
+  "id": 573,
+  "name": "Duel Guard"
+ },
+ {
+  "position": 388,
+  "id": 572,
+  "name": "Seal"
+ },
+ {
+  "position": 389,
+  "id": 207,
+  "name": "Companion"
+ },
+ {
+  "position": 390,
+  "id": 551,
+  "name": "Counter"
+ },
+ {
+  "position": 391,
+  "id": 63,
+  "name": "Counter +"
+ },
+ {
+  "position": 392,
+  "id": 552,
+  "name": "SP Counter"
+ },
+ {
+  "position": 393,
+  "id": 554,
+  "name": "Revenge"
+ },
+ {
+  "position": 394,
+  "id": 568,
+  "name": "Together"
+ },
+ {
+  "position": 395,
+  "id": 542,
+  "name": "NA Guard"
+ },
+ {
+  "position": 396,
+  "id": 543,
+  "name": "AB Guard"
+ },
+ {
+  "position": 397,
+  "id": 544,
+  "name": "MC Guard"
+ },
+ {
+  "position": 398,
+  "id": 545,
+  "name": "DK Guard"
+ },
+ {
+  "position": 399,
+  "id": 546,
+  "name": "SW Guard"
+ },
+ {
+  "position": 400,
+  "id": 547,
+  "name": "GN Guard"
+ },
+ {
+  "position": 401,
+  "id": 548,
+  "name": "CN Guard"
+ },
+ {
+  "position": 402,
+  "id": 559,
+  "name": "Penetrate Return"
+ },
+ {
+  "position": 403,
+  "id": 560,
+  "name": "Penetrate Guard"
+ },
+ {
+  "position": 404,
+  "id": 562,
+  "name": "Punch Guard"
+ },
+ {
+  "position": 405,
+  "id": 208,
+  "name": "TP Defense"
+ },
+ {
+  "position": 406,
+  "id": 556,
+  "name": "Grow Guard"
+ },
+ {
+  "position": 407,
+  "id": 567,
+  "name": "Weakness"
+ },
+ {
+  "position": 408,
+  "id": 569,
+  "name": "Reversal"
+ },
+ {
+  "position": 409,
+  "id": 570,
+  "name": "Inversion"
+ },
+ {
+  "position": 410,
+  "id": 549,
+  "name": "Treatment"
+ },
+ {
+  "position": 411,
+  "id": 553,
+  "name": "Gather"
+ },
+ {
+  "position": 412,
+  "id": 67,
+  "name": "Gather +"
+ },
+ {
+  "position": 413,
+  "id": 555,
+  "name": "Escape"
+ },
+ {
+  "position": 414,
+  "id": 565,
+  "name": "Decline"
+ },
+ {
+  "position": 415,
+  "id": 566,
+  "name": "Bequeath"
+ },
+ {
+  "position": 416,
+  "id": 245,
+  "name": "Dice Half"
+ },
+ {
+  "position": 417,
+  "id": 246,
+  "name": "Dice+1"
+ },
+ {
+  "position": 418,
+  "id": 247,
+  "name": "Dice Fever"
+ },
+ {
+  "position": 419,
+  "id": 259,
+  "name": "Exchange"
+ },
+ {
+  "position": 420,
+  "id": 249,
+  "name": "Land Price"
+ },
+ {
+  "position": 421,
+  "id": 258,
+  "name": "Inflation"
+ },
+ {
+  "position": 422,
+  "id": 578,
+  "name": "Battle Royale"
+ },
+ {
+  "position": 423,
+  "id": 267,
+  "name": "Legacy"
+ },
+ {
+  "position": 424,
+  "id": 248,
+  "name": "Card Return"
+ },
+ {
+  "position": 425,
+  "id": 334,
+  "name": "Homesick"
+ },
+ {
+  "position": 426,
+  "id": 297,
+  "name": "Shuffle Group"
+ },
+ {
+  "position": 427,
+  "id": 266,
+  "name": "Shuffle All"
+ },
+ {
+  "position": 428,
+  "id": 293,
+  "name": "Trash 1"
+ },
+ {
+  "position": 429,
+  "id": 294,
+  "name": "Empty Hand"
+ },
+ {
+  "position": 430,
+  "id": 296,
+  "name": "Assist Trash"
+ },
+ {
+  "position": 431,
+  "id": 298,
+  "name": "Assist Vanish"
+ },
+ {
+  "position": 432,
+  "id": 312,
+  "name": "Territory"
+ },
+ {
+  "position": 433,
+  "id": 314,
+  "name": "Flatland"
+ },
+ {
+  "position": 434,
+  "id": 250,
+  "name": "Powerless Rain"
+ },
+ {
+  "position": 435,
+  "id": 251,
+  "name": "Brave Wind"
+ },
+ {
+  "position": 436,
+  "id": 317,
+  "name": "Tech Field"
+ },
+ {
+  "position": 437,
+  "id": 318,
+  "name": "Forest Rain"
+ },
+ {
+  "position": 438,
+  "id": 319,
+  "name": "Cave Wind"
+ },
+ {
+  "position": 439,
+  "id": 320,
+  "name": "Mine Brightness"
+ },
+ {
+  "position": 440,
+  "id": 321,
+  "name": "Ruin Darkness"
+ },
+ {
+  "position": 441,
+  "id": 322,
+  "name": "Saber Dance"
+ },
+ {
+  "position": 442,
+  "id": 323,
+  "name": "Bullet Storm"
+ },
+ {
+  "position": 443,
+  "id": 324,
+  "name": "Cane Palace"
+ },
+ {
+  "position": 444,
+  "id": 260,
+  "name": "Influence"
+ },
+ {
+  "position": 445,
+  "id": 270,
+  "name": "AP Absorption"
+ },
+ {
+  "position": 446,
+  "id": 301,
+  "name": "Fix"
+ },
+ {
+  "position": 447,
+  "id": 302,
+  "name": "Muscular"
+ },
+ {
+  "position": 448,
+  "id": 325,
+  "name": "Giant Garden"
+ },
+ {
+  "position": 449,
+  "id": 326,
+  "name": "March of the Meek"
+ },
+ {
+  "position": 450,
+  "id": 328,
+  "name": "Support"
+ },
+ {
+  "position": 451,
+  "id": 253,
+  "name": "Resistance"
+ },
+ {
+  "position": 452,
+  "id": 254,
+  "name": "Independent"
+ },
+ {
+  "position": 453,
+  "id": 304,
+  "name": "God Whim"
+ },
+ {
+  "position": 454,
+  "id": 255,
+  "name": "Assistless"
+ },
+ {
+  "position": 455,
+  "id": 306,
+  "name": "Assist Return"
+ },
+ {
+  "position": 456,
+  "id": 333,
+  "name": "Squeeze"
+ },
+ {
+  "position": 457,
+  "id": 261,
+  "name": "Skip Set"
+ },
+ {
+  "position": 458,
+  "id": 262,
+  "name": "Skip Move"
+ },
+ {
+  "position": 459,
+  "id": 311,
+  "name": "Skip Draw"
+ },
+ {
+  "position": 460,
+  "id": 263,
+  "name": "Fly"
+ },
+ {
+  "position": 461,
+  "id": 269,
+  "name": "Stamina"
+ },
+ {
+  "position": 462,
+  "id": 316,
+  "name": "Snail Pace"
+ },
+ {
+  "position": 463,
+  "id": 271,
+  "name": "Heavy Fog"
+ },
+ {
+  "position": 464,
+  "id": 309,
+  "name": "Simple"
+ },
+ {
+  "position": 465,
+  "id": 265,
+  "name": "Permission"
+ },
+ {
+  "position": 466,
+  "id": 310,
+  "name": "Slow Time"
+ },
+ {
+  "position": 467,
+  "id": 575,
+  "name": "Quick Time"
+ },
+ {
+  "position": 468,
+  "id": 315,
+  "name": "Immortality"
+ },
+ {
+  "position": 469,
+  "id": 330,
+  "name": "Rich"
+ },
+ {
+  "position": 470,
+  "id": 25,
+  "name": "Rich +"
+ },
+ {
+  "position": 471,
+  "id": 268,
+  "name": "Assist Reverse"
+ },
+ {
+  "position": 472,
+  "id": 331,
+  "name": "Reverse Card"
+ },
+ {
+  "position": 473,
+  "id": 299,
+  "name": "Charity"
+ },
+ {
+  "position": 474,
+  "id": 26,
+  "name": "Charity +"
+ },
+ {
+  "position": 475,
+  "id": 305,
+  "name": "Gold Rush"
+ },
+ {
+  "position": 476,
+  "id": 307,
+  "name": "Requiem"
+ },
+ {
+  "position": 477,
+  "id": 308,
+  "name": "Ransom"
+ },
+ {
+  "position": 478,
+  "id": 581,
+  "name": "Flower Bouquet"
+ },
+ {
+  "position": 479,
+  "id": 19,
+  "name": "Akiko's Frying Pan"
+ },
+ {
+  "position": 480,
+  "id": 338,
+  "name": "Sonic Knuckle"
+ },
+ {
+  "position": 481,
+  "id": 415,
+  "name": "Striker of Chao"
+ },
+ {
+  "position": 482,
+  "id": 46,
+  "name": "Oroti Agito"
+ },
+ {
+  "position": 483,
+  "id": 422,
+  "name": "Red Ring"
+ },
+ {
+  "position": 484,
+  "id": 439,
+  "name": "Chao"
+ },
+ {
+  "position": 485,
+  "id": 418,
+  "name": "Famitsu"
+ },
+ {
+  "position": 486,
+  "id": 704,
+  "name": "Dremaga"
+ },
+ {
+  "position": 487,
+  "id": 705,
+  "name": "Game Gather"
+ },
+ {
+  "position": 488,
+  "id": 706,
+  "name": "Dengeki"
+ },
+ {
+  "position": 489,
+  "id": 707,
+  "name": "Nintendo Dream"
+ },
+ {
+  "position": 490,
+  "id": 708,
+  "name": "Nintendo Kids"
+ },
+ {
+  "position": 491,
+  "id": 709,
+  "name": "EGM"
+ },
+ {
+  "position": 492,
+  "id": 710,
+  "name": "Game Informer"
+ },
+ {
+  "position": 493,
+  "id": 47,
+  "name": "Pofuilly Slime +"
+ },
+ {
+  "position": 494,
+  "id": 493,
+  "name": "Dolmolm"
+ },
+ {
+  "position": 495,
+  "id": 505,
+  "name": "Hallo Rappy"
+ },
+ {
+  "position": 496,
+  "id": 700,
+  "name": "Toy Rappy"
+ },
+ {
+  "position": 497,
+  "id": 701,
+  "name": "Del Rappy"
+ },
+ {
+  "position": 498,
+  "id": 712,
+  "name": "Clippen"
+ },
+ {
+  "position": 499,
+  "id": 714,
+  "name": "Richie"
+ },
+ {
+  "position": 500,
+  "id": 713,
+  "name": "Recky"
+ },
+ {
+  "position": 501,
+  "id": 711,
+  "name": "Cipher"
+ },
+ {
+  "position": 502,
+  "id": 715,
+  "name": "Biboo"
+ },
+ {
+  "position": 503,
+  "id": 666,
+  "name": "Beat"
+ },
+ {
+  "position": 504,
+  "id": 665,
+  "name": "Parry"
+ },
+ {
+  "position": 505,
+  "id": 674,
+  "name": "Agito+"
+ },
+ {
+  "position": 506,
+  "id": 43,
+  "name": "Mericarol +"
+ },
+ {
+  "position": 507,
+  "id": 68,
+  "name": "Beat +"
+ },
+ {
+  "position": 508,
+  "id": 24,
+  "name": "Dice Fever +"
+ }
+]
