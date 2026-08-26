@@ -183,6 +183,55 @@ every time a character joins a lobby or game (newserv's
 `Lobby::assign_inventory_and_bank_item_ids`), so whatever's stored in the
 save file has no effect on anything.
 
+**Episode III card display order.** `web/data/ep3-cards.json`'s own `id` is
+just a card ID, not display order - the game's own menus number cards
+differently, and none of the game's own data files store them in that
+order either: `card-definitions.mnr` (the card table itself),
+`TextCardE.bin`/`TextCardJ.bin` (the flavour-text tables), and
+`PsoCardDataTbl_Base.prs` are all strictly ID-ordered, confirmed by
+inspection before looking anywhere else.
+
+An earlier pass got partway there without any game data at all: cross-
+referencing two fan sites' own card listings against real screenshots
+confirmed the display position of 355 of 700 cards - useful, but with no
+way to reach the rest from fan sites alone.
+
+`tools/ep3-find-card-order.py` is a general-purpose scanner built to settle
+it properly: given a known-correct card-ID sequence, it searches a target
+file for that sequence encoded several plausible ways at once (u8/u16/u32,
+both byte orders, decimal/hex ASCII, and id±1 for possible off-by-one
+indexing), scoring each encoding by the longest run of matches that occur
+in strictly increasing byte offset - a greedy longest-increasing-subsequence
+match, so it doesn't require a literal contiguous array; a real table's
+entries could sit at any fixed stride. Critically, it also runs a
+random-shuffle control before trusting any hit: it reshuffles the known
+order and reruns the same check against the same byte occurrences. This
+caught a real false positive during development - a weak encoding (`u8`
+against card IDs under 256) scored "100%" against several unrelated `.pae`
+UI files, and scored 100% against every random shuffle of the known order
+too, proving that particular hit was guaranteed noise rather than a real
+table, before it could be reported as a finding.
+
+Run against `PsoV3.dol` - the actual GameCube executable, pulled directly
+off a real PAL disc image - it found a genuine hit: a literal `u16be`
+array, one card ID every 4 bytes, 508 entries long. That covers every
+collectable ITEM/ACTION/CREATURE/ASSIST card exactly (508 + 24 collectable
+SC cards = 532, this project's own known collectable-card total). Verified
+against all 355 previously fan-site/screenshot-confirmed positions: 355
+agreements, 0 disagreements.
+
+The resulting `{position, id, name}` table lives at
+`web/data/ep3-card-order.json` (fetched directly by the app, alongside
+`ep3-cards.json`/`ep3-abilities.json`) and backs the collection page's
+"Game order" sort option. The ~192 cards outside the array (78 SC cards,
+shown via the character roster rather than the collection grid, plus ~114
+non-collectable cards that can never appear in a real collection) sort by
+card ID after every positioned card, since there's no real position to
+approximate for them. Verified live in the rendered page, not just by
+reading the code: sorting by Game order puts Akiko's Wok first (the game's
+own #1), and every positioned card in the grid comes out in strictly
+increasing order.
+
 ## Running the test suite
 
 Requires Node.js (18+):
