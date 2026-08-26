@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PSO Save Editor — Episodes I &amp; II</title>
+<link rel="stylesheet" href="./style.css" />
+<link rel="stylesheet" href="./style-ragol.css" />
+</head>
+<body>
+<header>
+  <div class="header-actions">
+    <a href="./index.html">← All editors</a>
+  </div>
+  <h1>Episodes I &amp; II Save Editor</h1>
+  <p class="subtitle">Edit Phantasy Star Online GameCube (.gci) and Dreamcast (.vms) save files, entirely in your browser. Nothing is uploaded anywhere.</p>
+</header>
+
+<main>
+  <section id="upload-panel" class="panel">
+    <h2>Load save files</h2>
+    <p class="hint">
+      File type is still detected automatically from contents, not which side you drop into — the two columns are
+      just to keep things organized.
+    </p>
+    <div class="upload-columns">
+      <div class="upload-column">
+        <h3>GameCube</h3>
+        <p class="hint">
+          Drop both the <strong>system</strong> file (unencrypted; supplies the encryption seed) and the
+          <strong>character</strong> file together, or drop just the character file and enter its round-1 seed in
+          the seed field on the Dreamcast side (shared between both platforms). GameCube saves still need the
+          seed; only Dreamcast saves can supply their own.
+        </p>
+        <p class="hint">
+          Don't have a save file yet? <a href="../docs/getting-gamecube-saves.html" target="_blank" rel="noopener">How to get one off a real GameCube</a>.
+        </p>
+        <p class="hint">
+          Playing <strong>Episode III: C.A.R.D. Revolution</strong>? Its saves use a different format &mdash;
+          <a href="./ep3.html">open the Episode III card editor</a>.
+        </p>
+      </div>
+      <div class="upload-column">
+        <h3>Dreamcast</h3>
+        <p class="hint">
+          Drop the character <strong>.vms</strong> file, or a whole <strong>VMU memory card image</strong>
+          (.bin/.vmd/.VMU). The seed is recovered from the save itself &mdash; you don't need the serial
+          number.
+        </p>
+        <p class="hint">
+          Don't have a save file yet? <a href="../docs/getting-dreamcast-saves.html" target="_blank" rel="noopener">How to get one off a real Dreamcast</a>.
+        </p>
+      </div>
+    </div>
+    <div class="upload-columns">
+      <div class="upload-column">
+        <div id="gc-drop-zone" class="drop-zone" tabindex="0">
+          <span class="drop-zone-placeholder">Drag GC files here, or click to choose</span>
+          <div id="gc-loaded-files-list" class="loaded-files"></div>
+          <input type="file" id="gc-file-input" multiple hidden />
+        </div>
+      </div>
+      <div class="upload-column">
+        <div id="dc-drop-zone" class="drop-zone" tabindex="0">
+          <span class="drop-zone-placeholder">Drag a DC file here, or click to choose</span>
+          <div id="dc-loaded-files-list" class="loaded-files"></div>
+          <input type="file" id="dc-file-input" hidden />
+        </div>
+        <div id="seed-row" class="file-row" hidden>
+          <label>Round-1 seed / serial number (hex, optional)
+            <input type="text" id="seed-override" placeholder="usually not needed" />
+          </label>
+          <a href="./seed-finder.html" target="_blank" rel="noopener">Try to find it in a new tab</a>
+        </div>
+      </div>
+    </div>
+    <p id="load-status" class="status"></p>
+    <p id="load-error" class="error"></p>
+    <button type="button" id="clear-files-button" class="secondary">Clear loaded files</button>
+  </section>
+
+  <section id="gc-editor" class="editor" hidden>
+    <div id="char-tabs" class="char-tabs"></div>
+    <div class="editor-body">
+      <nav id="section-tabs" class="vertical-tabs">
+        <button class="vtab active" data-section="details">Details</button>
+        <button class="vtab" data-section="inventory">Inventory</button>
+        <button class="vtab" data-section="bank">Bank</button>
+      </nav>
+      <div id="section-content" class="section-content"></div>
+    </div>
+    <button id="gc-download-button">Download edited .gci</button>
+  </section>
+
+  <section id="dc-editor" class="editor" hidden>
+    <div class="editor-body">
+      <nav id="dc-section-tabs" class="vertical-tabs">
+        <button class="vtab active" data-section="details">Details</button>
+        <button class="vtab" data-section="inventory">Inventory</button>
+        <button class="vtab" data-section="bank">Bank</button>
+      </nav>
+      <div id="dc-section-content" class="section-content"></div>
+    </div>
+    <button id="dc-download-button">Download edited .vms</button>
+  </section>
+</main>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

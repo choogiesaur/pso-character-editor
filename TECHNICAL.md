@@ -278,8 +278,11 @@ bytes change every time while the save content between them stays put.
 
 - `src/` — platform-agnostic core (works in browser or Node): encryption,
   container parsing, struct field maps.
-- `web/` — the browser app (`index.html` / `app.js` / `style.css`). Every
-  page (the editor, the seed finder, and the two `docs/getting-*-saves.html`
+- `web/` — the browser app. `index.html` is a static landing page that just
+  points at the two editors, which are separate pages because the save
+  formats are unrelated: `ep12.html`/`app.js` (GameCube and Dreamcast,
+  Episodes I & II) and `ep3.html`/`ep3.js` (Episode III). Every
+  page (both editors, the seed finder, and the two `docs/getting-*-saves.html`
   guides) also loads `style-ragol.css` - a black/navy/cyan CRT scanline look
   modeled after ragol.co.uk and forums.ragol.co.uk, layered as an override on
   top of `style.css` rather than a separate copy of it, since nearly
