@@ -45,7 +45,7 @@ GameCube/Wii emulator, installed alongside the regular `dolphin-emu` binary:
 
 ```sh
 dolphin-tool extract -i "PSO Episode III.rvz" -s cardtex_full.afs -o ./out
-python3 tools/ep3-extract-card-images.py out/files/cardtex_full.afs web/data/ep3-cards/
+python3 tools/ep3-extract-card-images.py out/files/cardtex_full.afs web/assets/images/ep3-cards/
 ```
 
 That produces **4,986 PNGs** (~188 MB). All 700 cards in `ep3-cards.json` get an

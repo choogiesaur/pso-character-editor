@@ -5,7 +5,7 @@
 # Regenerate it locally from your own copy of the game:
 #
 #   dolphin-tool extract -i "PSO Episode III.rvz" -s cardtex_full.afs -o ./out
-#   python3 tools/ep3-extract-card-images.py out/files/cardtex_full.afs web/data/ep3-cards/
+#   python3 tools/ep3-extract-card-images.py out/files/cardtex_full.afs web/assets/images/ep3-cards/
 #
 # See docs/ep3-card-images.md.
 *.png

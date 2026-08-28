@@ -92,7 +92,7 @@ ws.addEventListener("message", (e) => {
   // The page ships no favicon, and cardImage() deliberately probes full/ then
   // falls back to face/ for cards with no large artwork - both 404s are
   // expected. Anything else failing to load is a real problem.
-  const expected404 = url.endsWith("/favicon.ico") || url.includes("/data/ep3-cards/");
+  const expected404 = url.endsWith("/favicon.ico") || url.includes("/assets/images/ep3-cards/");
   if (m.method === "Log.entryAdded" && m.params.entry.level === "error" && !expected404) {
     errors.push(`${m.params.entry.text} @ ${m.params.entry.url ?? ""}`);
   }

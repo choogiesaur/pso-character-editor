@@ -9,7 +9,7 @@ the disc, which Dolphin does:
 
 Then:
 
-    python3 tools/ep3-extract-card-images.py out/files/cardtex_full.afs web/data/ep3-cards/
+    python3 tools/ep3-extract-card-images.py out/files/cardtex_full.afs web/assets/images/ep3-cards/
 
 Output is named after each texture's own internal name (e.g. A01_00.png), which
 is what the game calls it.

@@ -47,7 +47,7 @@ export function cardImage(id, kind, className) {
       ? [`face/L_${pad3(id)}.png`]
       : [`thumb/M_${pad3(id)}.png`];
   let attempt = 0;
-  const load = () => { img.src = `./data/ep3-cards/${sources[attempt]}`; };
+  const load = () => { img.src = `./assets/images/ep3-cards/${sources[attempt]}`; };
   img.addEventListener("error", () => {
     attempt += 1;
     if (attempt < sources.length) load();
