@@ -2,7 +2,7 @@ import { GciFile, GciDataType, GCI_HEADER_SIZE } from "../src/gci.js";
 import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
 import { recoverDcEncryption, solveShuffleTableForSeed } from "../src/dcSeedRecovery.js";
-import { CHAR_CLASS_NAMES, SECTION_ID_NAMES, VISUAL_A2_STAMP_HEX } from "../src/gcCharacter.js";
+import { CHAR_CLASS_NAMES, SECTION_ID_NAMES } from "../src/gcCharacter.js";
 import { DcCharacterView } from "../src/dcCharacter.js";
 import { VmuImage } from "../src/vmu.js";
 import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encryption.js";
@@ -1089,7 +1089,6 @@ function renderDcDetails(c) {
 function buildEditedVmsBytes() {
   state.dc.character.inventory.compact();
   state.dc.character.bank.compact();
-  state.dc.character.disp.visual.unknownA2Hex = VISUAL_A2_STAMP_HEX;
   const encrypted = encryptFixedSizeSection(state.dc.decryptedData, state.dc.round1Seed, false, {
     shuffleTables: state.dc.shuffleTables,
   });
