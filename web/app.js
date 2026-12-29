@@ -540,7 +540,7 @@ function renderDetails(c) {
   const basics = document.createElement("div");
   basics.className = "field-grid";
   basics.appendChild(field("Name", textInput(c.name.text ?? "", (v) => (c.name = v), 16)));
-  basics.appendChild(field("Class", selectInput(c.disp.visual.charClass, CHAR_CLASS_NAMES, (v) => { c.disp.visual.charClass = v; updateStatsForClassAndLevel(c); renderSectionContent(); })));
+  basics.appendChild(field("Class", selectInput(c.disp.visual.charClass, CHAR_CLASS_NAMES, (v) => { c.disp.visual.changeClass(v); updateStatsForClassAndLevel(c); renderSectionContent(); })));
   basics.appendChild(field("Section ID", selectInput(c.disp.visual.sectionId, SECTION_ID_NAMES, (v) => (c.disp.visual.sectionId = v))));
   basics.appendChild(field("Meseta", numberInput(c.meseta, (v) => (c.meseta = v), { min: 0, max: 999999 })));
   basics.appendChild(field("Play time (seconds)", numberInput(c.playTimeSeconds, (v) => (c.playTimeSeconds = v), { min: 0 })));

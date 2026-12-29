@@ -1,5 +1,5 @@
 import { BufferView } from "./binary.js";
-import { decodeMarked, encodeMarked, decodeAscii, encodeAscii } from "./text.js";
+import { decodeMarked, encodeMarked, encodeMessage, decodeAscii, encodeAscii } from "./text.js";
 import { ItemDataView } from "./itemData.js";
 import { ToolDetailsView, maxToolStackSize } from "./itemDetails.js";
 
@@ -128,6 +128,10 @@ export const CHAR_CLASS_NAMES = [
   "FOmarl", "FOnewm", "FOnewearl", "HUcaseal", "FOmar", "RAmarl",
 ];
 
+// Male 1, female 2, human 4, newman 8, android 0x10, hunter 0x20, ranger 0x40,
+// force 0x80. In CHAR_CLASS_NAMES order; from the game's own table.
+const CLASS_FLAGS = [0x25, 0x2a, 0x31, 0x45, 0x51, 0x52, 0x86, 0x89, 0x8a, 0x32, 0x85, 0x46];
+
 export const SECTION_ID_NAMES = [
   "Viridia", "Greenill", "Skyly", "Bluefull", "Purplenum",
   "Pinkal", "Redria", "Oran", "Yellowboze", "Whitill",
@@ -194,6 +198,17 @@ export class VisualConfigView {
   get sectionIdName() { return SECTION_ID_NAMES[this.sectionId] ?? `unknown(${this.sectionId})`; }
   get charClass() { return this.buf.u8(this.o + VISUAL_OFF.char_class); }
   set charClass(v) { this.buf.setU8(this.o + VISUAL_OFF.char_class, v); }
+  // The game also keeps the class's sex, race and type as flags, and goes by
+  // those in many places, such as whether a character can use techniques.
+  // Appearance options the new class doesn't have go to 0, as the game does.
+  changeClass(v) {
+    this.charClass = v;
+    if (CLASS_FLAGS[v] === undefined) return;
+    this.classFlags = CLASS_FLAGS[v];
+    for (const [key, count] of Object.entries(appearanceCounts(v))) {
+      if (this[key] >= Math.max(count, 1)) this[key] = 0;
+    }
+  }
   get charClassName() { return CHAR_CLASS_NAMES[this.charClass] ?? `unknown(${this.charClass})`; }
   get classFlags() { return this.buf.u32(this.o + VISUAL_OFF.class_flags, this.be); }
   set classFlags(v) { this.buf.setU32(this.o + VISUAL_OFF.class_flags, v, this.be); }
@@ -461,7 +476,7 @@ export class GuildCardView {
   get name() { return decodeAscii(this.buf.bytes_(this.o + GC_OFF.name, 0x18)); }
   set name(str) { this.buf.setBytes(this.o + GC_OFF.name, encodeAscii(str, 0x18)); }
   get description() { return decodeMarked(this.buf.bytes_(this.o + GC_OFF.description, 0x6c)); }
-  set description(str) { this.buf.setBytes(this.o + GC_OFF.description, encodeMarked(str, 0x6c, "latin1")); }
+  set description(str) { this.buf.setBytes(this.o + GC_OFF.description, encodeMessage(str, 0x6c)); }
   get sectionId() { return this.buf.u8(this.o + GC_OFF.section_id); }
   set sectionId(v) { this.buf.setU8(this.o + GC_OFF.section_id, v); }
   get charClass() { return this.buf.u8(this.o + GC_OFF.char_class); }
@@ -504,9 +519,9 @@ export class GcCharacterView {
   set saveCount(v) { this.buf.setU32(this.o + OFF.save_count, v, true); }
 
   get autoReply() { return decodeMarked(this.buf.bytes_(this.o + OFF.auto_reply, 0xac)); }
-  set autoReply(str) { this.buf.setBytes(this.o + OFF.auto_reply, encodeMarked(str, 0xac, "latin1")); }
+  set autoReply(str) { this.buf.setBytes(this.o + OFF.auto_reply, encodeMessage(str, 0xac)); }
   get infoBoard() { return decodeMarked(this.buf.bytes_(this.o + OFF.info_board, 0xac)); }
-  set infoBoard(str) { this.buf.setBytes(this.o + OFF.info_board, encodeMarked(str, 0xac, "latin1")); }
+  set infoBoard(str) { this.buf.setBytes(this.o + OFF.info_board, encodeMessage(str, 0xac)); }
 
   // Displayed technique level: 0 if not learned, else 1-30. Split between the
   // V1 array (up to 15) and the inventory extension bytes (the rest).

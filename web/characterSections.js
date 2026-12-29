@@ -139,9 +139,9 @@ export function renderMessages(c) {
     area.addEventListener("change", () => (target[key] = area.value));
     row.appendChild(field(label, area));
   };
-  // One byte of each fixed-size field is kept for the terminator.
-  add("Guild card comment", c.guildCard, "description", 0x6c - 1);
-  add("Auto reply", c, "autoReply", 0xac - 1);
-  add("Info board", c, "infoBoard", 0xac - 1);
+  // Each fixed-size field also holds a 2-byte language mark and a terminator.
+  add("Guild card comment", c.guildCard, "description", 0x6c - 3);
+  add("Auto reply", c, "autoReply", 0xac - 3);
+  add("Info board", c, "infoBoard", 0xac - 3);
   return fieldset;
 }
