@@ -126,4 +126,5 @@ every distinct attack-range shape in the card table.
 
 The download button re-encrypts the save and recomputes its checksums,
 including rebuilding the rare-card token list to match whatever the
-collection counts were edited to.
+collection counts were edited to. It then asks where to save; see
+[Choosing a file name](usage-episode-1.md#choosing-a-file-name).

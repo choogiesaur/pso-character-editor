@@ -317,8 +317,10 @@ out.editApplied = await evaluate(`(() => {
 })()`);
 await sleep(600);
 
-// Capture what the download button actually writes.
+// Capture what the download button actually writes. The system save dialog can't
+// be driven from here, so take the plain-download path.
 await evaluate(`(() => {
+  window.showSaveFilePicker = undefined;
   window.__saved = null;
   const orig = URL.createObjectURL.bind(URL);
   URL.createObjectURL = (blob) => { window.__saved = blob; return orig(blob); };
