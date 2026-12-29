@@ -40,6 +40,12 @@ export function openItemEditor(slot, itemNames, dcItemNames, onSaved, isDc = fal
   const currentItemNames = isDc ? dcItemNames : itemNames;
   const ambiguousHexes = ambiguousNameHexes(itemNames);
 
+  // Picking an item writes to the slot right away, so closing the dialog
+  // without saving (Cancel or Escape) has to put everything back.
+  const saveBytes = slot.buf.bytes;
+  const originalBytes = saveBytes.slice();
+  let saved = false;
+
   const dialog = document.createElement("dialog");
   dialog.className = "item-dialog";
 
@@ -267,11 +273,15 @@ export function openItemEditor(slot, itemNames, dcItemNames, onSaved, isDc = fal
       errorEl.textContent = err.message;
       return;
     }
+    saved = true;
     dialog.close();
     onSaved();
   });
 
-  dialog.addEventListener("close", () => dialog.remove());
+  dialog.addEventListener("close", () => {
+    if (!saved) saveBytes.set(originalBytes);
+    dialog.remove();
+  });
 
   dialog.appendChild(form);
   document.body.appendChild(dialog);
