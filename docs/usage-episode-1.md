@@ -28,14 +28,29 @@ and deck editor.
   found on it and decrypted. Real-hardware dumps of a whole card work too.
 - **If the card holds more than one matching save** (two regions, say), a
   dropdown next to the file name picks which one to edit.
-- **The download is the whole card**, named `<card>-edited.raw`, with only the
+- **The download is the whole card**, named `<card>-edited.raw` by default, with only the
   character file changed. To use it:
   1. Stop the game in Dolphin first - it keeps the card in memory while
      running and would overwrite your changes.
   2. Back up the original card.
   3. Rename the edited card to the original's exact name and put it in its place.
+  You can also replace the original directly by picking it in the save dialog
+  (see [Choosing a file name](#choosing-a-file-name)). Chrome and Edge refuse to
+  do that inside `~/Library` on a Mac, where Dolphin keeps its cards by default.
 - **If Dolphin is set to "GCI Folder"** instead of "Memory Card", there is no
   `.raw`; load the separate `.gci` files from that folder.
+
+## Choosing a file name
+
+- **Every download and export opens the system's save dialog**, where you pick
+  the folder and type a name, or click an existing file to replace it (it asks
+  first). Nothing is written if you cancel.
+- **Chrome and Edge do this on their own.** Firefox and Safari need a setting,
+  or files go straight to the downloads folder under the suggested name:
+  - Firefox: Settings > General > Files and Applications > "Always ask you where
+    to save files"
+  - Safari: Settings > General > "File download location" > "Ask for each
+    download"
 
 ## Navigating a loaded character
 
@@ -44,7 +59,7 @@ and deck editor.
   for 7, but GC itself only ever shows/uses 4 per memory card block).
   Dreamcast `.vms` files hold one character each, so there's no strip there.
 - **A vertical tab list switches sections** for the selected character:
-  Details / Inventory / Bank.
+  Details / Inventory / Bank, plus Progress on GameCube.
 
 ## Exporting and importing a character
 
@@ -95,6 +110,25 @@ and deck editor.
   (0 = not learned), costume/face/hair/proportions, and the guild card
   comment, auto reply and info board. Nothing here checks what a class can
   legitimately learn or how many materials it may use.
+
+## Progress tab (GameCube only)
+
+- **Highest unlocked difficulty**: the game unlocks a difficulty when a final
+  boss (Dark Falz or Olga Flow) is beaten on the one before, so that's what
+  changing it sets.
+- **Areas, quests and flags are separate for each difficulty**; pick one with
+  the tabs.
+- **Areas unlocked** are the main transporter's choices. One-player games look
+  at whether you reported back on Pioneer 2, and split-screen and online games
+  at whether the boss was beaten; ticking an area sets both.
+- **Offline quests** can be marked cleared or not. A quest can't just be
+  switched to available in Episode I, because the Hunter's Guild counter works
+  that out again each time from the quests and areas before it. **Unlock**
+  fills those in, which marks the earlier quests as cleared.
+- **All story flags** lists every flag, with what's known about it, for changing
+  one by itself. The meanings come from the game's own code and scripts, except
+  where they say "community notes".
+- **Quest counters** are 16 numbers that some quests keep, mostly online ones.
 
 ## Inventory and bank
 

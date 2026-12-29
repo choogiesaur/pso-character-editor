@@ -30,7 +30,7 @@ import {
 } from "../src/ep3RareTokens.js";
 
 import { ExportGame } from "../src/exportFile.js";
-import { downloadBytes } from "./download.js";
+import { addSaveHint, downloadBytes } from "./download.js";
 import { renderSlotActions } from "./slotActions.js";
 import { replaceSaveOnCard } from "../src/gcCardSaves.js";
 import { scanMemoryCard, describeMemoryCard, noSaveMessage, memoryCardPicker, editedCardName } from "./memoryCard.js";
@@ -1213,6 +1213,7 @@ function renderDecks(c) {
 
 // ---------- download ----------
 
+addSaveHint(document.getElementById("download-button"));
 document.getElementById("download-button").addEventListener("click", () => {
   if (!state.characterFile) return;
   const { bytes, cardSource } = state.source;

@@ -491,6 +491,24 @@ table.items input.amount-input {
   font-size: 0.7rem;
 }
 
+.check {
+  align-self: center;
+}
+
+.progress-table .check,
+.progress-table td:first-child {
+  white-space: nowrap;
+}
+
+.progress-table .hint {
+  margin: 0;
+}
+
+.flag-list {
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
 /* Edit/delete icon buttons at the start of each inventory/bank row */
 .row-actions {
   display: flex;

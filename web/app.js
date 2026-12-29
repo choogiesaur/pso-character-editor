@@ -4,9 +4,10 @@ import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "
 import { recoverDcEncryption, solveShuffleTableForSeed } from "../src/dcSeedRecovery.js";
 import { CHAR_CLASS_NAMES, SECTION_ID_NAMES } from "../src/gcCharacter.js";
 import { ExportGame } from "../src/exportFile.js";
-import { downloadBytes } from "./download.js";
+import { addSaveHint, downloadBytes } from "./download.js";
 import { bankActions, inventoryActions, renderSlotActions } from "./slotActions.js";
 import { renderMaterials, renderTechniques, renderAppearance, renderMessages } from "./characterSections.js";
+import { renderProgress } from "./progressSection.js";
 import { DcCharacterView } from "../src/dcCharacter.js";
 import { VmuImage } from "../src/vmu.js";
 import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encryption.js";
@@ -486,6 +487,9 @@ function renderSectionContent() {
       break;
     case "bank":
       container.appendChild(renderBank(c));
+      break;
+    case "progress":
+      container.appendChild(renderProgress(c, renderSectionContent));
       break;
     default:
       container.appendChild(renderDetails(c));
@@ -1040,6 +1044,7 @@ function itemRow(index, slot, isInventorySlot, c) {
   return tr;
 }
 
+addSaveHint(document.getElementById("gc-download-button"));
 document.getElementById("gc-download-button").addEventListener("click", () => {
   compactInventoryAndBank(state.gc.characterFile);
   const newBytes = saveGciCharacterFile(state.gc);
@@ -1163,6 +1168,7 @@ function buildEditedVmsBytes() {
   return newFileBytes;
 }
 
+addSaveHint(document.getElementById("dc-download-button"));
 document.getElementById("dc-download-button").addEventListener("click", () => {
   const editedVmsBytes = buildEditedVmsBytes();
 

@@ -17,7 +17,7 @@ const MATERIALS = [
 // Kept across re-renders and character switches.
 let adjustStats = true;
 
-function section(title, hintText) {
+export function section(title, hintText) {
   const fieldset = document.createElement("fieldset");
   const legend = document.createElement("legend");
   legend.textContent = title;
@@ -31,14 +31,14 @@ function section(title, hintText) {
   return fieldset;
 }
 
-function grid(parent, className = "field-grid") {
+export function grid(parent, className = "field-grid") {
   const el = document.createElement("div");
   el.className = className;
   parent.appendChild(el);
   return el;
 }
 
-function field(labelText, input) {
+export function field(labelText, input) {
   const wrap = document.createElement("div");
   wrap.className = "field";
   const label = document.createElement("label");
@@ -50,7 +50,7 @@ function field(labelText, input) {
 
 // These values land in single bytes or index game assets, so out-of-range
 // input is clamped rather than stored.
-function numberInput(value, onChange, { min = 0, max, step = 1 }) {
+export function numberInput(value, onChange, { min = 0, max, step = 1 }) {
   const input = document.createElement("input");
   input.type = "number";
   Object.assign(input, { min, max, step });

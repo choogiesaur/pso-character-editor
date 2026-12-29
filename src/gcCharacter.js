@@ -1,6 +1,7 @@
 import { BufferView } from "./binary.js";
 import { decodeMarked, encodeMarked, encodeMessage, decodeAscii, encodeAscii } from "./text.js";
 import { ItemDataView } from "./itemData.js";
+import { StoryFlagsView } from "./storyFlags.js";
 import { ToolDetailsView, maxToolStackSize } from "./itemDetails.js";
 
 // Field layout for PSOGCCharacterFile and PSOGCCharacterFile::Character, as
@@ -543,6 +544,8 @@ export class GcCharacterView {
     const stat = MATERIAL_STATS[which];
     if (stat) this.disp.stats[stat] = Math.max(0, this.disp.stats[stat] + delta);
   }
+
+  get storyFlags() { return new StoryFlagsView(this.buf, this.o + OFF.quest_flags); }
 
   questCounter(index) {
     if (index < 0 || index >= 16) throw new RangeError("quest counter index out of range");
