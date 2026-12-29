@@ -176,3 +176,14 @@ test("openGciCharacterFile discards present-flagged slots past numItems at load 
   assert.equal(staleAfterLoad.length, 0);
   assert.equal(loaded.inventory.items.filter((s) => s.present).length, loaded.inventory.numItems);
 });
+
+test("removing an item leaves every position-bound extension byte in place", () => {
+  const c = realCharacter();
+  const ext = () => c.inventory.items.map((s) => [s.extensionData1, s.extensionData2]);
+  const before = ext();
+  const second = c.inventory.slot(1).data.toJSON();
+  c.inventory.slot(0).clear();
+  c.inventory.compact();
+  assert.deepEqual(ext(), before);
+  assert.deepEqual(c.inventory.slot(0).data.toJSON(), second, "the items themselves must still shift up");
+});

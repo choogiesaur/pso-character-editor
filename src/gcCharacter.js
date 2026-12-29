@@ -67,6 +67,14 @@ const INV_OFF = { num_items: 0, hp_from_materials: 1, tp_from_materials: 2, lang
 // Offsets within PlayerInventoryItemT (0x1C bytes)
 const INV_ITEM_OFF = { present: 0, unknown_a1: 1, extension_data1: 2, extension_data2: 3, flags: 4, data: 8 };
 
+// extension_data1/2 don't describe the item in their slot. Since PSO V2 the
+// game stripes unrelated per-character arrays across the 30 slots there, by
+// slot position (see the note at the top of newserv's src/PlayerInventory.hh):
+//   slots 0-19 extension_data1: technique levels above 15
+//   slots 0-3 / 4-7 extension_data2: flags / last-saved timestamp
+//   slots 8-12 extension_data2: power, mind, evade, def, luck materials used
+// So these bytes must stay put when items are cleared or moved.
+
 // Offsets within PlayerDispDataDCPCV3T (0xD0 bytes)
 const DISP_OFF = { stats: 0x00, visual: 0x24, config: 0x74, technique_levels_v1: 0xbc };
 // Offsets within PlayerStatsT (0x24 bytes)
@@ -270,10 +278,22 @@ export class InventoryItemSlotView {
     new ToolDetailsView(this.data.buf.bytes, this.data.o).stackCount = v;
   }
 
-  // Resets the whole slot (present flag, equip flags, extension bytes, and
-  // the item itself) back to empty.
+  // The slot's item (present flag, equip flags, item data) without
+  // the extension bytes, which belong to the slot position (see INV_ITEM_OFF).
+  get itemBytes() { return this.buf.bytes_(this.o, INVENTORY_ITEM_SIZE).slice(); }
+  set itemBytes(bytes) {
+    this.buf.setBytes(this.o, bytes.subarray(0, INV_ITEM_OFF.extension_data1));
+    this.buf.setBytes(this.o + INV_ITEM_OFF.flags, bytes.subarray(INV_ITEM_OFF.flags));
+  }
+
+  get extensionData1() { return this.buf.u8(this.o + INV_ITEM_OFF.extension_data1); }
+  set extensionData1(v) { this.buf.setU8(this.o + INV_ITEM_OFF.extension_data1, v); }
+  get extensionData2() { return this.buf.u8(this.o + INV_ITEM_OFF.extension_data2); }
+  set extensionData2(v) { this.buf.setU8(this.o + INV_ITEM_OFF.extension_data2, v); }
+
+  // Empties the slot, leaving its extension bytes alone.
   clear() {
-    this.buf.setBytes(this.o, new Uint8Array(INVENTORY_ITEM_SIZE));
+    this.itemBytes = new Uint8Array(INVENTORY_ITEM_SIZE);
   }
 
   toJSON() {
@@ -303,9 +323,11 @@ export class InventoryView {
   // sets numItems accordingly, so slots can be freely filled/cleared in any
   // order in the UI without the caller having to think about packing.
   compact() {
-    const present = this.items.filter((s) => s.present).map((s) => this.buf.bytes_(s.o, INVENTORY_ITEM_SIZE).slice());
-    this.buf.bytes.fill(0, this.o + INV_OFF.items, this.o + INV_OFF.items + NUM_INVENTORY_ITEMS * INVENTORY_ITEM_SIZE);
-    present.forEach((bytes, i) => this.buf.setBytes(this.o + INV_OFF.items + i * INVENTORY_ITEM_SIZE, bytes));
+    const present = this.items.filter((s) => s.present).map((s) => s.itemBytes);
+    this.items.forEach((slot, i) => {
+      if (i < present.length) slot.itemBytes = present[i];
+      else slot.clear();
+    });
     this.numItems = present.length;
   }
 
