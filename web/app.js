@@ -7,6 +7,7 @@ import { ExportGame } from "../src/exportFile.js";
 import { addSaveHint, downloadBytes } from "./download.js";
 import { bankActions, inventoryActions, renderSlotActions } from "./slotActions.js";
 import { renderMaterials, renderTechniques, renderAppearance, renderMessages } from "./characterSections.js";
+import { renderProgress } from "./progressSection.js";
 import { DcCharacterView } from "../src/dcCharacter.js";
 import { VmuImage } from "../src/vmu.js";
 import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encryption.js";
@@ -486,6 +487,9 @@ function renderSectionContent() {
       break;
     case "bank":
       container.appendChild(renderBank(c));
+      break;
+    case "progress":
+      container.appendChild(renderProgress(c, renderSectionContent));
       break;
     default:
       container.appendChild(renderDetails(c));

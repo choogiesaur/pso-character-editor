@@ -59,7 +59,7 @@ and deck editor.
   for 7, but GC itself only ever shows/uses 4 per memory card block).
   Dreamcast `.vms` files hold one character each, so there's no strip there.
 - **A vertical tab list switches sections** for the selected character:
-  Details / Inventory / Bank.
+  Details / Inventory / Bank, plus Progress on GameCube.
 
 ## Exporting and importing a character
 
@@ -110,6 +110,25 @@ and deck editor.
   (0 = not learned), costume/face/hair/proportions, and the guild card
   comment, auto reply and info board. Nothing here checks what a class can
   legitimately learn or how many materials it may use.
+
+## Progress tab (GameCube only)
+
+- **Highest unlocked difficulty**: the game unlocks a difficulty when a final
+  boss (Dark Falz or Olga Flow) is beaten on the one before, so that's what
+  changing it sets.
+- **Areas, quests and flags are separate for each difficulty**; pick one with
+  the tabs.
+- **Areas unlocked** are the main transporter's choices. One-player games look
+  at whether you reported back on Pioneer 2, and split-screen and online games
+  at whether the boss was beaten; ticking an area sets both.
+- **Offline quests** can be marked cleared or not. A quest can't just be
+  switched to available in Episode I, because the Hunter's Guild counter works
+  that out again each time from the quests and areas before it. **Unlock**
+  fills those in, which marks the earlier quests as cleared.
+- **All story flags** lists every flag, with what's known about it, for changing
+  one by itself. The meanings come from the game's own code and scripts, except
+  where they say "community notes".
+- **Quest counters** are 16 numbers that some quests keep, mostly online ones.
 
 ## Inventory and bank
 
