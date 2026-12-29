@@ -11,10 +11,12 @@ import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
 import { WeaponDetailsView, UnitDetailsView, maxToolStackSize, TechDiskDetailsView, techDiskDescription } from "../src/itemDetails.js";
 import { describeItemDetails } from "./itemDetailsSummary.js";
+import { replaceSaveOnCard } from "../src/gcCardSaves.js";
+import { scanMemoryCard, describeMemoryCard, noSaveMessage, memoryCardPicker, editedCardName } from "./memoryCard.js";
 
 const state = {
   loadedFiles: [], // { name, bytes, sniff }
-  gc: null, // { gci, decryptedData, round1Seed, characterFile, sourceFileName, selectedSlot, selectedSection }
+  gc: null, // { gci, decryptedData, round1Seed, characterFile, sourceFileName, cardSource, selectedSlot, selectedSection }
   dc: null, // { vms, decryptedData, round1Seed, sourceFileName }
   itemNames: null,
   ambiguousItemHexes: null,
@@ -83,6 +85,8 @@ function parseHexSeed(str) {
 // ---------- file loading / auto-detection ----------
 
 function sniffBytes(bytes) {
+  const card = scanMemoryCard(bytes, GciDataType.CHARACTER);
+  if (card) return { platform: "gc-card", card };
   if (bytes.length === 128 * 1024) {
     try {
       const vmu = new VmuImage(bytes);
@@ -124,6 +128,7 @@ function sniffBytes(bytes) {
 
 function describeSniff(entry) {
   const { sniff } = entry;
+  if (sniff.platform === "gc-card") return describeMemoryCard(sniff.card);
   if (sniff.platform === "gc") {
     switch (sniff.gci.dataType) {
       case GciDataType.SYSTEM:
@@ -171,6 +176,7 @@ function wireDropZone(zoneEl, inputEl, zone) {
     inputEl.click();
   });
   zoneEl.addEventListener("keydown", (e) => {
+    if (e.target !== zoneEl) return;
     if (e.key === "Enter" || e.key === " ") inputEl.click();
   });
   zoneEl.addEventListener("dragover", (e) => {
@@ -218,8 +224,11 @@ clearFilesButton.addEventListener("click", () => {
 // files are separate slots (you're meant to drop both together, one
 // shouldn't evict the other); everything else is a single slot per column,
 // since only one DC save (or one not-yet-classified GC file) makes sense
-// loaded at a time.
+// loaded at a time. A memory card image supplies both GC files itself, so it
+// has its own slot that conflicts with the loose-file ones (see
+// slotsConflict).
 function slotKeyFor(sniff, zone) {
+  if (sniff.platform === "gc-card") return "gc-card";
   if (sniff.platform === "gc") {
     if (sniff.gci.dataType === GciDataType.SYSTEM) return "gc-system";
     if (sniff.gci.dataType === GciDataType.CHARACTER) return "gc-character";
@@ -229,17 +238,23 @@ function slotKeyFor(sniff, zone) {
   return zone === "dc" ? "dc-other" : "gc-other";
 }
 
+function slotsConflict(a, b) {
+  if (a === b) return true;
+  const other = a === "gc-card" ? b : b === "gc-card" ? a : null;
+  return other === "gc-system" || other === "gc-character";
+}
+
 async function addFiles(fileList, zone) {
   for (const file of fileList) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const sniff = sniffBytes(bytes);
     const key = slotKeyFor(sniff, zone);
-    const existingIndex = state.loadedFiles.findIndex((f) => slotKeyFor(f.sniff, f.zone) === key);
-    if (existingIndex !== -1) {
-      const existing = state.loadedFiles[existingIndex];
-      const confirmed = confirm(`Replace "${existing.name}" with "${file.name}"? Any edits you haven't downloaded yet will be lost.`);
+    const replaced = state.loadedFiles.filter((f) => slotsConflict(slotKeyFor(f.sniff, f.zone), key));
+    if (replaced.length > 0) {
+      const names = replaced.map((f) => `"${f.name}"`).join(" and ");
+      const confirmed = confirm(`Replace ${names} with "${file.name}"? Any edits you haven't downloaded yet will be lost.`);
       if (!confirmed) continue;
-      state.loadedFiles.splice(existingIndex, 1);
+      state.loadedFiles = state.loadedFiles.filter((f) => !replaced.includes(f));
     }
     state.loadedFiles.push({ name: file.name, bytes, sniff, zone });
   }
@@ -258,7 +273,7 @@ function removeFile(index) {
 // drop zone/file input it came through) is only a fallback for files that
 // couldn't be identified from their contents at all.
 function loadedFileListFor(entry) {
-  if (entry.sniff.platform === "gc") return gcLoadedFilesList;
+  if (entry.sniff.platform === "gc" || entry.sniff.platform === "gc-card") return gcLoadedFilesList;
   if (entry.sniff.platform === "dc") return dcLoadedFilesList;
   return entry.zone === "dc" ? dcLoadedFilesList : gcLoadedFilesList;
 }
@@ -279,7 +294,10 @@ function renderLoadedFiles() {
       e.stopPropagation();
       removeFile(i);
     });
-    row.append(label, removeBtn);
+    row.append(label);
+    const picker = entry.sniff.card && memoryCardPicker(entry.sniff.card, tryAutoLoad);
+    if (picker) row.append(picker);
+    row.append(removeBtn);
     loadedFileListFor(entry).appendChild(row);
   });
   gcDropZone.classList.toggle("has-files", gcLoadedFilesList.children.length > 0);
@@ -295,7 +313,27 @@ function tryAutoLoad() {
   const dcFile = state.loadedFiles.find((f) => f.sniff.platform === "dc");
   const seedOverride = parseHexSeed(seedInput.value);
 
-  seedRow.hidden = !((gcCharacter && !gcSystem) || dcFile);
+  const cardFile = state.loadedFiles.find((f) => f.sniff.platform === "gc-card");
+  const cardSave = cardFile?.sniff.card.saves[cardFile.sniff.card.selected];
+
+  seedRow.hidden = !((gcCharacter && !gcSystem) || (cardSave && cardSave.seed === null) || dcFile);
+
+  if (cardFile) {
+    try {
+      if (!cardSave) throw new Error(noSaveMessage(cardFile.sniff.card));
+      const seed = cardSave.seed ?? seedOverride;
+      if (seed === null) {
+        throw new Error(`Found ${cardSave.filename}, but no system file on this card decrypts it — enter its seed to continue.`);
+      }
+      loadGcCharacter(cardSave.bytes, seed, cardFile.name, { imageBytes: cardFile.bytes, save: cardSave });
+      statusEl.textContent = `Loaded ${cardSave.filename} from the memory card. The download is the whole card, with only this save changed.`;
+    } catch (e) {
+      errorEl.textContent = e.message;
+      state.gc = null;
+      gcEditorEl.hidden = true;
+    }
+    return;
+  }
 
   if (gcCharacter) {
     const seed = gcSystem ? seedFromSystemFile(gcSystem.bytes) : seedOverride;
@@ -362,7 +400,9 @@ function tryAutoLoad() {
 const gcEditorEl = document.getElementById("gc-editor");
 const dcEditorEl = document.getElementById("dc-editor");
 
-function loadGcCharacter(bytes, seed, sourceFileName) {
+// cardSource is { imageBytes, save } when the file came off a memory card
+// image, which is then what gets downloaded.
+function loadGcCharacter(bytes, seed, sourceFileName, cardSource = null) {
   const { gci, decryptedData, characterFile } = openGciCharacterFile(bytes, seed);
   state.gc = {
     gci,
@@ -370,12 +410,14 @@ function loadGcCharacter(bytes, seed, sourceFileName) {
     round1Seed: seed,
     characterFile,
     sourceFileName,
+    cardSource,
     selectedSlot: Math.max(characterFile.characters.findIndex((c) => !c.isEmpty), 0),
     selectedSection: "details",
   };
   state.dc = null;
   dcEditorEl.hidden = true;
   gcEditorEl.hidden = false;
+  document.getElementById("gc-download-button").textContent = cardSource ? "Download edited memory card" : "Download edited .gci";
   document.querySelectorAll("#section-tabs .vtab").forEach((b) => b.classList.toggle("active", b.dataset.section === "details"));
   renderCharTabs();
   renderSectionContent();
@@ -937,6 +979,11 @@ function itemRow(index, slot, isInventorySlot, c) {
 document.getElementById("gc-download-button").addEventListener("click", () => {
   compactInventoryAndBank(state.gc.characterFile);
   const newBytes = saveGciCharacterFile(state.gc);
+  const { cardSource } = state.gc;
+  if (cardSource) {
+    downloadBytes(replaceSaveOnCard(cardSource.imageBytes, cardSource.save, newBytes), editedCardName(state.gc.sourceFileName));
+    return;
+  }
   const name = state.gc.sourceFileName?.replace(/(\.gci)?$/i, "-edited.gci") ?? "character-edited.gci";
   downloadBytes(newBytes, name);
 });

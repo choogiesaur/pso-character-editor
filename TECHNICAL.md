@@ -289,6 +289,11 @@ bytes change every time while the save content between them stays put.
   everything already flows through that file's `--*` custom properties. It's
   the only theme; there's no toggle or light-mode fallback. `style.css`
   itself is unmodified by this.
+  Dropped `.raw` memory cards go through `web/memoryCard.js` on both editor
+  pages: `src/gcCardSaves.js` scans the card (`src/gcMemoryCard.js`) and pairs
+  each character file with whichever system file's seed actually decrypts it.
+  Saving overwrites only that file's data blocks, so the card's directory, BAT
+  and their checksums stay as they were.
 - `test/` — Node test-runner tests, verified against real save files, plus
   the (scrubbed) fixture files themselves. `test/gc/` and `test/dc/` hold
   each platform's own tests and fixtures; tests that exercise shared,

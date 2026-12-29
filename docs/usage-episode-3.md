@@ -9,6 +9,10 @@ editor.
 
 - **Drop the PSO3_SYSTEM and PSO3_CHARACTER files together** - same outer
   GameCube cipher as Episodes I & II, so it needs both files the same way.
+- **Or drop a whole Dolphin `.raw` memory card** - both files are found on it,
+  and the download is the whole card. See
+  [Dolphin memory cards](usage-episode-1.md#dolphin-memory-cards-raw) for how
+  to put it back.
 - **A character tab strip switches between character slots** if the file
   holds more than one.
 

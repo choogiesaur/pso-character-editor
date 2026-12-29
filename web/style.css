@@ -202,6 +202,10 @@ main {
   margin-bottom: 0.75rem;
 }
 
+.file-row[hidden] {
+  display: none;
+}
+
 .file-row label {
   display: flex;
   flex-direction: column;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GcMemoryCard, BLOCK_SIZE, FIRST_DATA_BLOCK } from "../../src/gcMemoryCard.js";
+import { GcMemoryCard, isMemoryCardImage, BLOCK_SIZE, FIRST_DATA_BLOCK } from "../../src/gcMemoryCard.js";
 
 const DIR_ENTRY_SIZE = 0x40;
 const DIR_UPDATE_COUNTER = 0x1ffa;
@@ -95,4 +95,33 @@ test("rejects a file whose block chain is shorter than the directory claims", ()
 
 test("rejects an image that isn't a whole number of blocks", () => {
   assert.throws(() => new GcMemoryCard(new Uint8Array(BLOCK_SIZE * 8 + 1)), /memory card image/);
+});
+
+test("writeFile replaces only the named file's blocks, in chain order", () => {
+  const original = buildCard([FILE_A, FILE_B]);
+  const bytes = original.slice();
+  const card = new GcMemoryCard(bytes);
+  const replacement = card.files[0].extract();
+  [1, 2, 3].forEach((v, i) => replacement.fill(v, DIR_ENTRY_SIZE + i * BLOCK_SIZE, DIR_ENTRY_SIZE + (i + 1) * BLOCK_SIZE));
+  card.writeFile(FILE_A, replacement);
+
+  assert.deepEqual(new GcMemoryCard(bytes).files[0].extract(), replacement);
+  for (let block = 0; block < TOTAL_BLOCKS; block++) {
+    if (FILE_A.blocks.includes(block)) continue;
+    const range = [block * BLOCK_SIZE, (block + 1) * BLOCK_SIZE];
+    assert.deepEqual(bytes.subarray(...range), original.subarray(...range), `block ${block} must be untouched`);
+  }
+});
+
+test("writeFile refuses a missing file or a different size", () => {
+  const card = new GcMemoryCard(buildCard([FILE_A]));
+  assert.throws(() => card.writeFile({ ...FILE_A, gameId: "GPOE" }, card.files[0].extract()), /no file named/);
+  assert.throws(() => card.writeFile(FILE_A, new Uint8Array(BLOCK_SIZE)), /resizing isn't supported/);
+});
+
+test("tells a whole card image from a .gci by size", () => {
+  assert.ok(isMemoryCardImage(new Uint8Array(64 * BLOCK_SIZE)));
+  assert.ok(isMemoryCardImage(new Uint8Array(2048 * BLOCK_SIZE)));
+  assert.ok(!isMemoryCardImage(new Uint8Array(DIR_ENTRY_SIZE + 64 * BLOCK_SIZE)));
+  assert.ok(!isMemoryCardImage(new Uint8Array(16 * BLOCK_SIZE)), "a 128 KB Dreamcast VMU is not a GC card");
 });

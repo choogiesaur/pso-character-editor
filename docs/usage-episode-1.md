@@ -22,6 +22,21 @@ and deck editor.
 - **Dreamcast recovers its own encryption seed from the save** - nothing
   needs to be entered (the seed field stays available as a fallback).
 
+## Dolphin memory cards (.raw)
+
+- **Drop the whole `.raw` card** and the PSO system and character files are
+  found on it and decrypted. Real-hardware dumps of a whole card work too.
+- **If the card holds more than one matching save** (two regions, say), a
+  dropdown next to the file name picks which one to edit.
+- **The download is the whole card**, named `<card>-edited.raw`, with only the
+  character file changed. To use it:
+  1. Stop the game in Dolphin first - it keeps the card in memory while
+     running and would overwrite your changes.
+  2. Back up the original card.
+  3. Rename the edited card to the original's exact name and put it in its place.
+- **If Dolphin is set to "GCI Folder"** instead of "Memory Card", there is no
+  `.raw`; load the separate `.gci` files from that folder.
+
 ## Navigating a loaded character
 
 - **A horizontal tab strip switches between character slots** once a GC

@@ -27,6 +27,15 @@ const DIR_OFF = { game_id: 0, maker_id: 4, filename: 8, mod_time: 0x28, first_bl
 const DIR_UPDATE_COUNTER = 0x1ffa;
 const BAT_OFF = { update_counter: 4, map: 0x0a };
 const BAT_END = 0xffff;
+// Total blocks on each card size sold (or emulated): 4 Mbit (59 usable
+// blocks) through 128 Mbit (2043).
+const CARD_SIZES_IN_BLOCKS = [64, 128, 256, 512, 1024, 2048];
+
+// Whether a file is the size of a whole memory card. That alone separates one
+// from a .gci: those are whole blocks plus a 0x40-byte directory entry.
+export function isMemoryCardImage(bytes) {
+  return CARD_SIZES_IN_BLOCKS.includes(bytes.length / BLOCK_SIZE);
+}
 
 export class GcMemoryCard {
   constructor(bytes) {
@@ -110,5 +119,23 @@ export class GcMemoryCard {
     out.set(this.buf.bytes_(entryOffset, DIR_ENTRY_SIZE), 0);
     blocks.forEach((block, i) => out.set(this.buf.bytes_(block * BLOCK_SIZE, BLOCK_SIZE), DIR_ENTRY_SIZE + i * BLOCK_SIZE));
     return out;
+  }
+
+  // Overwrites an existing file's data blocks in place with those of a .gci
+  // of the same size. The directory entry and block chain are left alone, so
+  // none of the card's own checksums (which cover only the header, directory
+  // and BAT) need updating. Mutates the underlying bytes - pass the
+  // constructor a copy to keep the original image intact.
+  writeFile({ gameId, filename }, gciBytes) {
+    const entry = this.files.find((f) => f.gameId === gameId && f.filename === filename);
+    if (!entry) throw new Error(`no file named "${filename}" (${gameId}) on this memory card`);
+    const expected = DIR_ENTRY_SIZE + entry.sizeBytes;
+    if (gciBytes.length !== expected) {
+      throw new Error(`replacement for "${filename}" is ${gciBytes.length} bytes, expected ${expected} - resizing isn't supported`);
+    }
+    this._blockNumbers(entry.firstBlock, entry.blockCount).forEach((block, i) => {
+      const start = DIR_ENTRY_SIZE + i * BLOCK_SIZE;
+      this.buf.setBytes(block * BLOCK_SIZE, gciBytes.subarray(start, start + BLOCK_SIZE));
+    });
   }
 }
