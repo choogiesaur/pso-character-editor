@@ -914,7 +914,7 @@ dialog.item-dialog h2 {
 }
 .modal {
   position: relative;
-  background: var(--panel, #12161c);
+  background: var(--panel-bg);
   border: 1px solid var(--border);
   border-radius: 10px;
   max-width: 900px;

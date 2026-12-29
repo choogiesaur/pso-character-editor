@@ -283,8 +283,8 @@ bytes change every time while the save content between them stays put.
   formats are unrelated: `ep12.html`/`app.js` (GameCube and Dreamcast,
   Episodes I & II) and `ep3.html`/`ep3.js` (Episode III). Every
   page (both editors, the seed finder, and the two `docs/getting-*-saves.html`
-  guides) also loads `style-ragol.css` - a black/navy/cyan CRT scanline look
-  modeled after ragol.co.uk and forums.ragol.co.uk, layered as an override on
+  guides) also loads `style-ragol.css` - a black-and-orange CRT scanline look
+  modeled after the layout of ragol.co.uk and forums.ragol.co.uk, layered as an override on
   top of `style.css` rather than a separate copy of it, since nearly
   everything already flows through that file's `--*` custom properties. It's
   the only theme; there's no toggle or light-mode fallback. `style.css`
