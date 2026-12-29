@@ -6,6 +6,7 @@
 import { categoryForIdentifier, CATEGORIES, CATEGORY_LABELS, decoratedItemName, ambiguousNameHexes, ambiguousNameSuffix, isGcExclusive } from "./itemSearch.js";
 import { buildMagSection } from "./magEditor.js";
 import { buildWeaponSection, buildArmorOrShieldSection, buildUnitSection, buildToolSection, buildTechDiskSection } from "./itemDetailSections.js";
+import { applyItemDefaults, isStackableTool, itemStats, setQuantity } from "../src/itemDefaults.js";
 import { MagStatsView, DcMagStatsView } from "../src/magStats.js";
 import {
   WeaponDetailsView,
@@ -15,6 +16,7 @@ import {
   TechDiskDetailsView,
   techDiskDescription,
   isSRankWeaponType,
+  maxToolStackSize,
   TECHNIQUE_NAMES,
 } from "../src/itemDetails.js";
 
@@ -29,7 +31,9 @@ const RESULTS_PER_GROUP = 100;
 // edit. Level always starts at 1 - "Edit item" already covers changing it.
 const TECH_DISK_HEX_PREFIX = "techdisk:";
 
-export function openItemEditor(slot, itemNames, dcItemNames, onSaved, isDc = false) {
+// `gcItemStats` is the table from src/itemDefaults.js. It describes GameCube
+// items only, so nothing uses it when `isDc` is set.
+export function openItemEditor(slot, itemNames, dcItemNames, onSaved, isDc = false, gcItemStats = null) {
   // The picker below always searches the GC catalog regardless of platform
   // (see loadDcItemNames' own comment - DC has no structured item picker of
   // its own yet), but the *current* item already in the slot needs its name
@@ -206,21 +210,28 @@ export function openItemEditor(slot, itemNames, dcItemNames, onSaved, isDc = fal
     const bytes = slot.data.buf.bytes;
     const offset = slot.data.o;
     const category = slot.data.category;
+    const stats = isDc ? null : itemStats(gcItemStats, slot.data);
 
     if (category === 0x00) {
       const weapon = new WeaponDetailsView(bytes, offset);
       const decorated = decoratedItemName(baseName, { isSRank: weapon.isSRank, customName: weapon.customName });
       currentNameEl.textContent = `Current item: ${labelWithDisambiguator(hex, decorated, weapon.isSRank)}`;
-      currentSection = buildWeaponSection(weapon);
+      currentSection = buildWeaponSection(weapon, stats);
     } else if (category === 0x01) {
       const subtype = slot.data.buf.u8(offset + 1);
-      currentSection = subtype === 0x03 ? buildUnitSection(new UnitDetailsView(bytes, offset)) : buildArmorOrShieldSection(new ArmorOrShieldDetailsView(bytes, offset));
+      currentSection = subtype === 0x03 ? buildUnitSection(new UnitDetailsView(bytes, offset), stats) : buildArmorOrShieldSection(new ArmorOrShieldDetailsView(bytes, offset), stats);
     } else if (category === 0x02) {
       currentSection = buildMagSection(isDc ? new DcMagStatsView(bytes, offset) : new MagStatsView(bytes, offset));
     } else if (category === 0x03 && slot.data.isTechDisk) {
       const techDisk = new TechDiskDetailsView(bytes, offset);
       currentNameEl.textContent = `Current item: ${techDiskDescription(techDisk)}`;
       currentSection = buildTechDiskSection(techDisk);
+    } else if (category === 0x03 && !isDc && isStackableTool(slot.data)) {
+      const stack = {
+        get stackCount() { return slot.amount; },
+        set stackCount(v) { setQuantity(slot, v); },
+      };
+      currentSection = buildToolSection(stack, maxToolStackSize(slot.data.type));
     } else if (category === 0x03) {
       currentSection = buildToolSection(new ToolDetailsView(bytes, offset));
     } else {
@@ -241,6 +252,7 @@ export function openItemEditor(slot, itemNames, dcItemNames, onSaved, isDc = fal
     } else {
       slot.data.setItemByPrimaryIdentifier(hex);
     }
+    if (!isDc) applyItemDefaults(gcItemStats, slot);
     slot.present = true;
     renderDetails();
   }

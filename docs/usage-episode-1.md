@@ -104,6 +104,14 @@ and deck editor.
   item-picker dialog against the next free slot; the edit (pencil) and
   delete (trash) icons at the start of each row change or remove what's
   there.
+- **Picking an item fills in its starting values (GameCube only)**, and all of
+  them can be changed before saving. Stackable tools start at 1, mags at level
+  5 with their form's photon blast, and grind, percentages, bonuses and armor
+  slots at 0.
+- **The dialog also shows the item's base stats and limits**, such as a
+  weapon's ATP or the largest DEF bonus. The game looks base stats up by item
+  type, so they aren't in the save and can't be edited. It resets a grind or
+  DEF/EVP bonus that's over the limit to 0.
 - **The stored count and packing are recomputed automatically at download
   time**, since the save format requires items packed contiguously from
   slot 0 with no gaps - you never need to manage slot numbers by hand.

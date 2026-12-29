@@ -29,6 +29,7 @@ const state = {
   expTable: null,
   levelStats: null, // GameCube base stats per class and level (see src/levelStats.js)
   adjustStatsWithLevel: true,
+  itemStats: null, // GameCube item stats (see src/itemDefaults.js)
 };
 
 loadItemNames().then((m) => {
@@ -66,6 +67,10 @@ fetch("./data/level-stats-gc.json")
     state.levelStats = t;
     if (t && state.gc && state.gc.selectedSection === "details") renderSectionContent();
   });
+
+fetch("./data/item-stats-gc.json")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((t) => (state.itemStats = t));
 
 // Re-renders whichever platform's editor is currently showing - used by
 // helpers (item row actions, level/experience inputs) shared between the GC
@@ -678,7 +683,7 @@ function addItemButton(allSlots, c) {
   btn.disabled = !freeSlot || !state.itemNames;
   if (freeSlot) {
     btn.addEventListener("click", () => {
-      openItemEditor(freeSlot, state.itemNames, state.dcItemNames, () => refreshCurrentSection(), !!state.dc);
+      openItemEditor(freeSlot, state.itemNames, state.dcItemNames, () => refreshCurrentSection(), !!state.dc, state.itemStats);
     });
   }
   return btn;
@@ -921,7 +926,7 @@ function itemRow(index, slot, isInventorySlot, c) {
   const editItemBtn = iconButton("Edit item", EDIT_ICON_SVG);
   editItemBtn.disabled = !state.itemNames;
   editItemBtn.addEventListener("click", () => {
-    openItemEditor(slot, state.itemNames, state.dcItemNames, () => rebuild(), !!state.dc);
+    openItemEditor(slot, state.itemNames, state.dcItemNames, () => rebuild(), !!state.dc, state.itemStats);
   });
   rowActions.appendChild(editItemBtn);
   // There's no raw "present" checkbox: it's driven by whether a slot has an
