@@ -3,8 +3,9 @@ import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
 import { recoverDcEncryption, solveShuffleTableForSeed } from "../src/dcSeedRecovery.js";
 import { CHAR_CLASS_NAMES, SECTION_ID_NAMES } from "../src/gcCharacter.js";
-import { SlotGame } from "../src/characterSlot.js";
-import { renderSlotActions } from "./slotActions.js";
+import { ExportGame } from "../src/exportFile.js";
+import { downloadBytes } from "./download.js";
+import { bankActions, inventoryActions, renderSlotActions } from "./slotActions.js";
 import { renderMaterials, renderTechniques, renderAppearance, renderMessages } from "./characterSections.js";
 import { DcCharacterView } from "../src/dcCharacter.js";
 import { VmuImage } from "../src/vmu.js";
@@ -75,19 +76,9 @@ function refreshCurrentSection() {
   else if (state.dc) renderDcSectionContent();
 }
 
-// ---------- generic helpers ----------
+const currentGame = () => (state.gc ? ExportGame.EP12 : ExportGame.DC);
 
-function downloadBytes(bytes, filename) {
-  const blob = new Blob([bytes], { type: "application/octet-stream" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
+// ---------- generic helpers ----------
 
 function parseHexSeed(str) {
   const clean = (str || "").trim().replace(/^0x/i, "");
@@ -453,10 +444,9 @@ function renderCharTabs() {
 
   const character = state.gc.characterFile.characters[state.gc.selectedSlot];
   renderSlotActions(document.getElementById("slot-actions"), {
-    game: SlotGame.EP12,
+    game: ExportGame.EP12,
     character,
     slot: state.gc.selectedSlot,
-    download: downloadBytes,
     onImported: () => {
       renderCharTabs();
       renderSectionContent();
@@ -701,6 +691,7 @@ function renderInventory(c) {
   const presentSlots = allSlots.filter((s) => s.present);
   legend.textContent = `Inventory (${presentSlots.length}/${allSlots.length} items)`;
   fieldset.appendChild(legend);
+  fieldset.appendChild(inventoryActions({ game: currentGame(), character: c, onImported: refreshCurrentSection }));
 
   const table = document.createElement("table");
   table.className = "items";
@@ -723,6 +714,7 @@ function renderBank(c) {
   const presentSlots = allSlots.filter((s) => s.present);
   legend.textContent = `Bank (${presentSlots.length}/${allSlots.length} items)`;
   fieldset.appendChild(legend);
+  fieldset.appendChild(bankActions({ game: currentGame(), character: c, onImported: refreshCurrentSection }));
 
   const grid = document.createElement("div");
   grid.className = "field-grid";

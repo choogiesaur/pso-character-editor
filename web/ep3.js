@@ -29,7 +29,8 @@ import {
   RARE_TOKEN_SLOTS,
 } from "../src/ep3RareTokens.js";
 
-import { SlotGame } from "../src/characterSlot.js";
+import { ExportGame } from "../src/exportFile.js";
+import { downloadBytes } from "./download.js";
 import { renderSlotActions } from "./slotActions.js";
 import { replaceSaveOnCard } from "../src/gcCardSaves.js";
 import { scanMemoryCard, describeMemoryCard, noSaveMessage, memoryCardPicker, editedCardName } from "./memoryCard.js";
@@ -88,18 +89,6 @@ const cardsReady = Promise.all([
 });
 
 // ---------- generic helpers (mirrors app.js) ----------
-
-function downloadBytes(bytes, filename) {
-  const blob = new Blob([bytes], { type: "application/octet-stream" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
 
 function field(label, input) {
   const wrap = document.createElement("div");
@@ -274,10 +263,9 @@ function renderCharTabs() {
   });
 
   renderSlotActions(document.getElementById("slot-actions"), {
-    game: SlotGame.EP3,
+    game: ExportGame.EP3,
     character: state.characterFile.character(state.selectedSlot),
     slot: state.selectedSlot,
-    download: downloadBytes,
     onImported: () => {
       state.selectedDeck = 0;
       renderCharTabs();

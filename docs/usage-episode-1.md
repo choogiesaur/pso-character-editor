@@ -44,9 +44,7 @@ and deck editor.
   for 7, but GC itself only ever shows/uses 4 per memory card block).
   Dreamcast `.vms` files hold one character each, so there's no strip there.
 - **A vertical tab list switches sections** for the selected character:
-  Details / Inventory / Bank on GC, Details / Inventory on Dreamcast (no
-  Bank tab yet on DC even though the bank is decoded - it's reachable via
-  the JSON dump only, see below).
+  Details / Inventory / Bank.
 
 ## Exporting and importing a character
 
@@ -63,6 +61,18 @@ and deck editor.
   read the other's files.
 - **Treat the file as private.** It's a complete copy, including the guild card number and any saved
   network login, so be careful who you share it with.
+
+### Just the inventory or bank
+
+- **The Inventory and Bank tabs have their own export and import buttons**,
+  for `.psoinv` and `.psobank` files. An import replaces everything in that
+  inventory or bank, after asking.
+- **A `.psoinv` holds items only.** Carried meseta, materials used and
+  technique levels stay with the character. Items keep their equipped state
+  if the character's class is the same, and arrive unequipped otherwise.
+- **A `.psobank` includes the bank's meseta.**
+- **These work on Dreamcast too**, but files don't move between the GameCube
+  and Dreamcast versions.
 
 ## Details tab
 

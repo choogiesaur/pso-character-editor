@@ -303,8 +303,8 @@ from newserv's V3 table by `tools/build-gc-level-stats.py`.
   each character file with whichever system file's seed actually decrypts it.
   Saving overwrites only that file's data blocks, so the card's directory, BAT
   and their checksums stay as they were.
-  Single-character `.psochar` exports (format documented in
-  `src/characterSlot.js`) are shared the same way, via `web/slotActions.js`.
+  The `.psochar`, `.psoinv` and `.psobank` exports share one container,
+  documented in `src/exportFile.js`; `web/slotActions.js` builds their buttons.
 - `test/` — Node test-runner tests, verified against real save files, plus
   the (scrubbed) fixture files themselves. `test/gc/` and `test/dc/` hold
   each platform's own tests and fixtures; tests that exercise shared,
