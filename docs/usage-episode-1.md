@@ -53,6 +53,17 @@ and deck editor.
 - **Level and experience are linked** - changing level snaps experience to
   that level's minimum, and changing experience recomputes the level.
 
+- **Materials (GameCube only)** shows how many HP, TP, Power, Mind, Evade,
+  Def and Luck materials the character has used. By default, changing one also
+  moves the matching stat by 2 points per material (Power is ATP, Mind is MST,
+  Evade is EVP, Def is DFP, Luck is LCK); untick the box to change only the
+  count. HP and TP materials never change a stat field, because the saved HP
+  doesn't include them.
+- **Techniques, appearance and messages (GameCube only)**: technique levels
+  (0 = not learned), costume/face/hair/proportions, and the guild card
+  comment, auto reply and info board. Nothing here checks what a class can
+  legitimately learn or how many materials it may use.
+
 ## Inventory and bank
 
 - **Inventory (30 slots) and bank (200 slots) only list the slots that

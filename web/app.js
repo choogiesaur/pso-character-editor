@@ -3,6 +3,7 @@ import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
 import { recoverDcEncryption, solveShuffleTableForSeed } from "../src/dcSeedRecovery.js";
 import { CHAR_CLASS_NAMES, SECTION_ID_NAMES } from "../src/gcCharacter.js";
+import { renderMaterials, renderTechniques, renderAppearance, renderMessages } from "./characterSections.js";
 import { DcCharacterView } from "../src/dcCharacter.js";
 import { VmuImage } from "../src/vmu.js";
 import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encryption.js";
@@ -520,7 +521,7 @@ function renderDetails(c) {
   const basics = document.createElement("div");
   basics.className = "field-grid";
   basics.appendChild(field("Name", textInput(c.name.text ?? "", (v) => (c.name = v), 16)));
-  basics.appendChild(field("Class", selectInput(c.disp.visual.charClass, CHAR_CLASS_NAMES, (v) => (c.disp.visual.charClass = v))));
+  basics.appendChild(field("Class", selectInput(c.disp.visual.charClass, CHAR_CLASS_NAMES, (v) => { c.disp.visual.charClass = v; renderSectionContent(); })));
   basics.appendChild(field("Section ID", selectInput(c.disp.visual.sectionId, SECTION_ID_NAMES, (v) => (c.disp.visual.sectionId = v))));
   basics.appendChild(field("Meseta", numberInput(c.meseta, (v) => (c.meseta = v), { min: 0, max: 999999 })));
   basics.appendChild(field("Play time (seconds)", numberInput(c.playTimeSeconds, (v) => (c.playTimeSeconds = v), { min: 0 })));
@@ -529,7 +530,11 @@ function renderDetails(c) {
 
   wrap.appendChild(renderLevelExperience(c, renderSectionContent));
   wrap.appendChild(renderStatsFieldset(c));
+  wrap.appendChild(renderMaterials(c, renderSectionContent));
+  wrap.appendChild(renderTechniques(c));
+  wrap.appendChild(renderAppearance(c));
   wrap.appendChild(renderGuildCardFieldset(c));
+  wrap.appendChild(renderMessages(c));
 
   return wrap;
 }

@@ -74,6 +74,15 @@ const INV_ITEM_OFF = { present: 0, unknown_a1: 1, extension_data1: 2, extension_
 //   slots 0-3 / 4-7 extension_data2: flags / last-saved timestamp
 //   slots 8-12 extension_data2: power, mind, evade, def, luck materials used
 // So these bytes must stay put when items are cleared or moved.
+const STAT_MATERIAL_SLOTS = { power: 8, mind: 9, evade: 10, def: 11, luck: 12 };
+// The stat each material raises. HP and TP materials aren't here because the
+// saved HP stat doesn't include them.
+export const MATERIAL_STATS = { power: "atp", mind: "mst", evade: "evp", def: "dfp", luck: "lck" };
+export const STAT_PER_MATERIAL = 2;
+export const NUM_TECHNIQUES = 19;
+export const MAX_TECHNIQUE_LEVEL = 30;
+const MAX_V1_TECHNIQUE_LEVEL = 15;
+const TECHNIQUE_NOT_LEARNED = 0xff;
 
 // Offsets within PlayerDispDataDCPCV3T (0xD0 bytes)
 const DISP_OFF = { stats: 0x00, visual: 0x24, config: 0x74, technique_levels_v1: 0xbc };
@@ -123,6 +132,15 @@ export const SECTION_ID_NAMES = [
   "Viridia", "Greenill", "Skyly", "Bluefull", "Purplenum",
   "Pinkal", "Redria", "Oran", "Yellowboze", "Whitill",
 ];
+
+// How many costumes, skins, faces, heads and hairstyles each class has on
+// GC (newserv's v3_v4_class_maxes). Androids have only skins and heads.
+const HUMANOID_APPEARANCE = { costume: 18, skin: 4, face: 5, head: 0, hair: 10 };
+const ANDROID_APPEARANCE = { costume: 0, skin: 25, face: 0, head: 5, hair: 0 };
+const ANDROID_CLASSES = ["HUcast", "RAcast", "RAcaseal", "HUcaseal"];
+export function appearanceCounts(charClass) {
+  return ANDROID_CLASSES.includes(CHAR_CLASS_NAMES[charClass]) ? ANDROID_APPEARANCE : HUMANOID_APPEARANCE;
+}
 
 // CharacterStatsT/PlayerVisualConfigT/PlayerDispDataDCPCV3T are templated in
 // newserv purely on endianness (see src/PlayerSubordinates.hh) - the exact
@@ -189,6 +207,16 @@ export class VisualConfigView {
   set head(v) { this.buf.setU16(this.o + VISUAL_OFF.head, v, this.be); }
   get hair() { return this.buf.u16(this.o + VISUAL_OFF.hair, this.be); }
   set hair(v) { this.buf.setU16(this.o + VISUAL_OFF.hair, v, this.be); }
+  get hairR() { return this.buf.u16(this.o + VISUAL_OFF.hair_r, this.be); }
+  set hairR(v) { this.buf.setU16(this.o + VISUAL_OFF.hair_r, v, this.be); }
+  get hairG() { return this.buf.u16(this.o + VISUAL_OFF.hair_g, this.be); }
+  set hairG(v) { this.buf.setU16(this.o + VISUAL_OFF.hair_g, v, this.be); }
+  get hairB() { return this.buf.u16(this.o + VISUAL_OFF.hair_b, this.be); }
+  set hairB(v) { this.buf.setU16(this.o + VISUAL_OFF.hair_b, v, this.be); }
+  get proportionX() { return this.buf.f32(this.o + VISUAL_OFF.proportion_x, this.be); }
+  set proportionX(v) { this.buf.setF32(this.o + VISUAL_OFF.proportion_x, v, this.be); }
+  get proportionY() { return this.buf.f32(this.o + VISUAL_OFF.proportion_y, this.be); }
+  set proportionY(v) { this.buf.setF32(this.o + VISUAL_OFF.proportion_y, v, this.be); }
 
   toJSON() {
     return {
@@ -230,6 +258,9 @@ export class DispDataView {
   get techniqueLevelsV1() {
     return this.buf.hex(this.o + DISP_OFF.technique_levels_v1, 0x14);
   }
+
+  techniqueLevelV1(index) { return this.buf.u8(this.o + DISP_OFF.technique_levels_v1 + index); }
+  setTechniqueLevelV1(index, v) { this.buf.setU8(this.o + DISP_OFF.technique_levels_v1 + index, v); }
 
   toJSON() {
     return {
@@ -303,6 +334,19 @@ export class InventoryView {
     this.o = offset;
     this.be = isBigEndian;
   }
+  // Materials used. HP and TP are stored as the points gained (2 per
+  // material), the rest as plain counts. V1 (Dreamcast) tracks only HP and TP.
+  material(which) {
+    if (which === "hp") return this.buf.u8(this.o + INV_OFF.hp_from_materials) >> 1;
+    if (which === "tp") return this.buf.u8(this.o + INV_OFF.tp_from_materials) >> 1;
+    return this.slot(STAT_MATERIAL_SLOTS[which]).extensionData2;
+  }
+  setMaterial(which, count) {
+    if (which === "hp") this.buf.setU8(this.o + INV_OFF.hp_from_materials, count << 1);
+    else if (which === "tp") this.buf.setU8(this.o + INV_OFF.tp_from_materials, count << 1);
+    else this.slot(STAT_MATERIAL_SLOTS[which]).extensionData2 = count;
+  }
+
   get numItems() { return this.buf.u8(this.o + INV_OFF.num_items); }
   set numItems(v) { this.buf.setU8(this.o + INV_OFF.num_items, v); }
   slot(index) {
@@ -416,6 +460,8 @@ export class GuildCardView {
   set guildCardNumber(v) { this.buf.setU32(this.o + GC_OFF.guild_card_number, v, true); }
   get name() { return decodeAscii(this.buf.bytes_(this.o + GC_OFF.name, 0x18)); }
   set name(str) { this.buf.setBytes(this.o + GC_OFF.name, encodeAscii(str, 0x18)); }
+  get description() { return decodeMarked(this.buf.bytes_(this.o + GC_OFF.description, 0x6c)); }
+  set description(str) { this.buf.setBytes(this.o + GC_OFF.description, encodeMarked(str, 0x6c, "latin1")); }
   get sectionId() { return this.buf.u8(this.o + GC_OFF.section_id); }
   set sectionId(v) { this.buf.setU8(this.o + GC_OFF.section_id, v); }
   get charClass() { return this.buf.u8(this.o + GC_OFF.char_class); }
@@ -461,6 +507,27 @@ export class GcCharacterView {
   set autoReply(str) { this.buf.setBytes(this.o + OFF.auto_reply, encodeMarked(str, 0xac, "latin1")); }
   get infoBoard() { return decodeMarked(this.buf.bytes_(this.o + OFF.info_board, 0xac)); }
   set infoBoard(str) { this.buf.setBytes(this.o + OFF.info_board, encodeMarked(str, 0xac, "latin1")); }
+
+  // Displayed technique level: 0 if not learned, else 1-30. Split between the
+  // V1 array (up to 15) and the inventory extension bytes (the rest).
+  techniqueLevel(index) {
+    const v1 = this.disp.techniqueLevelV1(index);
+    return v1 === TECHNIQUE_NOT_LEARNED ? 0 : v1 + 1 + this.inventory.slot(index).extensionData1;
+  }
+  setTechniqueLevel(index, level) {
+    if (level < 0 || level > MAX_TECHNIQUE_LEVEL) throw new RangeError("technique level out of range");
+    this.disp.setTechniqueLevelV1(index, level === 0 ? TECHNIQUE_NOT_LEARNED : Math.min(level, MAX_V1_TECHNIQUE_LEVEL) - 1);
+    this.inventory.slot(index).extensionData1 = Math.max(level - MAX_V1_TECHNIQUE_LEVEL, 0);
+  }
+
+  // Sets a material count and moves the stat it raises by the same amount.
+  // HP/TP have no saved stat to move.
+  setMaterialAndStat(which, count) {
+    const delta = (count - this.inventory.material(which)) * STAT_PER_MATERIAL;
+    this.inventory.setMaterial(which, count);
+    const stat = MATERIAL_STATS[which];
+    if (stat) this.disp.stats[stat] = Math.max(0, this.disp.stats[stat] + delta);
+  }
 
   questCounter(index) {
     if (index < 0 || index >= 16) throw new RangeError("quest counter index out of range");
