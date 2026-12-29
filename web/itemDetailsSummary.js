@@ -5,7 +5,7 @@
 //
 // Style: every value is its own comma-separated entry ("DEF +48, EVP +4",
 // never "DEF+48/EVP+4") with a space between a label and its value.
-import { WeaponDetailsView, ArmorOrShieldDetailsView, UnitDetailsView } from "../src/itemDetails.js";
+import { WeaponDetailsView, UNSEAL_KILLS, ArmorOrShieldDetailsView, UnitDetailsView } from "../src/itemDetails.js";
 import { MagStatsView, DcMagStatsView } from "../src/magStats.js";
 import { PHOTON_BLAST_NAMES } from "./magEditor.js";
 
@@ -29,14 +29,17 @@ function describeWeapon(bytes, offset) {
     return parts.join(", ");
   }
 
-  if (weapon.isUnidentified) parts.push("Unidentified");
+  // Untekked weapons are marked next to their name instead (see app.js).
   if (weapon.specialName) parts.push(weapon.specialName);
 
   const pct = weapon.percentages;
   for (const key of Object.keys(PERCENTAGE_LABELS)) {
     if (pct[key] !== 0) parts.push(labeled(PERCENTAGE_LABELS[key], `${signed(pct[key])}%`));
   }
-  if (pct.killCount !== null) parts.push(labeled("Kills:", pct.killCount));
+  if (weapon.killCount !== null) {
+    const target = weapon.isSealedJSword ? ` / ${UNSEAL_KILLS}${weapon.killCount >= UNSEAL_KILLS ? " (ready to unseal)" : ""}` : "";
+    parts.push(labeled("Kills", `${weapon.killCount}${target}`));
+  }
 
   return parts.join(", ");
 }
@@ -46,7 +49,6 @@ function describeArmorShieldOrUnit(bytes, offset, type) {
     const unit = new UnitDetailsView(bytes, offset);
     const parts = [];
     if (unit.modifier !== 0) parts.push(labeled("Modifier", signed(unit.modifier)));
-    if (unit.isUnidentified) parts.push("Unidentified");
     return parts.join(", ");
   }
 
@@ -57,7 +59,6 @@ function describeArmorShieldOrUnit(bytes, offset, type) {
   }
   if (armorOrShield.defenseBonus !== 0) parts.push(labeled("DEF", signed(armorOrShield.defenseBonus)));
   if (armorOrShield.evasionBonus !== 0) parts.push(labeled("EVP", signed(armorOrShield.evasionBonus)));
-  if (armorOrShield.isUnidentified) parts.push("Unidentified");
   return parts.join(", ");
 }
 

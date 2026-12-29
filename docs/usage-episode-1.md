@@ -112,6 +112,14 @@ and deck editor.
   weapon's ATP or the largest DEF bonus. The game looks base stats up by item
   type, so they aren't in the save and can't be edited. It resets a grind or
   DEF/EVP bonus that's over the limit to 0.
+- **Weapons the Tekker hasn't identified have an "Untekked" badge** next to
+  their name. The Untekked checkbox in the dialog sets or clears it.
+- **Gift-wrapped items have a badge too**, and a checkbox in the dialog.
+  Stackable tools can't be wrapped, and an equipped item has to be unequipped
+  first. Wrapped mags aren't supported on Dreamcast.
+- **A SEALED J-SWORD shows its kills out of the 23,000 it needs**, and the
+  dialog can change the count. The count takes one of the weapon's 3
+  percentage slots, so it can only have 2 percentages.
 - **The stored count and packing are recomputed automatically at download
   time**, since the save format requires items packed contiguously from
   slot 0 with no gaps - you never need to manage slot numbers by hand.

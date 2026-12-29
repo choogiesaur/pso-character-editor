@@ -4,6 +4,7 @@
 // armor & shields, modifier for units, stack count for tools, full stats
 // for mags) for whatever's currently selected.
 import { categoryForIdentifier, CATEGORIES, CATEGORY_LABELS, decoratedItemName, ambiguousNameHexes, ambiguousNameSuffix, isGcExclusive } from "./itemSearch.js";
+import { checkboxField } from "./dialogFields.js";
 import { buildMagSection } from "./magEditor.js";
 import { buildWeaponSection, buildArmorOrShieldSection, buildUnitSection, buildToolSection, buildTechDiskSection } from "./itemDetailSections.js";
 import { applyItemDefaults, isStackableTool, itemStats, setQuantity } from "../src/itemDefaults.js";
@@ -229,7 +230,7 @@ export function openItemEditor(slot, itemNames, dcItemNames, onSaved, isDc = fal
     } else if (category === 0x03 && !isDc && isStackableTool(slot.data)) {
       const stack = {
         get stackCount() { return slot.amount; },
-        set stackCount(v) { setQuantity(slot, v); },
+        set stackCount(v) { if (v !== slot.amount) setQuantity(slot, v); },
       };
       currentSection = buildToolSection(stack, maxToolStackSize(slot.data.type));
     } else if (category === 0x03) {
@@ -242,6 +243,22 @@ export function openItemEditor(slot, itemNames, dcItemNames, onSaved, isDc = fal
       return;
     }
     detailsContainer.appendChild(currentSection.element);
+    if (slot.data.canBeWrapped && !(isDc && category === 0x02)) addWrappedField(currentSection);
+  }
+
+  function addWrappedField(section) {
+    const wrappedField = checkboxField("Gift-wrapped", slot.data.isWrapped);
+    const input = wrappedField.querySelector("input");
+    if (slot.equipped && !input.checked) {
+      input.disabled = true;
+      wrappedField.title = "Unequip the item to wrap it";
+    }
+    section.element.querySelector(".field-grid").appendChild(wrappedField);
+    const { commit } = section;
+    section.commit = () => {
+      commit();
+      slot.data.isWrapped = input.checked;
+    };
   }
 
   function selectItem(hex) {

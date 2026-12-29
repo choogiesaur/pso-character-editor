@@ -993,6 +993,19 @@ function itemRow(index, slot, isInventorySlot, c) {
   itemNameSpan.className = "item-name-display";
   itemTd.appendChild(itemNameSpan);
   itemNameSpan.textContent = displayNameForSlot(slot);
+  const addBadge = (text, title) => {
+    const badge = document.createElement("span");
+    badge.className = "item-badge";
+    badge.textContent = text;
+    badge.title = title;
+    itemTd.append(" ", badge);
+  };
+  if (slot.data.category === 0x00 && new WeaponDetailsView(slot.data.buf.bytes, slot.data.o).isUnidentified) {
+    addBadge("Untekked", "Not yet identified by the Tekker. The game hides its special, or its name if it's a rare.");
+  }
+  if (slot.data.isWrapped && !(state.dc && slot.data.category === 0x02)) {
+    addBadge("Gift-wrapped", "The game shows this as a present until it's opened.");
+  }
 
   // A text summary of data1/data2's instance-specific fields (grind,
   // percentages, mag stats, custom names, etc. - see itemDetailsSummary.js)

@@ -31,11 +31,16 @@ test("a weapon with no grind and no set percentages shows nothing", () => {
   assert.equal(describeItemDetails(slot), "");
 });
 
-test("unidentified ordinary weapon includes the flag", () => {
+test("an untekked weapon isn't mentioned here, since it has a badge by its name", () => {
   const b = bytesFromHex("00020000000000000000000000");
   b[4] |= 0x80; // isUnidentified bit
   const slot = { present: true, data: { category: 0, type: 2, buf: { bytes: b }, o: 0 } };
-  assert.equal(describeItemDetails(slot), "Unidentified");
+  assert.equal(describeItemDetails(slot), "");
+});
+
+test("SEALED J-SWORD shows its kills and how many it needs", () => {
+  assert.equal(describeItemDetails(fakeSlot("003300000000011400008000")), "Native +20%, Kills 0 / 23000");
+  assert.equal(describeItemDetails(fakeSlot("00330000000000000000d9d8")), "Kills 23000 / 23000 (ready to unseal)");
 });
 
 test("S-rank weapon shows grind and special ability name, not percentages", () => {

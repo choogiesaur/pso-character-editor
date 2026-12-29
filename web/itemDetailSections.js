@@ -3,7 +3,7 @@
 // pattern in magEditor.js: `commit()` writes the form's current values back
 // into the underlying WeaponDetailsView/ArmorOrShieldDetailsView/etc.
 import { labeledInput, numberField, checkboxField } from "./dialogFields.js";
-import { WEAPON_SPECIAL_NAMES, WEAPON_SPECIAL_GROUPS, S_RANK_SPECIAL_NAMES, WeaponDetailsView, TECHNIQUE_NAMES } from "../src/itemDetails.js";
+import { WEAPON_SPECIAL_NAMES, WEAPON_SPECIAL_GROUPS, S_RANK_SPECIAL_NAMES, WeaponDetailsView, UNSEAL_KILLS, MAX_KILL_COUNT, TECHNIQUE_NAMES } from "../src/itemDetails.js";
 
 // `max` is undefined when the item's own limits aren't known.
 const withMax = (label, max) => (max === undefined ? label : `${label} (max ${max})`);
@@ -108,7 +108,7 @@ export function buildWeaponSection(weapon, stats = null) {
       weapon.customName = nameInput.value;
     };
   } else {
-    const unidentifiedField = checkboxField("Unidentified", weapon.isUnidentified);
+    const unidentifiedField = checkboxField("Untekked", weapon.isUnidentified);
     grid.appendChild(unidentifiedField);
     const unidentifiedInput = unidentifiedField.querySelector("input");
 
@@ -134,16 +134,24 @@ export function buildWeaponSection(weapon, stats = null) {
     const hitField = numberField("Hit %", pct.hit, { min: -128, max: 127 });
     grid.append(nativeField, aBeastField, machineField, darkField, hitField);
 
-    if (pct.killCount !== null) {
+    // Offered on every SEALED J-SWORD, so that one without a counter gets it back.
+    let killsInput = null;
+    if (weapon.killCount !== null || weapon.isSealedJSword) {
+      const label = weapon.isSealedJSword ? `Kills (unseals at ${UNSEAL_KILLS})` : "Kills";
+      const killsField = numberField(label, weapon.killCount ?? 0, { min: 0, max: MAX_KILL_COUNT });
+      killsInput = killsField.querySelector("input");
+      grid.appendChild(killsField);
       const note = document.createElement("p");
-      note.className = "hint warning";
-      note.textContent = `This weapon currently tracks a kill count (${pct.killCount}) in one of its bonus slots instead of a percentage - saving here will replace it with whatever percentages are set above.`;
+      note.className = "hint";
+      note.textContent = "This weapon counts kills. The count takes up one of the 3 percentage slots, so only 2 percentages can be set.";
       container.appendChild(note);
     }
 
     commitExtra = () => {
       weapon.isUnidentified = unidentifiedInput.checked;
       if (!hasFixedSpecial) weapon.specialId = Number(specialSelect.value);
+      // First, because it decides how many percentages fit.
+      if (killsInput) weapon.killCount = Number(killsInput.value);
       weapon.setPercentages({
         native: Number(nativeField.querySelector("input").value),
         aBeast: Number(aBeastField.querySelector("input").value),
@@ -178,10 +186,6 @@ export function buildArmorOrShieldSection(item, stats = null) {
   const grid = document.createElement("div");
   grid.className = "field-grid";
 
-  const unidentifiedField = checkboxField("Unidentified", item.isUnidentified);
-  grid.appendChild(unidentifiedField);
-  const unidentifiedInput = unidentifiedField.querySelector("input");
-
   let slotsField = null;
   if (!item.isShield) {
     slotsField = numberField("Slots", item.slots, { min: 0, max: 4 });
@@ -196,7 +200,6 @@ export function buildArmorOrShieldSection(item, stats = null) {
   return {
     element: container,
     commit() {
-      item.isUnidentified = unidentifiedInput.checked;
       if (slotsField) item.slots = Number(slotsField.querySelector("input").value);
       item.defenseBonus = Number(defField.querySelector("input").value);
       item.evasionBonus = Number(evpField.querySelector("input").value);
@@ -210,10 +213,6 @@ export function buildUnitSection(unit, stats = null) {
   const grid = document.createElement("div");
   grid.className = "field-grid";
 
-  const unidentifiedField = checkboxField("Unidentified", unit.isUnidentified);
-  grid.appendChild(unidentifiedField);
-  const unidentifiedInput = unidentifiedField.querySelector("input");
-
   const modifierField = numberField(stats?.step ? `Modifier (${stats.step} is +, ${stats.step * 2} is ++)` : "Modifier", unit.modifier, { min: -999, max: 999 });
   grid.appendChild(modifierField);
   container.appendChild(grid);
@@ -221,7 +220,6 @@ export function buildUnitSection(unit, stats = null) {
   return {
     element: container,
     commit() {
-      unit.isUnidentified = unidentifiedInput.checked;
       unit.modifier = Number(modifierField.querySelector("input").value);
     },
   };

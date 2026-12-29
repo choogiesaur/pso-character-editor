@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { ItemDataView } from "../src/itemData.js";
+import { MagStatsView } from "../src/magStats.js";
 import {
   WeaponDetailsView,
   ArmorOrShieldDetailsView,
@@ -40,7 +42,7 @@ test("DRAGON SLAYER: an ordinary weapon's percentage bonuses decode correctly", 
   assert.equal(w.grind, 34);
   assert.equal(w.isUnidentified, false);
   assert.equal(w.specialId, 0);
-  assert.deepEqual(w.percentages, { native: 0, aBeast: 25, machine: 15, dark: 55, hit: 0, killCount: null });
+  assert.deepEqual(w.percentages, { native: 0, aBeast: 25, machine: 15, dark: 55, hit: 0 });
 });
 
 test("weapon custom name round-trips through encode/decode", () => {
@@ -56,7 +58,7 @@ test("weapon percentages round-trip and reject more than 3 at once", () => {
   const b = new Uint8Array(20);
   const w = new WeaponDetailsView(b, 0);
   w.setPercentages({ aBeast: 25, machine: 15, dark: 55 });
-  assert.deepEqual(w.percentages, { native: 0, aBeast: 25, machine: 15, dark: 55, hit: 0, killCount: null });
+  assert.deepEqual(w.percentages, { native: 0, aBeast: 25, machine: 15, dark: 55, hit: 0 });
   assert.throws(() => w.setPercentages({ native: 1, aBeast: 1, machine: 1, dark: 1, hit: 1 }));
 });
 
@@ -76,7 +78,6 @@ test("DF FIELD: armor slots/DEF/EVP decode correctly", () => {
   const b = bytesFromHex("01012a000004300004000000");
   const a = new ArmorOrShieldDetailsView(b, 0);
   assert.equal(a.isShield, false);
-  assert.equal(a.isUnidentified, false);
   assert.equal(a.slots, 4);
   assert.equal(a.defenseBonus, 48);
   assert.equal(a.evasionBonus, 4);
@@ -96,11 +97,9 @@ test("armor/shield fields round-trip", () => {
   a.slots = 3;
   a.defenseBonus = -5;
   a.evasionBonus = 20;
-  a.isUnidentified = true;
   assert.equal(a.slots, 3);
   assert.equal(a.defenseBonus, -5);
   assert.equal(a.evasionBonus, 20);
-  assert.equal(a.isUnidentified, true);
 });
 
 test("unit modifier round-trips", () => {
@@ -110,19 +109,15 @@ test("unit modifier round-trips", () => {
   assert.equal(u.modifier, -30);
 });
 
-test("unit equippedSlotIndex round-trips and overwrites the whole byte (matching newserv's equip/unequip)", () => {
+test("a unit's slot index takes over the byte that held its gift wrapping", () => {
   const b = new Uint8Array(20);
+  b.set([0x01, 0x03]);
+  const item = new ItemDataView(b, 0);
   const u = new UnitDetailsView(b, 0);
-  u.isUnidentified = true;
-  // isUnidentified and equippedSlotIndex share data1[4]: setting the bit
-  // shows up as a nonzero "slot index" until the item is actually equipped.
-  assert.equal(u.equippedSlotIndex, 0x40);
+  item.isWrapped = true;
   u.equippedSlotIndex = 2;
   assert.equal(u.equippedSlotIndex, 2);
-  // Equipping clobbers the unidentified bit that lived in the same byte -
-  // this is the real game's behavior (newserv overwrites data1[4] wholesale
-  // with the slot index), not something to work around here.
-  assert.equal(u.isUnidentified, false);
+  assert.equal(item.isWrapped, false);
 });
 
 test("tech disk technique/level decode correctly (real disks from a fixture character's bank)", () => {
@@ -221,4 +216,77 @@ test("item-names.json has one row per S-rank special ID for each S-rank weapon f
   }
   // TWIN specifically, since it's the one verified against a real save.
   assert.equal(familyCounts.get("007C"), 17);
+});
+
+test("a kill count sits in the third percentage slot and survives editing the other two", () => {
+  const bytes = bytesFromHex("003300000000011403" + "1eb039" + "0000000000000000");
+  const w = new WeaponDetailsView(bytes, 0);
+  assert.equal(w.killCount, 12345);
+  assert.deepEqual(w.percentages, { native: 20, aBeast: 0, machine: 30, dark: 0, hit: 0 });
+  const before = bytes.slice();
+  w.setPercentages(w.percentages);
+  assert.deepEqual(bytes, before);
+  assert.throws(() => w.setPercentages({ native: 1, dark: 1, hit: 1 }), /counts kills can only have up to 2/);
+
+  w.killCount = 99999;
+  assert.equal(w.killCount, 32767);
+  w.killCount = 0;
+  assert.equal(w.killCount, 0, "still counting, from zero");
+});
+
+test("weapons that don't count kills say so", () => {
+  assert.equal(new WeaponDetailsView(bytesFromHex("00020722000002190437030f0000000000000000"), 0).killCount, null);
+  // An S-rank's custom name can use the same bit.
+  const sRank = new WeaponDetailsView(bytesFromHex("007c00fa0000028500008e800000000000000000"), 0);
+  assert.equal(sRank.killCount, null);
+});
+
+test("gift wrapping is found on every kind of item that can have it, and comes off with its box color", () => {
+  for (const [wrapped, plain] of [
+    ["00010005ca03", "000100058a00"], // untekked weapon stays untekked
+    ["010100004504", "010100000004"], // armor keeps its slots
+    ["010300004200", "010300000000"], // unit
+    ["030900430000", "030900000000"], // unstackable tool
+  ]) {
+    const b = bytesFromHex(wrapped);
+    const item = new ItemDataView(b, 0);
+    assert.equal(item.isWrapped, true, wrapped);
+    item.isWrapped = false;
+    assert.deepEqual(b, bytesFromHex(plain), wrapped);
+    item.isWrapped = true;
+    assert.equal(item.isWrapped, true);
+  }
+  assert.equal(new ItemDataView(bytesFromHex("030000400001"), 0).canBeWrapped, false, "stackable tools can't be wrapped");
+});
+
+test("editing a wrapped mag's photon blasts leaves it wrapped", () => {
+  const b = bytesFromHex("020105" + "00".repeat(15) + "4100");
+  const item = new ItemDataView(b, 0);
+  const mag = new MagStatsView(b, 0);
+  assert.equal(item.isWrapped, true);
+  mag.setPhotonBlasts(2, 3, null);
+  assert.deepEqual(mag.photonBlasts, [2, 3, null]);
+  assert.equal(item.isWrapped, true);
+});
+
+test("setting the same percentages back changes nothing, whatever order the game had them in", () => {
+  // Real drops: out of order, and with leftovers in unused slots.
+  for (const hex of ["0009040a0d00031e01230523", "00060003100000fb00fb00fb", "000101040000000004050000"]) {
+    const b = bytesFromHex(hex);
+    const w = new WeaponDetailsView(b, 0);
+    w.setPercentages(w.percentages);
+    assert.deepEqual(b, bytesFromHex(hex));
+  }
+});
+
+test("S-rank names keep the game's marker letter and high bits", () => {
+  const b = new Uint8Array(20);
+  b[1] = 0x70;
+  const w = new WeaponDetailsView(b, 0);
+  w.customName = "ABC";
+  assert.deepEqual([...b.subarray(6, 12)], [0x84, 0x22, 0x8c, 0x00, 0x80, 0x00]);
+  b[6] = 0x88 | (b[6] & 3); // marker "B"
+  w.customName = "ZBC";
+  assert.equal(b[6] & 0xfc, 0x88);
+  assert.equal(w.customName, "ZBC");
 });

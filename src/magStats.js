@@ -152,7 +152,8 @@ export class MagStatsView extends MagStatsBase {
   set color(v) { this.buf.setU8(this.o + 19, v); }
 
   _flags() { return this.buf.u8(this.o + 18); }
-  _setFlags(v) { this.buf.setU8(this.o + 18, v); }
+  // The other bits aren't about photon blasts (0x40 is gift-wrapped).
+  _setFlags(v) { this.buf.setU8(this.o + 18, (this._flags() & ~7) | v); }
 }
 
 // V1/V2 (DC/PC) packs the same eight logical fields (DEF/POW/DEX/MIND/

@@ -64,6 +64,13 @@ export function isSRankWeaponType(category, type) {
   return category === 0x00 && ((type > 0x6f && type < 0x89) || (type > 0xa4 && type < 0xaa));
 }
 
+// SEALED J-SWORD counts its wielder's kills, and using it at 23,000 turns it
+// into TSUMIKIRI J-SWORD. The game marks a counting item by setting the top bit
+// of data1[10] and keeps the count in the other 15 bits of data1[10..11], where
+// the third percentage would be. Without the mark it never counts.
+export const UNSEAL_KILLS = 23000;
+export const MAX_KILL_COUNT = 0x7fff;
+
 export class WeaponDetailsView {
   constructor(bytes, offset) {
     this.buf = new BufferView(bytes);
@@ -115,35 +122,52 @@ export class WeaponDetailsView {
   }
 
   // Up to 3 of {native, aBeast, machine, dark, hit} can be set at once (each
-  // -128..127); anything beyond that doesn't fit in the format. A slot can
-  // alternatively hold a kill counter (for kill-count-tracking weapons) -
-  // that's surfaced read-only here since it's a different mechanic, not a
-  // percentage a save editor would normally set directly.
+  // -128..127); anything beyond that doesn't fit in the format. On a weapon
+  // that counts kills, only the first 2 are percentages (see killCount).
   get percentages() {
     const result = { native: 0, aBeast: 0, machine: 0, dark: 0, hit: 0 };
-    let killCount = null;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < this._percentageSlots; i++) {
       const which = this.buf.u8(this.o + 6 + i * 2);
       const value = this.buf.i8(this.o + 7 + i * 2);
       if (which === 0) continue;
-      if (which & 0x80) {
-        killCount = ((which << 8) & 0x7f00) | (value & 0xff);
-        continue;
-      }
       if (which >= 1 && which <= 5) {
         result[PERCENTAGE_KEYS[which - 1]] = value;
       }
     }
-    return { ...result, killCount };
+    return result;
+  }
+
+  get _percentageSlots() {
+    return this.killCount === null ? 3 : 2;
+  }
+
+  get isSealedJSword() {
+    return this.buf.u8(this.o) === 0x00 && this.buf.u8(this.o + 1) === 0x33;
+  }
+
+  // null if this weapon doesn't count kills.
+  get killCount() {
+    const v = this.buf.u16(this.o + 10, true);
+    return !this.isSRank && v & 0x8000 ? v & 0x7fff : null;
+  }
+  // Setting a count also makes the weapon count from then on. It takes the
+  // place of any third percentage.
+  set killCount(v) {
+    if (this.isSRank) return;
+    this.buf.setU16(this.o + 10, 0x8000 | Math.max(0, Math.min(MAX_KILL_COUNT, Math.trunc(v) || 0)), true);
   }
 
   setPercentages({ native = 0, aBeast = 0, machine = 0, dark = 0, hit = 0 }) {
     const values = { native, aBeast, machine, dark, hit };
+    // Leave the game's own order alone unless something changed.
+    const current = this.percentages;
+    if (PERCENTAGE_KEYS.every((k) => values[k] === current[k])) return;
     const entries = PERCENTAGE_KEYS.map((k, i) => [i + 1, values[k]]).filter(([, v]) => v !== 0);
-    if (entries.length > 3) {
-      throw new Error("a weapon can only have up to 3 percentage bonuses set at once");
+    const slots = this._percentageSlots;
+    if (entries.length > slots) {
+      throw new Error(`${slots === 3 ? "a weapon" : "a weapon that counts kills"} can only have up to ${slots} percentage bonuses set at once`);
     }
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < slots; i++) {
       const [which, value] = entries[i] ?? [0, 0];
       this.buf.setU8(this.o + 6 + i * 2, which);
       this.buf.setI8(this.o + 7 + i * 2, value);
@@ -178,6 +202,7 @@ export class WeaponDetailsView {
   }
 
   set customName(name) {
+    if (name.toUpperCase() === this.customName) return;
     const idx = new Array(8).fill(0);
     const upper = name.toUpperCase().slice(0, 8);
     for (let i = 0; i < upper.length; i++) {
@@ -187,9 +212,13 @@ export class WeaponDetailsView {
     const be3 = ((idx[0] & 0x1f) << 5) | (idx[1] & 0x1f);
     const be4 = ((idx[2] & 0x1f) << 10) | ((idx[3] & 0x1f) << 5) | (idx[4] & 0x1f);
     const be5 = ((idx[5] & 0x1f) << 10) | ((idx[6] & 0x1f) << 5) | (idx[7] & 0x1f);
-    const w3 = bswap16(be3);
-    const w4 = bswap16(be4);
-    const w5 = bswap16(be5);
+    // The bits above the letters: the game always sets the top one of each pair,
+    // and puts a marker letter in the first, "A" on a new weapon.
+    const isBlank = this.buf.bytes_(this.o + 6, 6).every((b) => b === 0);
+    const [top3, top4, top5] = isBlank ? [0x8400, 0x8000, 0x8000] : [0xfc00, 0x8000, 0x8000].map((mask, i) => this.buf.u16(this.o + 6 + i * 2, true) & mask);
+    const w3 = bswap16(be3 | top3);
+    const w4 = bswap16(be4 | top4);
+    const w5 = bswap16(be5 | top5);
     this.buf.setBytes(this.o + 6, [w3 & 0xff, (w3 >> 8) & 0xff, w4 & 0xff, (w4 >> 8) & 0xff, w5 & 0xff, (w5 >> 8) & 0xff]);
   }
 
@@ -208,14 +237,6 @@ export class ArmorOrShieldDetailsView {
 
   get isShield() {
     return this.buf.u8(this.o + 1) === 2;
-  }
-
-  get isUnidentified() {
-    return (this.buf.u8(this.o + 4) & 0x40) !== 0;
-  }
-  set isUnidentified(v) {
-    const cur = this.buf.u8(this.o + 4);
-    this.buf.setU8(this.o + 4, v ? cur | 0x40 : cur & ~0x40);
   }
 
   get slots() {
@@ -246,14 +267,6 @@ export class UnitDetailsView {
     this.o = offset;
   }
 
-  get isUnidentified() {
-    return (this.buf.u8(this.o + 4) & 0x40) !== 0;
-  }
-  set isUnidentified(v) {
-    const cur = this.buf.u8(this.o + 4);
-    this.buf.setU8(this.o + 4, v ? cur | 0x40 : cur & ~0x40);
-  }
-
   get modifier() {
     return this.buf.i16(this.o + 6, false);
   }
@@ -261,14 +274,9 @@ export class UnitDetailsView {
     this.buf.setI16(this.o + 6, v, false);
   }
 
-  // Which of the character's 4 unit-equip slots this item is using. Real
-  // PSO overwrites the *entire* data1[4] byte with the slot index (0-3)
-  // while a unit is equipped, and resets it to 0 while it isn't - see
-  // newserv's PlayerInventoryT::equip_item_index/unequip_item_index, which
-  // do `data1[4] = slot - 9` / `data1[4] = 0` unconditionally rather than
-  // masking a bit. That clobbers whatever isUnidentified had held, which is
-  // the game's own behavior (a unit's identified state isn't tracked once
-  // it's equipped), not a mapping bug here.
+  // Which of the character's 4 unit slots an equipped unit is in; 0 otherwise.
+  // The game writes the whole byte, which on a gift-wrapped unit holds the
+  // wrapping instead (see ItemDataView.isWrapped).
   get equippedSlotIndex() {
     return this.buf.u8(this.o + 4);
   }

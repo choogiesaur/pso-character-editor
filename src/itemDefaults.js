@@ -9,7 +9,7 @@
 // Starting values follow the game's drop code, with its random rolls (grind,
 // percentages, DEF/EVP bonuses, armor slots) left at 0.
 
-import { maxToolStackSize } from "./itemDetails.js";
+import { maxToolStackSize, WeaponDetailsView } from "./itemDetails.js";
 import { MagStatsView } from "./magStats.js";
 
 // `table` may be null while it's loading.
@@ -34,6 +34,8 @@ export function applyItemDefaults(table, slot) {
     // Mags get a photon blast by evolving, so each form has its own.
     mag.setPhotonBlasts(itemStats(table, item)?.blast ?? null, null, null);
   }
+  const weapon = new WeaponDetailsView(item.buf.bytes, item.o);
+  if (weapon.isSealedJSword) weapon.killCount = 0;
   setQuantity(slot, 1);
 }
 

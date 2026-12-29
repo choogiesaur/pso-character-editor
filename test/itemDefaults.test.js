@@ -62,3 +62,7 @@ test("mags start at level 5 with their form's photon blast", () => {
   assert.deepEqual(mag("020100", null), plain); // table not loaded yet
   assert.equal(newItem(InventoryItemSlotView, "020000").data.buf.u8(8 + 2), 5, "level byte");
 });
+
+test("a new SEALED J-SWORD is ready to count kills", () => {
+  assert.equal(newItem(InventoryItemSlotView, "003300").data.data1Hex, "003300000000000000008000");
+});

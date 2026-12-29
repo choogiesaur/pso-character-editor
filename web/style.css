@@ -481,6 +481,16 @@ table.items input.amount-input {
   font-size: 0.85rem;
 }
 
+.item-badge {
+  display: inline-block;
+  margin-top: 0.2rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--warning-border);
+  border-radius: 999px;
+  color: var(--warning-border);
+  font-size: 0.7rem;
+}
+
 /* Edit/delete icon buttons at the start of each inventory/bank row */
 .row-actions {
   display: flex;
