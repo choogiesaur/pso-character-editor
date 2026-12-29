@@ -16,6 +16,10 @@ editor.
 - **A character tab strip switches between character slots** if the file
   holds more than one.
 
+- **Export character / Import into slot N** save or replace one character as
+  a `.psochar` file, decks and card collection included. See
+  [Exporting and importing a character](usage-episode-1.md#exporting-and-importing-a-character).
+
 ## The card collection page
 
 - **A filter bar narrows the grid**: a text search (name, ability, or card

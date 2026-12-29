@@ -318,6 +318,17 @@ button.secondary.danger:hover { background: var(--error); color: #fff; border-co
   font-style: italic;
 }
 
+.slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Vertical section tabs + content */
 .editor-body {
   display: flex;

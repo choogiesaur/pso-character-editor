@@ -48,6 +48,22 @@ and deck editor.
   Bank tab yet on DC even though the bank is decoded - it's reachable via
   the JSON dump only, see below).
 
+## Exporting and importing a character
+
+- **Export character** (under the character tabs) saves the selected slot,
+  including any unsaved edits, as a `.psochar` file. **Import into slot N**
+  replaces the selected slot with one, or fills it if it's empty.
+- **This works between slots and between cards**, but only within the same
+  game: an Episode I & II character can't go into an Episode III save. It's
+  available for GameCube only; a Dreamcast `.vms` already holds one character.
+- **An import only changes the loaded save.** Download the save or card as
+  usual to keep it.
+- **This is not the Blue Burst `.psochar`** that newserv and Ephinea use. The
+  extension is the same but the format is this editor's own, so neither can
+  read the other's files.
+- **Treat the file as private.** It's a complete copy, including the guild card number and any saved
+  network login, so be careful who you share it with.
+
 ## Details tab
 
 - **Level and experience are linked** - changing level snaps experience to

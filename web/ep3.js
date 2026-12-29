@@ -29,6 +29,8 @@ import {
   RARE_TOKEN_SLOTS,
 } from "../src/ep3RareTokens.js";
 
+import { SlotGame } from "../src/characterSlot.js";
+import { renderSlotActions } from "./slotActions.js";
 import { replaceSaveOnCard } from "../src/gcCardSaves.js";
 import { scanMemoryCard, describeMemoryCard, noSaveMessage, memoryCardPicker, editedCardName } from "./memoryCard.js";
 
@@ -252,18 +254,35 @@ function openCharacter(gci, seed, sourceFileName, source) {
 
 // ---------- rendering ----------
 
+// Empty slots are listed so a character can be imported into them, but only the
+// first four: the file has room for seven, and no save seen so far uses more.
+const EMPTY_SLOTS_SHOWN = 4;
+
 function renderCharTabs() {
   charTabsEl.replaceChildren();
   state.characterFile.characters.forEach((c, i) => {
-    if (c.isEmpty) return;
-    const b = el("button", "char-tab", `${i + 1}: ${c.name.text || "(unnamed)"}`);
+    if (c.isEmpty && i >= EMPTY_SLOTS_SHOWN) return;
+    const b = el("button", c.isEmpty ? "char-tab empty" : "char-tab", c.isEmpty ? `Slot ${i + 1}` : `${i + 1}: ${c.name.text || "(unnamed)"}`);
     if (i === state.selectedSlot) b.classList.add("active");
     b.addEventListener("click", () => {
       state.selectedSlot = i;
+      state.selectedDeck = 0;
       renderCharTabs();
       renderSection();
     });
     charTabsEl.appendChild(b);
+  });
+
+  renderSlotActions(document.getElementById("slot-actions"), {
+    game: SlotGame.EP3,
+    character: state.characterFile.character(state.selectedSlot),
+    slot: state.selectedSlot,
+    download: downloadBytes,
+    onImported: () => {
+      state.selectedDeck = 0;
+      renderCharTabs();
+      renderSection();
+    },
   });
 }
 
@@ -279,6 +298,10 @@ function renderSection() {
   if (!state.characterFile) return;
   const c = state.characterFile.character(state.selectedSlot);
   sectionContentEl.replaceChildren();
+  if (c.isEmpty) {
+    sectionContentEl.appendChild(el("p", "hint warning", "This slot is empty. Import a character to fill it."));
+    return;
+  }
   if (state.selectedSection === "details") renderDetails(c);
   else if (state.selectedSection === "cards") renderCards(c);
   else renderDecks(c);

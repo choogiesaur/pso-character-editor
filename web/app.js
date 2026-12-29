@@ -3,6 +3,8 @@ import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
 import { recoverDcEncryption, solveShuffleTableForSeed } from "../src/dcSeedRecovery.js";
 import { CHAR_CLASS_NAMES, SECTION_ID_NAMES } from "../src/gcCharacter.js";
+import { SlotGame } from "../src/characterSlot.js";
+import { renderSlotActions } from "./slotActions.js";
 import { renderMaterials, renderTechniques, renderAppearance, renderMessages } from "./characterSections.js";
 import { DcCharacterView } from "../src/dcCharacter.js";
 import { VmuImage } from "../src/vmu.js";
@@ -438,6 +440,18 @@ function renderCharTabs() {
     });
     container.appendChild(btn);
   });
+
+  const character = state.gc.characterFile.characters[state.gc.selectedSlot];
+  renderSlotActions(document.getElementById("slot-actions"), {
+    game: SlotGame.EP12,
+    character,
+    slot: state.gc.selectedSlot,
+    download: downloadBytes,
+    onImported: () => {
+      renderCharTabs();
+      renderSectionContent();
+    },
+  });
 }
 
 for (const btn of document.querySelectorAll("#section-tabs .vtab")) {
@@ -457,7 +471,7 @@ function renderSectionContent() {
   if (c.isEmpty) {
     const note = document.createElement("p");
     note.className = "hint warning";
-    note.textContent = "This slot looks unused (its signature field is zero) — fields below may not be meaningful.";
+    note.textContent = "This slot is empty. Import a character to fill it — the fields below aren't meaningful until then.";
     container.appendChild(note);
   }
 
