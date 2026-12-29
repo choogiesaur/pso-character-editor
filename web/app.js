@@ -12,6 +12,7 @@ import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encrypt
 import { loadItemNames, loadDcItemNames, decoratedItemName, ambiguousNameHexes, ambiguousNameSuffix } from "./itemSearch.js";
 import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
+import { adjustStatsForLevel } from "../src/levelStats.js";
 import { WeaponDetailsView, UnitDetailsView, maxToolStackSize, TechDiskDetailsView, techDiskDescription } from "../src/itemDetails.js";
 import { describeItemDetails } from "./itemDetailsSummary.js";
 import { replaceSaveOnCard } from "../src/gcCardSaves.js";
@@ -25,6 +26,8 @@ const state = {
   ambiguousItemHexes: null,
   dcItemNames: null,
   expTable: null,
+  levelStats: null, // GameCube base stats per class and level (see src/levelStats.js)
+  adjustStatsWithLevel: true,
 };
 
 loadItemNames().then((m) => {
@@ -54,6 +57,13 @@ fetch("./data/exp-table.json")
     if (state.dc && state.dc.selectedSection === "details") {
       renderDcSectionContent();
     }
+  });
+
+fetch("./data/level-stats-gc.json")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((t) => {
+    state.levelStats = t;
+    if (t && state.gc && state.gc.selectedSection === "details") renderSectionContent();
   });
 
 // Re-renders whichever platform's editor is currently showing - used by
@@ -604,13 +614,23 @@ function renderLevelExperience(c, rerender) {
     : "Loading the level/experience table…";
   fieldset.appendChild(hint);
 
+  // Dreamcast characters are left out: the stat table is the GameCube's.
+  const canAdjustStats = state.levelStats !== null && state.gc !== null;
+  const setLevel = (level) => {
+    if (canAdjustStats && state.adjustStatsWithLevel) {
+      adjustStatsForLevel(state.levelStats, c, level);
+    }
+    c.level = level;
+  };
+
   const grid = document.createElement("div");
   grid.className = "field-grid";
 
   const levelInput = numberInput(
     c.level,
     (v) => {
-      c.level = v;
+      v = Math.max(0, Math.min(199, Math.trunc(v) || 0));
+      setLevel(v);
       if (state.expTable) c.disp.experience = experienceForLevel(state.expTable, v);
       rerender();
     },
@@ -622,7 +642,7 @@ function renderLevelExperience(c, rerender) {
     c.disp.experience,
     (v) => {
       c.disp.experience = v;
-      if (state.expTable) c.level = levelForExperience(state.expTable, v);
+      if (state.expTable) setLevel(levelForExperience(state.expTable, v));
       rerender();
     },
     { min: 0 }
@@ -630,6 +650,17 @@ function renderLevelExperience(c, rerender) {
   grid.appendChild(field("Experience", expInput));
 
   fieldset.appendChild(grid);
+
+  if (canAdjustStats) {
+    const label = document.createElement("label");
+    label.className = "hint";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = state.adjustStatsWithLevel;
+    checkbox.addEventListener("change", () => (state.adjustStatsWithLevel = checkbox.checked));
+    label.append(checkbox, " Also change base stats to match the new level, based on class");
+    fieldset.appendChild(label);
+  }
   return fieldset;
 }
 

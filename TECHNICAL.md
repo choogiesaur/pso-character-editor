@@ -274,6 +274,15 @@ rerolls a random round-2 encryption seed into the last four bytes on every
 save and recomputes the CRC-32 at offset 0 over the result, so those eight
 bytes change every time while the save content between them stays put.
 
+## GameCube stats
+
+A GameCube save stores each stat as class base for the level + 2 per material
+used, up to a per-class maximum. Equipment isn't included, and HP leaves out
+HP materials. This was checked against real characters in seven save slots:
+six match exactly, and the seventh differs only in MST, HP and LCK by round
+amounts. `web/data/level-stats-gc.json` holds the per-class numbers, built
+from newserv's V3 table by `tools/build-gc-level-stats.py`.
+
 ## Layout
 
 - `src/` — platform-agnostic core (works in browser or Node): encryption,
