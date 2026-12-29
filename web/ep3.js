@@ -29,6 +29,12 @@ import {
   RARE_TOKEN_SLOTS,
 } from "../src/ep3RareTokens.js";
 
+import { ExportGame } from "../src/exportFile.js";
+import { downloadBytes } from "./download.js";
+import { renderSlotActions } from "./slotActions.js";
+import { replaceSaveOnCard } from "../src/gcCardSaves.js";
+import { scanMemoryCard, describeMemoryCard, noSaveMessage, memoryCardPicker, editedCardName } from "./memoryCard.js";
+
 const dropZone = document.getElementById("drop-zone");
 const fileInput = document.getElementById("file-input");
 const loadedFilesList = document.getElementById("loaded-files-list");
@@ -39,7 +45,8 @@ const charTabsEl = document.getElementById("char-tabs");
 const sectionContentEl = document.getElementById("section-content");
 
 const state = {
-  files: [], // { name, bytes, gci, dataType }
+  files: [], // { name, bytes, gci, dataType }, or { name, bytes, card } for a memory card image
+  source: null, // { bytes, cardSource }: the .gci being edited, and the card it came off (if any)
   seed: null,
   characterFile: null,
   decrypted: null,
@@ -82,18 +89,6 @@ const cardsReady = Promise.all([
 });
 
 // ---------- generic helpers (mirrors app.js) ----------
-
-function downloadBytes(bytes, filename) {
-  const blob = new Blob([bytes], { type: "application/octet-stream" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
 
 function field(label, input) {
   const wrap = document.createElement("div");
@@ -140,12 +135,18 @@ async function handleFiles(fileList) {
   errorEl.textContent = "";
   for (const file of fileList) {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const sniffed = sniff(bytes);
-    if (!sniffed) {
-      errorEl.textContent = `${file.name} doesn't look like a .gci save file.`;
+    const card = scanMemoryCard(bytes, GciDataType.EP3_CHARACTER);
+    if (card) {
+      // A card supplies both files itself, so it replaces whatever was loaded.
+      state.files = [{ name: file.name, bytes, card }];
       continue;
     }
-    state.files = state.files.filter((f) => f.name !== file.name);
+    const sniffed = sniff(bytes);
+    if (!sniffed) {
+      errorEl.textContent = `${file.name} doesn't look like a .gci save file or a memory card image.`;
+      continue;
+    }
+    state.files = state.files.filter((f) => f.name !== file.name && !f.card);
     state.files.push({ name: file.name, bytes, ...sniffed });
   }
   renderLoadedFiles();
@@ -155,14 +156,26 @@ async function handleFiles(fileList) {
 function renderLoadedFiles() {
   loadedFilesList.replaceChildren();
   for (const f of state.files) {
-    const label = f.dataType === GciDataType.EP3_CHARACTER ? "Episode III character"
+    const label = f.card ? describeMemoryCard(f.card)
+      : f.dataType === GciDataType.EP3_CHARACTER ? "Episode III character"
       : f.dataType === GciDataType.SYSTEM ? "system"
       : f.dataType;
-    loadedFilesList.appendChild(el("div", "loaded-file", `${f.name} — ${label}`));
+    const row = el("div", "loaded-file");
+    row.appendChild(el("span", null, `${f.name} — ${label}`));
+    const picker = f.card && memoryCardPicker(f.card, tryLoad);
+    if (picker) row.appendChild(picker);
+    loadedFilesList.appendChild(row);
   }
+  dropZone.classList.toggle("has-files", state.files.length > 0);
 }
 
 function tryLoad() {
+  const cardFile = state.files.find((f) => f.card);
+  if (cardFile) {
+    loadFromCard(cardFile);
+    return;
+  }
+
   const sysFile = state.files.find((f) => f.dataType === GciDataType.SYSTEM);
   const charFile = state.files.find((f) => f.dataType === GciDataType.EP3_CHARACTER);
 
@@ -179,46 +192,85 @@ function tryLoad() {
 
   try {
     const seed = new GciSystemFile(sysFile.gci.dataSection).round1Seed;
-    const decrypted = decryptGciCharacterData(charFile.gci.dataSection, seed);
-    const characterFile = new Ep3CharacterFileView(decrypted);
-
-    state.seed = seed;
-    state.decrypted = decrypted;
-    state.characterFile = characterFile;
-    state.sourceFileName = charFile.name;
-    state.selectedSlot = characterFile.characters.findIndex((c) => !c.isEmpty);
-    if (state.selectedSlot < 0) state.selectedSlot = 0;
-    state.selectedSection = "details";
-    state.selectedDeck = 0;
-    state.cardFilters = makeFilterState();
-    state.deckFilters = makeFilterState();
-
-    const occupied = characterFile.characters.filter((c) => !c.isEmpty).length;
-    statusEl.textContent = `Loaded ${occupied} character${occupied === 1 ? "" : "s"} (seed 0x${seed.toString(16).padStart(8, "0")}).`;
-    errorEl.textContent = "";
-    editorEl.hidden = false;
-    renderCharTabs();
-    renderSection();
+    openCharacter(charFile.gci, seed, charFile.name, { bytes: charFile.bytes, cardSource: null });
   } catch (e) {
     errorEl.textContent = `Couldn't decrypt: ${e.message}. Are these two files from the same memory card?`;
     editorEl.hidden = true;
   }
 }
 
+function loadFromCard({ name, bytes, card }) {
+  const save = card.saves[card.selected];
+  try {
+    if (!save) throw new Error(noSaveMessage(card));
+    if (save.seed === null) {
+      throw new Error(`Found ${save.filename}, but no system file on this card decrypts it (PSO3_SYSTEM is missing or doesn't match).`);
+    }
+    openCharacter(new GciFile(save.bytes), save.seed, name, { bytes: save.bytes, cardSource: { imageBytes: bytes, save } });
+    statusEl.textContent += " The download is the whole memory card, with only this save changed.";
+  } catch (e) {
+    statusEl.textContent = "";
+    errorEl.textContent = e.message;
+    state.characterFile = null;
+    editorEl.hidden = true;
+  }
+}
+
+function openCharacter(gci, seed, sourceFileName, source) {
+  const decrypted = decryptGciCharacterData(gci.dataSection, seed);
+  const characterFile = new Ep3CharacterFileView(decrypted);
+
+  state.seed = seed;
+  state.decrypted = decrypted;
+  state.characterFile = characterFile;
+  state.sourceFileName = sourceFileName;
+  state.source = source;
+  state.selectedSlot = characterFile.characters.findIndex((c) => !c.isEmpty);
+  if (state.selectedSlot < 0) state.selectedSlot = 0;
+  state.selectedSection = "details";
+  state.selectedDeck = 0;
+  state.cardFilters = makeFilterState();
+  state.deckFilters = makeFilterState();
+
+  const occupied = characterFile.characters.filter((c) => !c.isEmpty).length;
+  statusEl.textContent = `Loaded ${occupied} character${occupied === 1 ? "" : "s"} (seed 0x${seed.toString(16).padStart(8, "0")}).`;
+  errorEl.textContent = "";
+  editorEl.hidden = false;
+  renderCharTabs();
+  document.getElementById("download-button").textContent = source.cardSource ? "Download edited memory card" : "Download edited .gci";
+  renderSection();
+}
+
 // ---------- rendering ----------
+
+// Empty slots are listed so a character can be imported into them, but only the
+// first four: the file has room for seven, and no save seen so far uses more.
+const EMPTY_SLOTS_SHOWN = 4;
 
 function renderCharTabs() {
   charTabsEl.replaceChildren();
   state.characterFile.characters.forEach((c, i) => {
-    if (c.isEmpty) return;
-    const b = el("button", "char-tab", `${i + 1}: ${c.name.text || "(unnamed)"}`);
+    if (c.isEmpty && i >= EMPTY_SLOTS_SHOWN) return;
+    const b = el("button", c.isEmpty ? "char-tab empty" : "char-tab", c.isEmpty ? `Slot ${i + 1}` : `${i + 1}: ${c.name.text || "(unnamed)"}`);
     if (i === state.selectedSlot) b.classList.add("active");
     b.addEventListener("click", () => {
       state.selectedSlot = i;
+      state.selectedDeck = 0;
       renderCharTabs();
       renderSection();
     });
     charTabsEl.appendChild(b);
+  });
+
+  renderSlotActions(document.getElementById("slot-actions"), {
+    game: ExportGame.EP3,
+    character: state.characterFile.character(state.selectedSlot),
+    slot: state.selectedSlot,
+    onImported: () => {
+      state.selectedDeck = 0;
+      renderCharTabs();
+      renderSection();
+    },
   });
 }
 
@@ -234,6 +286,10 @@ function renderSection() {
   if (!state.characterFile) return;
   const c = state.characterFile.character(state.selectedSlot);
   sectionContentEl.replaceChildren();
+  if (c.isEmpty) {
+    sectionContentEl.appendChild(el("p", "hint warning", "This slot is empty. Import a character to fill it."));
+    return;
+  }
   if (state.selectedSection === "details") renderDetails(c);
   else if (state.selectedSection === "cards") renderCards(c);
   else renderDecks(c);
@@ -1158,18 +1214,22 @@ function renderDecks(c) {
 // ---------- download ----------
 
 document.getElementById("download-button").addEventListener("click", () => {
-  const charFile = state.files.find((f) => f.dataType === GciDataType.EP3_CHARACTER);
-  if (!charFile) return;
+  if (!state.characterFile) return;
+  const { bytes, cardSource } = state.source;
   // Disabled pending investigation: unknown_a7 sits directly before the deck
   // array and may not be spare after all.
   // for (const character of state.characterFile.characters) {
   //   if (!character.isEmpty) character.recordProvenance();
   // }
   const encrypted = encryptGciCharacterData(state.decrypted, state.seed);
-  const outBytes = charFile.bytes.slice();
+  const outBytes = bytes.slice();
   const outGci = new GciFile(outBytes);
   outGci.setDataSection(encrypted);
   outGci.recomputeChecksum();
+  if (cardSource) {
+    downloadBytes(replaceSaveOnCard(cardSource.imageBytes, cardSource.save, outBytes), editedCardName(state.sourceFileName));
+    return;
+  }
   const name = state.sourceFileName?.replace(/(\.gci)?$/i, "-edited.gci") ?? "ep3-character-edited.gci";
   downloadBytes(outBytes, name);
 });
@@ -1178,6 +1238,7 @@ document.getElementById("clear-files-button").addEventListener("click", () => {
   if (state.characterFile && !confirm("Discard loaded files and any edits you haven't downloaded?")) return;
   state.files = [];
   state.characterFile = null;
+  state.source = null;
   state.decrypted = null;
   state.seed = null;
   editorEl.hidden = true;
@@ -1204,8 +1265,13 @@ document.getElementById("back-button").addEventListener("click", () => {
 
 // ---------- drop zone ----------
 
-dropZone.addEventListener("click", () => fileInput.click());
+dropZone.addEventListener("click", (e) => {
+  // The loaded-files list (and its save picker) sits inside the zone.
+  if (e.target.closest(".loaded-files")) return;
+  fileInput.click();
+});
 dropZone.addEventListener("keydown", (e) => {
+  if (e.target !== dropZone) return;
   if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
 });
 fileInput.addEventListener("change", async () => {

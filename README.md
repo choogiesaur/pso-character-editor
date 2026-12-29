@@ -5,6 +5,9 @@ client-side — no file is ever uploaded anywhere.
 
 ## Status
 
+- **Dolphin memory cards (`.raw`):** drop in a whole card; the PSO system and
+  character files are found on it, and you download the whole card back. Works
+  in both the Episode I & II and Episode III editors.
 - **GameCube (Episode I & II):** fully supported — name, class, section ID,
   level, experience, meseta, stats, inventory, bank, guild card.
 - **Dreamcast:** fully supported — same fields as GC, plus DC-specific data
@@ -33,6 +36,9 @@ python3 -m http.server 8000
 Then open `http://localhost:8000/web/`.
 
 ## Getting a save file off real hardware
+
+Playing on Dolphin? Skip this section and load its `.raw` memory card directly (see
+[docs/usage-episode-1.md](docs/usage-episode-1.md#dolphin-memory-cards-raw)).
 
 If you don't already have a `.gci`/`.vms` file pulled off a real console:
 

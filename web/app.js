@@ -2,24 +2,34 @@ import { GciFile, GciDataType, GCI_HEADER_SIZE } from "../src/gci.js";
 import { VmsFile, VMS_HEADER_SIZE } from "../src/vms.js";
 import { seedFromSystemFile, openGciCharacterFile, saveGciCharacterFile } from "../src/gcSaveEditor.js";
 import { recoverDcEncryption, solveShuffleTableForSeed } from "../src/dcSeedRecovery.js";
-import { CHAR_CLASS_NAMES, SECTION_ID_NAMES, VISUAL_A2_STAMP_HEX } from "../src/gcCharacter.js";
+import { CHAR_CLASS_NAMES, SECTION_ID_NAMES } from "../src/gcCharacter.js";
+import { ExportGame } from "../src/exportFile.js";
+import { downloadBytes } from "./download.js";
+import { bankActions, inventoryActions, renderSlotActions } from "./slotActions.js";
+import { renderMaterials, renderTechniques, renderAppearance, renderMessages } from "./characterSections.js";
 import { DcCharacterView } from "../src/dcCharacter.js";
 import { VmuImage } from "../src/vmu.js";
 import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encryption.js";
 import { loadItemNames, loadDcItemNames, decoratedItemName, ambiguousNameHexes, ambiguousNameSuffix } from "./itemSearch.js";
 import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
+import { applyExpectedStats } from "../src/levelStats.js";
 import { WeaponDetailsView, UnitDetailsView, maxToolStackSize, TechDiskDetailsView, techDiskDescription } from "../src/itemDetails.js";
 import { describeItemDetails } from "./itemDetailsSummary.js";
+import { replaceSaveOnCard } from "../src/gcCardSaves.js";
+import { scanMemoryCard, describeMemoryCard, noSaveMessage, memoryCardPicker, editedCardName } from "./memoryCard.js";
 
 const state = {
   loadedFiles: [], // { name, bytes, sniff }
-  gc: null, // { gci, decryptedData, round1Seed, characterFile, sourceFileName, selectedSlot, selectedSection }
+  gc: null, // { gci, decryptedData, round1Seed, characterFile, sourceFileName, cardSource, selectedSlot, selectedSection }
   dc: null, // { vms, decryptedData, round1Seed, sourceFileName }
   itemNames: null,
   ambiguousItemHexes: null,
   dcItemNames: null,
   expTable: null,
+  levelStats: null, // GameCube base stats per class and level (see src/levelStats.js)
+  adjustStatsWithLevel: true,
+  itemStats: null, // GameCube item stats (see src/itemDefaults.js)
 };
 
 loadItemNames().then((m) => {
@@ -51,6 +61,17 @@ fetch("./data/exp-table.json")
     }
   });
 
+fetch("./data/level-stats-gc.json")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((t) => {
+    state.levelStats = t;
+    if (t && state.gc && state.gc.selectedSection === "details") renderSectionContent();
+  });
+
+fetch("./data/item-stats-gc.json")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((t) => (state.itemStats = t));
+
 // Re-renders whichever platform's editor is currently showing - used by
 // helpers (item row actions, level/experience inputs) shared between the GC
 // and DC Details/Inventory tabs, which don't know on their own which
@@ -60,19 +81,9 @@ function refreshCurrentSection() {
   else if (state.dc) renderDcSectionContent();
 }
 
-// ---------- generic helpers ----------
+const currentGame = () => (state.gc ? ExportGame.EP12 : ExportGame.DC);
 
-function downloadBytes(bytes, filename) {
-  const blob = new Blob([bytes], { type: "application/octet-stream" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
+// ---------- generic helpers ----------
 
 function parseHexSeed(str) {
   const clean = (str || "").trim().replace(/^0x/i, "");
@@ -83,6 +94,8 @@ function parseHexSeed(str) {
 // ---------- file loading / auto-detection ----------
 
 function sniffBytes(bytes) {
+  const card = scanMemoryCard(bytes, GciDataType.CHARACTER);
+  if (card) return { platform: "gc-card", card };
   if (bytes.length === 128 * 1024) {
     try {
       const vmu = new VmuImage(bytes);
@@ -124,6 +137,7 @@ function sniffBytes(bytes) {
 
 function describeSniff(entry) {
   const { sniff } = entry;
+  if (sniff.platform === "gc-card") return describeMemoryCard(sniff.card);
   if (sniff.platform === "gc") {
     switch (sniff.gci.dataType) {
       case GciDataType.SYSTEM:
@@ -171,6 +185,7 @@ function wireDropZone(zoneEl, inputEl, zone) {
     inputEl.click();
   });
   zoneEl.addEventListener("keydown", (e) => {
+    if (e.target !== zoneEl) return;
     if (e.key === "Enter" || e.key === " ") inputEl.click();
   });
   zoneEl.addEventListener("dragover", (e) => {
@@ -218,8 +233,11 @@ clearFilesButton.addEventListener("click", () => {
 // files are separate slots (you're meant to drop both together, one
 // shouldn't evict the other); everything else is a single slot per column,
 // since only one DC save (or one not-yet-classified GC file) makes sense
-// loaded at a time.
+// loaded at a time. A memory card image supplies both GC files itself, so it
+// has its own slot that conflicts with the loose-file ones (see
+// slotsConflict).
 function slotKeyFor(sniff, zone) {
+  if (sniff.platform === "gc-card") return "gc-card";
   if (sniff.platform === "gc") {
     if (sniff.gci.dataType === GciDataType.SYSTEM) return "gc-system";
     if (sniff.gci.dataType === GciDataType.CHARACTER) return "gc-character";
@@ -229,17 +247,23 @@ function slotKeyFor(sniff, zone) {
   return zone === "dc" ? "dc-other" : "gc-other";
 }
 
+function slotsConflict(a, b) {
+  if (a === b) return true;
+  const other = a === "gc-card" ? b : b === "gc-card" ? a : null;
+  return other === "gc-system" || other === "gc-character";
+}
+
 async function addFiles(fileList, zone) {
   for (const file of fileList) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const sniff = sniffBytes(bytes);
     const key = slotKeyFor(sniff, zone);
-    const existingIndex = state.loadedFiles.findIndex((f) => slotKeyFor(f.sniff, f.zone) === key);
-    if (existingIndex !== -1) {
-      const existing = state.loadedFiles[existingIndex];
-      const confirmed = confirm(`Replace "${existing.name}" with "${file.name}"? Any edits you haven't downloaded yet will be lost.`);
+    const replaced = state.loadedFiles.filter((f) => slotsConflict(slotKeyFor(f.sniff, f.zone), key));
+    if (replaced.length > 0) {
+      const names = replaced.map((f) => `"${f.name}"`).join(" and ");
+      const confirmed = confirm(`Replace ${names} with "${file.name}"? Any edits you haven't downloaded yet will be lost.`);
       if (!confirmed) continue;
-      state.loadedFiles.splice(existingIndex, 1);
+      state.loadedFiles = state.loadedFiles.filter((f) => !replaced.includes(f));
     }
     state.loadedFiles.push({ name: file.name, bytes, sniff, zone });
   }
@@ -258,7 +282,7 @@ function removeFile(index) {
 // drop zone/file input it came through) is only a fallback for files that
 // couldn't be identified from their contents at all.
 function loadedFileListFor(entry) {
-  if (entry.sniff.platform === "gc") return gcLoadedFilesList;
+  if (entry.sniff.platform === "gc" || entry.sniff.platform === "gc-card") return gcLoadedFilesList;
   if (entry.sniff.platform === "dc") return dcLoadedFilesList;
   return entry.zone === "dc" ? dcLoadedFilesList : gcLoadedFilesList;
 }
@@ -279,7 +303,10 @@ function renderLoadedFiles() {
       e.stopPropagation();
       removeFile(i);
     });
-    row.append(label, removeBtn);
+    row.append(label);
+    const picker = entry.sniff.card && memoryCardPicker(entry.sniff.card, tryAutoLoad);
+    if (picker) row.append(picker);
+    row.append(removeBtn);
     loadedFileListFor(entry).appendChild(row);
   });
   gcDropZone.classList.toggle("has-files", gcLoadedFilesList.children.length > 0);
@@ -295,7 +322,27 @@ function tryAutoLoad() {
   const dcFile = state.loadedFiles.find((f) => f.sniff.platform === "dc");
   const seedOverride = parseHexSeed(seedInput.value);
 
-  seedRow.hidden = !((gcCharacter && !gcSystem) || dcFile);
+  const cardFile = state.loadedFiles.find((f) => f.sniff.platform === "gc-card");
+  const cardSave = cardFile?.sniff.card.saves[cardFile.sniff.card.selected];
+
+  seedRow.hidden = !((gcCharacter && !gcSystem) || (cardSave && cardSave.seed === null) || dcFile);
+
+  if (cardFile) {
+    try {
+      if (!cardSave) throw new Error(noSaveMessage(cardFile.sniff.card));
+      const seed = cardSave.seed ?? seedOverride;
+      if (seed === null) {
+        throw new Error(`Found ${cardSave.filename}, but no system file on this card decrypts it — enter its seed to continue.`);
+      }
+      loadGcCharacter(cardSave.bytes, seed, cardFile.name, { imageBytes: cardFile.bytes, save: cardSave });
+      statusEl.textContent = `Loaded ${cardSave.filename} from the memory card. The download is the whole card, with only this save changed.`;
+    } catch (e) {
+      errorEl.textContent = e.message;
+      state.gc = null;
+      gcEditorEl.hidden = true;
+    }
+    return;
+  }
 
   if (gcCharacter) {
     const seed = gcSystem ? seedFromSystemFile(gcSystem.bytes) : seedOverride;
@@ -362,7 +409,9 @@ function tryAutoLoad() {
 const gcEditorEl = document.getElementById("gc-editor");
 const dcEditorEl = document.getElementById("dc-editor");
 
-function loadGcCharacter(bytes, seed, sourceFileName) {
+// cardSource is { imageBytes, save } when the file came off a memory card
+// image, which is then what gets downloaded.
+function loadGcCharacter(bytes, seed, sourceFileName, cardSource = null) {
   const { gci, decryptedData, characterFile } = openGciCharacterFile(bytes, seed);
   state.gc = {
     gci,
@@ -370,12 +419,14 @@ function loadGcCharacter(bytes, seed, sourceFileName) {
     round1Seed: seed,
     characterFile,
     sourceFileName,
+    cardSource,
     selectedSlot: Math.max(characterFile.characters.findIndex((c) => !c.isEmpty), 0),
     selectedSection: "details",
   };
   state.dc = null;
   dcEditorEl.hidden = true;
   gcEditorEl.hidden = false;
+  document.getElementById("gc-download-button").textContent = cardSource ? "Download edited memory card" : "Download edited .gci";
   document.querySelectorAll("#section-tabs .vtab").forEach((b) => b.classList.toggle("active", b.dataset.section === "details"));
   renderCharTabs();
   renderSectionContent();
@@ -394,6 +445,17 @@ function renderCharTabs() {
       renderSectionContent();
     });
     container.appendChild(btn);
+  });
+
+  const character = state.gc.characterFile.characters[state.gc.selectedSlot];
+  renderSlotActions(document.getElementById("slot-actions"), {
+    game: ExportGame.EP12,
+    character,
+    slot: state.gc.selectedSlot,
+    onImported: () => {
+      renderCharTabs();
+      renderSectionContent();
+    },
   });
 }
 
@@ -414,7 +476,7 @@ function renderSectionContent() {
   if (c.isEmpty) {
     const note = document.createElement("p");
     note.className = "hint warning";
-    note.textContent = "This slot looks unused (its signature field is zero) — fields below may not be meaningful.";
+    note.textContent = "This slot is empty. Import a character to fill it — the fields below aren't meaningful until then.";
     container.appendChild(note);
   }
 
@@ -478,7 +540,7 @@ function renderDetails(c) {
   const basics = document.createElement("div");
   basics.className = "field-grid";
   basics.appendChild(field("Name", textInput(c.name.text ?? "", (v) => (c.name = v), 16)));
-  basics.appendChild(field("Class", selectInput(c.disp.visual.charClass, CHAR_CLASS_NAMES, (v) => (c.disp.visual.charClass = v))));
+  basics.appendChild(field("Class", selectInput(c.disp.visual.charClass, CHAR_CLASS_NAMES, (v) => { c.disp.visual.changeClass(v); updateStatsForClassAndLevel(c); renderSectionContent(); })));
   basics.appendChild(field("Section ID", selectInput(c.disp.visual.sectionId, SECTION_ID_NAMES, (v) => (c.disp.visual.sectionId = v))));
   basics.appendChild(field("Meseta", numberInput(c.meseta, (v) => (c.meseta = v), { min: 0, max: 999999 })));
   basics.appendChild(field("Play time (seconds)", numberInput(c.playTimeSeconds, (v) => (c.playTimeSeconds = v), { min: 0 })));
@@ -487,7 +549,11 @@ function renderDetails(c) {
 
   wrap.appendChild(renderLevelExperience(c, renderSectionContent));
   wrap.appendChild(renderStatsFieldset(c));
+  wrap.appendChild(renderMaterials(c, renderSectionContent));
+  wrap.appendChild(renderTechniques(c));
+  wrap.appendChild(renderAppearance(c));
   wrap.appendChild(renderGuildCardFieldset(c));
+  wrap.appendChild(renderMessages(c));
 
   return wrap;
 }
@@ -505,7 +571,7 @@ function renderStatsFieldset(c) {
   statsGrid.className = "field-grid";
   for (const stat of ["atp", "mst", "evp", "hp", "dfp", "ata", "lck"]) {
     statsGrid.appendChild(
-      field(stat.toUpperCase(), numberInput(c.disp.stats[stat], (v) => (c.disp.stats[stat] = v), { min: 0, max: 9999 }))
+      field(stat === "ata" ? "ATA (in tenths)" : stat.toUpperCase(), numberInput(c.disp.stats[stat], (v) => (c.disp.stats[stat] = v), { min: 0, max: 9999 }))
     );
   }
   statsFieldset.appendChild(statsGrid);
@@ -522,6 +588,11 @@ function renderGuildCardFieldset(c) {
   gcGrid.appendChild(field("Guild card number", numberInput(c.guildCard.guildCardNumber, (v) => (c.guildCard.guildCardNumber = v))));
   gcFieldset.appendChild(gcGrid);
   return gcFieldset;
+}
+
+// GameCube only, and only while the checkbox in the level section is ticked.
+function updateStatsForClassAndLevel(c) {
+  if (state.gc && state.levelStats && state.adjustStatsWithLevel) applyExpectedStats(state.levelStats, c);
 }
 
 // Level and experience are tied together: PSO's level-up requirements come
@@ -543,13 +614,21 @@ function renderLevelExperience(c, rerender) {
     : "Loading the level/experience table…";
   fieldset.appendChild(hint);
 
+  // Dreamcast characters are left out: the stat table is the GameCube's.
+  const canAdjustStats = state.levelStats !== null && state.gc !== null;
+  const setLevel = (level) => {
+    c.level = level;
+    updateStatsForClassAndLevel(c);
+  };
+
   const grid = document.createElement("div");
   grid.className = "field-grid";
 
   const levelInput = numberInput(
     c.level,
     (v) => {
-      c.level = v;
+      v = Math.max(0, Math.min(199, Math.trunc(v) || 0));
+      setLevel(v);
       if (state.expTable) c.disp.experience = experienceForLevel(state.expTable, v);
       rerender();
     },
@@ -560,8 +639,9 @@ function renderLevelExperience(c, rerender) {
   const expInput = numberInput(
     c.disp.experience,
     (v) => {
+      v = Math.max(0, Math.trunc(v) || 0);
       c.disp.experience = v;
-      if (state.expTable) c.level = levelForExperience(state.expTable, v);
+      if (state.expTable) setLevel(levelForExperience(state.expTable, v));
       rerender();
     },
     { min: 0 }
@@ -569,6 +649,17 @@ function renderLevelExperience(c, rerender) {
   grid.appendChild(field("Experience", expInput));
 
   fieldset.appendChild(grid);
+
+  if (canAdjustStats) {
+    const label = document.createElement("label");
+    label.className = "hint";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = state.adjustStatsWithLevel;
+    checkbox.addEventListener("change", () => (state.adjustStatsWithLevel = checkbox.checked));
+    label.append(checkbox, " When class, level or experience changes, set the stats to match (class base + materials; replaces hand-edited stats)");
+    fieldset.appendChild(label);
+  }
   return fieldset;
 }
 
@@ -592,7 +683,7 @@ function addItemButton(allSlots, c) {
   btn.disabled = !freeSlot || !state.itemNames;
   if (freeSlot) {
     btn.addEventListener("click", () => {
-      openItemEditor(freeSlot, state.itemNames, state.dcItemNames, () => refreshCurrentSection(), !!state.dc);
+      openItemEditor(freeSlot, state.itemNames, state.dcItemNames, () => refreshCurrentSection(), !!state.dc, state.itemStats);
     });
   }
   return btn;
@@ -605,6 +696,7 @@ function renderInventory(c) {
   const presentSlots = allSlots.filter((s) => s.present);
   legend.textContent = `Inventory (${presentSlots.length}/${allSlots.length} items)`;
   fieldset.appendChild(legend);
+  fieldset.appendChild(inventoryActions({ game: currentGame(), character: c, onImported: refreshCurrentSection }));
 
   const table = document.createElement("table");
   table.className = "items";
@@ -627,6 +719,7 @@ function renderBank(c) {
   const presentSlots = allSlots.filter((s) => s.present);
   legend.textContent = `Bank (${presentSlots.length}/${allSlots.length} items)`;
   fieldset.appendChild(legend);
+  fieldset.appendChild(bankActions({ game: currentGame(), character: c, onImported: refreshCurrentSection }));
 
   const grid = document.createElement("div");
   grid.className = "field-grid";
@@ -833,7 +926,7 @@ function itemRow(index, slot, isInventorySlot, c) {
   const editItemBtn = iconButton("Edit item", EDIT_ICON_SVG);
   editItemBtn.disabled = !state.itemNames;
   editItemBtn.addEventListener("click", () => {
-    openItemEditor(slot, state.itemNames, state.dcItemNames, () => rebuild(), !!state.dc);
+    openItemEditor(slot, state.itemNames, state.dcItemNames, () => rebuild(), !!state.dc, state.itemStats);
   });
   rowActions.appendChild(editItemBtn);
   // There's no raw "present" checkbox: it's driven by whether a slot has an
@@ -900,6 +993,19 @@ function itemRow(index, slot, isInventorySlot, c) {
   itemNameSpan.className = "item-name-display";
   itemTd.appendChild(itemNameSpan);
   itemNameSpan.textContent = displayNameForSlot(slot);
+  const addBadge = (text, title) => {
+    const badge = document.createElement("span");
+    badge.className = "item-badge";
+    badge.textContent = text;
+    badge.title = title;
+    itemTd.append(" ", badge);
+  };
+  if (slot.data.category === 0x00 && new WeaponDetailsView(slot.data.buf.bytes, slot.data.o).isUnidentified) {
+    addBadge("Untekked", "Not yet identified by the Tekker. The game hides its special, or its name if it's a rare.");
+  }
+  if (slot.data.isWrapped && !(state.dc && slot.data.category === 0x02)) {
+    addBadge("Gift-wrapped", "The game shows this as a present until it's opened.");
+  }
 
   // A text summary of data1/data2's instance-specific fields (grind,
   // percentages, mag stats, custom names, etc. - see itemDetailsSummary.js)
@@ -937,6 +1043,11 @@ function itemRow(index, slot, isInventorySlot, c) {
 document.getElementById("gc-download-button").addEventListener("click", () => {
   compactInventoryAndBank(state.gc.characterFile);
   const newBytes = saveGciCharacterFile(state.gc);
+  const { cardSource } = state.gc;
+  if (cardSource) {
+    downloadBytes(replaceSaveOnCard(cardSource.imageBytes, cardSource.save, newBytes), editedCardName(state.gc.sourceFileName));
+    return;
+  }
   const name = state.gc.sourceFileName?.replace(/(\.gci)?$/i, "-edited.gci") ?? "character-edited.gci";
   downloadBytes(newBytes, name);
 });
@@ -1042,7 +1153,6 @@ function renderDcDetails(c) {
 function buildEditedVmsBytes() {
   state.dc.character.inventory.compact();
   state.dc.character.bank.compact();
-  state.dc.character.disp.visual.unknownA2Hex = VISUAL_A2_STAMP_HEX;
   const encrypted = encryptFixedSizeSection(state.dc.decryptedData, state.dc.round1Seed, false, {
     shuffleTables: state.dc.shuffleTables,
   });

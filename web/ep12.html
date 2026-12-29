@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>PSO Save Editor — Episodes I &amp; II</title>
+<link rel="icon" type="image/png" href="./assets/images/favicon.png" />
 <link rel="stylesheet" href="./style.css" />
 <link rel="stylesheet" href="./style-ragol.css" />
 </head>
@@ -13,7 +14,7 @@
     <a href="./index.html">← All editors</a>
   </div>
   <h1>Episodes I &amp; II Save Editor</h1>
-  <p class="subtitle">Edit Phantasy Star Online GameCube (.gci) and Dreamcast (.vms) save files, entirely in your browser. Nothing is uploaded anywhere.</p>
+  <p class="subtitle">Edit Phantasy Star Online GameCube (.gci, or a whole .raw memory card) and Dreamcast (.vms) save files, entirely in your browser. Nothing is uploaded anywhere.</p>
 </header>
 
 <main>
@@ -27,7 +28,11 @@
       <div class="upload-column">
         <h3>GameCube</h3>
         <p class="hint">
-          Drop both the <strong>system</strong> file (unencrypted; supplies the encryption seed) and the
+          <strong>Playing on Dolphin?</strong> Drop the whole memory card file (<strong>.raw</strong>). The PSO
+          system and character files are found on it automatically, and you get the whole card back.
+        </p>
+        <p class="hint">
+          Using separate .gci files? Drop both the <strong>system</strong> file (unencrypted; supplies the encryption seed) and the
           <strong>character</strong> file together, or drop just the character file and enter its round-1 seed in
           the seed field on the Dreamcast side (shared between both platforms). GameCube saves still need the
           seed; only Dreamcast saves can supply their own.
@@ -55,7 +60,7 @@
     <div class="upload-columns">
       <div class="upload-column">
         <div id="gc-drop-zone" class="drop-zone" tabindex="0">
-          <span class="drop-zone-placeholder">Drag GC files here, or click to choose</span>
+          <span class="drop-zone-placeholder">Drag a .raw memory card or .gci files here, or click to choose</span>
           <div id="gc-loaded-files-list" class="loaded-files"></div>
           <input type="file" id="gc-file-input" multiple hidden />
         </div>
@@ -81,6 +86,7 @@
 
   <section id="gc-editor" class="editor" hidden>
     <div id="char-tabs" class="char-tabs"></div>
+    <div id="slot-actions"></div>
     <div class="editor-body">
       <nav id="section-tabs" class="vertical-tabs">
         <button class="vtab active" data-section="details">Details</button>

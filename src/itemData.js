@@ -1,5 +1,5 @@
 import { BufferView } from "./binary.js";
-import { isSRankWeaponType } from "./itemDetails.js";
+import { isSRankWeaponType, maxToolStackSize } from "./itemDetails.js";
 
 // ItemData (0x14 bytes): a 20-byte item record shared by inventory and bank
 // slots on every platform. `id` is always stored little-endian regardless of
@@ -52,6 +52,35 @@ export class ItemDataView {
   // newserv's ItemData::is_s_rank_weapon().
   get isSRankWeapon() {
     return isSRankWeaponType(this.category, this.buf.u8(this.o + 1));
+  }
+
+  // Where the gift-wrapped flag (0x40) is, or null if this kind of item can't be
+  // wrapped. From the game's TItemData::is_wrapped(). Mags differ on Dreamcast,
+  // whose layout has no known place for it.
+  get _wrapByte() {
+    if (this.category === 0x00 || this.category === 0x01) return 4;
+    if (this.category === 0x02) return 18;
+    if (this.category === 0x03 && maxToolStackSize(this.type) <= 1) return 3;
+    return null;
+  }
+  get canBeWrapped() {
+    return this._wrapByte !== null;
+  }
+  get isWrapped() {
+    return this.canBeWrapped && (this.buf.u8(this.o + this._wrapByte) & 0x40) !== 0;
+  }
+  set isWrapped(v) {
+    if (!this.canBeWrapped || v === this.isWrapped) return;
+    const at = this.o + this._wrapByte;
+    if (v) {
+      this.buf.setU8(at, this.buf.u8(at) | 0x40);
+      return;
+    }
+    this.buf.setU8(at, this.buf.u8(at) & ~0x40);
+    // The box color goes too. It's in the low 4 bits of this byte, or of the
+    // next one for weapons; mags have none.
+    const colorAt = this.category === 0x00 ? at + 1 : this.category === 0x02 ? null : at;
+    if (colorAt !== null) this.buf.setU8(colorAt, this.buf.u8(colorAt) & 0xf0);
   }
 
   get isTechDisk() {

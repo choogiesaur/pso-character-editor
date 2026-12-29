@@ -274,6 +274,19 @@ rerolls a random round-2 encryption seed into the last four bytes on every
 save and recomputes the CRC-32 at offset 0 over the result, so those eight
 bytes change every time while the save content between them stays put.
 
+## GameCube stats
+
+A GameCube save stores each stat as class base for the level + 2 per material
+used, up to a per-class maximum. Equipment isn't included, and HP leaves out
+HP materials. This was checked against real characters in seven save slots:
+six match exactly, and the seventh differs only in MST, HP and LCK by round
+amounts. `web/data/level-stats-gc.json` holds the per-class numbers, built
+from newserv's V3 table by `tools/build-gc-level-stats.py`.
+
+Item base stats and limits are in `web/data/item-stats-gc.json`, built from the
+game's own `ItemPMT.prs` by `tools/build-gc-item-stats.py`. `src/itemDefaults.js`
+covers what a new item starts with.
+
 ## Layout
 
 - `src/` — platform-agnostic core (works in browser or Node): encryption,
@@ -283,12 +296,19 @@ bytes change every time while the save content between them stays put.
   formats are unrelated: `ep12.html`/`app.js` (GameCube and Dreamcast,
   Episodes I & II) and `ep3.html`/`ep3.js` (Episode III). Every
   page (both editors, the seed finder, and the two `docs/getting-*-saves.html`
-  guides) also loads `style-ragol.css` - a black/navy/cyan CRT scanline look
-  modeled after ragol.co.uk and forums.ragol.co.uk, layered as an override on
+  guides) also loads `style-ragol.css` - a black-and-orange CRT scanline look
+  modeled after the layout of ragol.co.uk and forums.ragol.co.uk, layered as an override on
   top of `style.css` rather than a separate copy of it, since nearly
   everything already flows through that file's `--*` custom properties. It's
   the only theme; there's no toggle or light-mode fallback. `style.css`
   itself is unmodified by this.
+  Dropped `.raw` memory cards go through `web/memoryCard.js` on both editor
+  pages: `src/gcCardSaves.js` scans the card (`src/gcMemoryCard.js`) and pairs
+  each character file with whichever system file's seed actually decrypts it.
+  Saving overwrites only that file's data blocks, so the card's directory, BAT
+  and their checksums stay as they were.
+  The `.psochar`, `.psoinv` and `.psobank` exports share one container,
+  documented in `src/exportFile.js`; `web/slotActions.js` builds their buttons.
 - `test/` — Node test-runner tests, verified against real save files, plus
   the (scrubbed) fixture files themselves. `test/gc/` and `test/dc/` hold
   each platform's own tests and fixtures; tests that exercise shared,

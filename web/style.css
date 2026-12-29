@@ -202,6 +202,10 @@ main {
   margin-bottom: 0.75rem;
 }
 
+.file-row[hidden] {
+  display: none;
+}
+
 .file-row label {
   display: flex;
   flex-direction: column;
@@ -314,6 +318,17 @@ button.secondary.danger:hover { background: var(--error); color: #fff; border-co
   font-style: italic;
 }
 
+.slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Vertical section tabs + content */
 .editor-body {
   display: flex;
@@ -375,6 +390,28 @@ button.secondary.danger:hover { background: var(--error); color: #fff; border-co
   border-radius: 6px;
   padding: 0.4rem 0.5rem;
   color: var(--text);
+}
+
+.field textarea {
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.field input[type="color"] {
+  width: 100%;
+  height: 2.1rem;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.field-grid.compact {
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
 }
 
 fieldset {
@@ -442,6 +479,16 @@ table.items input.amount-input {
   display: block;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 0.85rem;
+}
+
+.item-badge {
+  display: inline-block;
+  margin-top: 0.2rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--warning-border);
+  border-radius: 999px;
+  color: var(--warning-border);
+  font-size: 0.7rem;
 }
 
 /* Edit/delete icon buttons at the start of each inventory/bank row */
@@ -910,7 +957,7 @@ dialog.item-dialog h2 {
 }
 .modal {
   position: relative;
-  background: var(--panel, #12161c);
+  background: var(--panel-bg);
   border: 1px solid var(--border);
   border-radius: 10px;
   max-width: 900px;

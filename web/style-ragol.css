@@ -1,5 +1,5 @@
-/* The site's only theme, styled after ragol.co.uk / forums.ragol.co.uk: black
-   background with a CRT scanline texture, a navy/cyan palette, and bold
+/* The site's only theme, modeled on the layout of ragol.co.uk / forums.ragol.co.uk
+   but in black with orange highlights: a CRT scanline texture and bold
    uppercase "Sarpanch" headings over "Open Sans" body text. Loaded on every
    page *after* style.css as an override layer - nearly everything in
    style.css already flows through the --* custom properties redefined below,
@@ -14,18 +14,21 @@
 @import url("https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Sarpanch:wght@600;700;800&display=swap");
 
 :root {
+  /* Native controls (checkboxes, dropdowns, scrollbars) follow the theme too. */
+  color-scheme: dark;
+  accent-color: var(--accent);
   --bg: #000;
-  --panel-bg: #024;
+  --panel-bg: #0c0b0a;
   --text: #fff;
-  --muted: #b4d9ff;
-  --border: #39c;
-  --accent: #0ff;
-  --accent-text: #012;
+  --muted: #cbb8a6;
+  --border: #8a4a14;
+  --accent: #ff8c1a;
+  --accent-text: #140a00;
   --error: #ff4d5a;
-  --warning-bg: #2a1200;
-  --warning-border: #ff7a18;
-  --input-bg: #001830;
-  --hover-bg: rgba(0, 255, 255, 0.12);
+  --warning-bg: #241e00;
+  --warning-border: #ffd23f;
+  --input-bg: #17120d;
+  --hover-bg: rgba(255, 140, 26, 0.12);
 }
 
 body {
@@ -47,7 +50,7 @@ legend,
 
 h1 {
   color: var(--accent);
-  text-shadow: 0 0 12px rgba(0, 255, 255, 0.45);
+  text-shadow: 0 0 12px rgba(255, 140, 26, 0.45);
 }
 
 .panel h2 {
@@ -63,12 +66,12 @@ button {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   font-weight: 600;
-  box-shadow: 0 0 0 rgba(0, 255, 255, 0);
+  box-shadow: 0 0 0 rgba(255, 140, 26, 0);
   transition: box-shadow 0.2s ease, filter 0.2s ease;
 }
 
 button:hover {
-  box-shadow: 0 0 10px rgba(0, 255, 255, 0.55);
+  box-shadow: 0 0 10px rgba(255, 140, 26, 0.55);
 }
 
 button.secondary:hover {
@@ -93,22 +96,22 @@ button.secondary:hover {
 }
 
 .char-tab.active {
-  text-shadow: 0 0 8px rgba(0, 255, 255, 0.5);
+  text-shadow: 0 0 8px rgba(255, 140, 26, 0.5);
 }
 
 .vtab.active {
-  text-shadow: 0 0 8px rgba(0, 255, 255, 0.5);
+  text-shadow: 0 0 8px rgba(255, 140, 26, 0.5);
   box-shadow: inset 2px 0 0 0 var(--accent);
 }
 
 .drop-zone:hover,
 .drop-zone:focus-visible,
 .drop-zone.dragover {
-  box-shadow: 0 0 14px rgba(0, 255, 255, 0.3);
+  box-shadow: 0 0 14px rgba(255, 140, 26, 0.3);
 }
 
 dialog.item-dialog {
-  box-shadow: 0 0 30px rgba(0, 255, 255, 0.15);
+  box-shadow: 0 0 30px rgba(255, 140, 26, 0.15);
 }
 
 table.items thead th {
@@ -120,7 +123,7 @@ table.items thead th {
 }
 
 .icon-button:hover:not(:disabled) {
-  box-shadow: 0 0 8px rgba(0, 255, 255, 0.4);
+  box-shadow: 0 0 8px rgba(255, 140, 26, 0.4);
 }
 
 .bulk-give {
@@ -131,7 +134,7 @@ table.items thead th {
   transition: box-shadow 0.2s ease, filter 0.2s ease;
 }
 .bulk-give:hover {
-  box-shadow: 0 0 10px rgba(0, 255, 255, 0.55);
+  box-shadow: 0 0 10px rgba(255, 140, 26, 0.55);
   border-color: var(--accent);
   color: var(--accent);
 }

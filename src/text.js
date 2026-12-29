@@ -96,3 +96,11 @@ export function encodeMarked(str, maxBytes, language = "latin1") {
   out.set(body.subarray(0, maxBytes), 0);
   return out;
 }
+
+// Text typed in game, such as an info board: the game starts it with a language
+// mark unless it's empty, and it needs a terminator.
+export function encodeMessage(str, maxBytes) {
+  const out = new Uint8Array(maxBytes);
+  if (str !== "") out.set(latin1Encoder.encode(`\tE${str}`).subarray(0, maxBytes - 1));
+  return out;
+}

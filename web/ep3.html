@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>PSO Save Editor — Episode III</title>
+<link rel="icon" type="image/png" href="./assets/images/favicon.png" />
 <link rel="stylesheet" href="./style.css" />
 <link rel="stylesheet" href="./style-ragol.css" />
 </head>
@@ -23,7 +24,11 @@
   <section id="upload-panel" class="panel">
     <h2>Load save files</h2>
     <p class="hint">
-      Drop both the <strong>PSO3_SYSTEM</strong> file (unencrypted; supplies the encryption seed) and the
+      <strong>Playing on Dolphin?</strong> Drop the whole memory card file (<strong>.raw</strong>). The PSO3 system
+      and character files are found on it automatically, and you get the whole card back.
+    </p>
+    <p class="hint">
+      Using separate .gci files? Drop both the <strong>PSO3_SYSTEM</strong> file (unencrypted; supplies the encryption seed) and the
       <strong>PSO3_CHARACTER</strong> file together. Which file is which is detected from contents, not filename.
       Episode III saves have no way to recover their own seed, so the system file is required.
     </p>
@@ -31,7 +36,7 @@
       Don't have a save file yet? <a href="../docs/getting-gamecube-saves.html" target="_blank" rel="noopener">How to get one off a real GameCube</a>.
     </p>
     <div id="drop-zone" class="drop-zone" tabindex="0">
-      <span class="drop-zone-placeholder">Drag Episode III .gci files here, or click to choose</span>
+      <span class="drop-zone-placeholder">Drag a .raw memory card or Episode III .gci files here, or click to choose</span>
       <div id="loaded-files-list" class="loaded-files"></div>
       <input type="file" id="file-input" multiple hidden />
     </div>
@@ -42,6 +47,7 @@
 
   <section id="editor" class="editor" hidden>
     <div id="char-tabs" class="char-tabs"></div>
+    <div id="slot-actions"></div>
     <div class="editor-body">
       <nav id="section-tabs" class="vertical-tabs">
         <button class="vtab active" data-section="details">Details</button>
