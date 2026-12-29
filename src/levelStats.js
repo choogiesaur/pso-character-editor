@@ -1,4 +1,4 @@
-// Moves a GameCube character's saved stats along with a level change.
+// Works out a GameCube character's saved stats from class, level and materials.
 //
 // The game saves each stat as the class's base for that level plus 2 per
 // material used, up to a per-class maximum. Equipment isn't included, and HP
@@ -28,14 +28,11 @@ export function expectedStats(table, character, level) {
   return stats;
 }
 
-// Call before changing the character's level. A stat that was already off from
-// what the game would save (edited by hand, say) stays off by the same amount.
-export function adjustStatsForLevel(table, character, toLevel) {
-  const from = expectedStats(table, character, character.level);
-  const to = expectedStats(table, character, toLevel);
-  if (!from || !to) return;
-  const { stats } = character.disp;
-  for (const stat of LEVEL_STATS) {
-    stats[stat] = Math.max(0, Math.min(0xffff, stats[stat] + to[stat] - from[stat]));
-  }
+// Sets the character's stats to exactly that, for its current class and level.
+// This replaces hand-edited stats on purpose: carrying differences forward
+// instead would compound whenever the stats didn't match the level to begin
+// with, such as after a class change.
+export function applyExpectedStats(table, character) {
+  const stats = expectedStats(table, character, character.level);
+  if (stats) Object.assign(character.disp.stats, stats);
 }

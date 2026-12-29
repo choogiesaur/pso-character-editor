@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LEVEL_STATS, adjustStatsForLevel, expectedStats } from "../src/levelStats.js";
+import { LEVEL_STATS, applyExpectedStats, expectedStats } from "../src/levelStats.js";
 import { seedFromSystemFile, openGciCharacterFile } from "../src/gcSaveEditor.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url));
@@ -23,31 +23,41 @@ test("predicts a real character's saved stats exactly", () => {
   assert.deepEqual(expectedStats(TABLE, c, c.level), c.disp.stats.toJSON());
 });
 
-test("a level change follows the class and keeps material bonuses", () => {
+test("applies the class's stats for the level, plus materials", () => {
   const c = characters()[0];
-  adjustStatsForLevel(TABLE, c, 99);
+  c.level = 99;
+  applyExpectedStats(TABLE, c);
   const base = atLevel(4, 99);
   assert.deepEqual(c.disp.stats.toJSON(), { ...base, atp: base.atp + 50, dfp: base.dfp + 40, lck: 14 });
 });
 
-test("changing level and back restores the original stats, even through a cap", () => {
+test("stats that don't match the level or class are replaced, not carried along", () => {
   const c = characters()[0];
-  c.inventory.setMaterial("power", 250);
-  c.disp.stats.atp += 450 + 7; // 225 more materials, plus a hand edit of 7
-  const before = c.disp.stats.toJSON();
-  const start = c.level;
-
-  adjustStatsForLevel(TABLE, c, 199);
+  // Level 200 stats left on a level 1 character of another class.
   c.level = 199;
-  assert.equal(c.disp.stats.atp, Math.min(TABLE.max[4][0], TABLE.levels[4][199][0] + 500) + 7);
-  adjustStatsForLevel(TABLE, c, start);
-  assert.deepEqual(c.disp.stats.toJSON(), before);
+  applyExpectedStats(TABLE, c);
+  c.level = 0;
+  c.disp.visual.charClass = 9;
+  c.level = 199;
+  applyExpectedStats(TABLE, c);
+  assert.equal(c.disp.stats.ata, TABLE.levels[9][199][5]);
+  assert.equal(c.disp.stats.mst, 0);
+});
+
+test("stops at the class maximum", () => {
+  const c = characters()[0];
+  c.level = 199;
+  c.inventory.setMaterial("power", 255);
+  c.inventory.setMaterial("luck", 255);
+  applyExpectedStats(TABLE, c);
+  LEVEL_STATS.forEach((stat, i) => assert.ok(c.disp.stats[stat] <= TABLE.max[4][i], stat));
+  assert.equal(c.disp.stats.lck, TABLE.max[4][6]);
 });
 
 test("leaves stats alone for an unknown class", () => {
   const c = characters()[0];
   const before = c.disp.stats.toJSON();
   c.disp.visual.charClass = 12;
-  adjustStatsForLevel(TABLE, c, 99);
+  applyExpectedStats(TABLE, c);
   assert.deepEqual(c.disp.stats.toJSON(), before);
 });

@@ -68,10 +68,12 @@ and deck editor.
 
 - **Level and experience are linked** - changing level snaps experience to
   that level's minimum, and changing experience recomputes the level.
-- **Base stats follow the level (GameCube only)**: by default, either change
-  also moves ATP, MST, EVP, HP, DFP and ATA to what the character's class has
-  at the new level, keeping material bonuses. Untick the box to leave stats
-  alone. LCK doesn't grow with level. Changing the class doesn't change stats.
+- **Stats follow class and level (GameCube only)**: by default, changing the
+  class, level or experience sets every stat to what the game would save: the
+  class's base at that level plus 2 per material used, up to the class
+  maximum. This replaces hand-edited stats, so make those edits last or untick
+  the box. LCK doesn't grow with level.
+- **ATA is stored in tenths**, so a normal high-level value is around 1000.
 
 - **Materials (GameCube only)** shows how many HP, TP, Power, Mind, Evade,
   Def and Luck materials the character has used. By default, changing one also

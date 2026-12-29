@@ -12,7 +12,7 @@ import { decryptFixedSizeSection, encryptFixedSizeSection } from "../src/encrypt
 import { loadItemNames, loadDcItemNames, decoratedItemName, ambiguousNameHexes, ambiguousNameSuffix } from "./itemSearch.js";
 import { openItemEditor } from "./itemEditor.js";
 import { experienceForLevel, levelForExperience } from "../src/levelExp.js";
-import { adjustStatsForLevel } from "../src/levelStats.js";
+import { applyExpectedStats } from "../src/levelStats.js";
 import { WeaponDetailsView, UnitDetailsView, maxToolStackSize, TechDiskDetailsView, techDiskDescription } from "../src/itemDetails.js";
 import { describeItemDetails } from "./itemDetailsSummary.js";
 import { replaceSaveOnCard } from "../src/gcCardSaves.js";
@@ -545,7 +545,7 @@ function renderDetails(c) {
   const basics = document.createElement("div");
   basics.className = "field-grid";
   basics.appendChild(field("Name", textInput(c.name.text ?? "", (v) => (c.name = v), 16)));
-  basics.appendChild(field("Class", selectInput(c.disp.visual.charClass, CHAR_CLASS_NAMES, (v) => { c.disp.visual.charClass = v; renderSectionContent(); })));
+  basics.appendChild(field("Class", selectInput(c.disp.visual.charClass, CHAR_CLASS_NAMES, (v) => { c.disp.visual.charClass = v; updateStatsForClassAndLevel(c); renderSectionContent(); })));
   basics.appendChild(field("Section ID", selectInput(c.disp.visual.sectionId, SECTION_ID_NAMES, (v) => (c.disp.visual.sectionId = v))));
   basics.appendChild(field("Meseta", numberInput(c.meseta, (v) => (c.meseta = v), { min: 0, max: 999999 })));
   basics.appendChild(field("Play time (seconds)", numberInput(c.playTimeSeconds, (v) => (c.playTimeSeconds = v), { min: 0 })));
@@ -576,7 +576,7 @@ function renderStatsFieldset(c) {
   statsGrid.className = "field-grid";
   for (const stat of ["atp", "mst", "evp", "hp", "dfp", "ata", "lck"]) {
     statsGrid.appendChild(
-      field(stat.toUpperCase(), numberInput(c.disp.stats[stat], (v) => (c.disp.stats[stat] = v), { min: 0, max: 9999 }))
+      field(stat === "ata" ? "ATA (in tenths)" : stat.toUpperCase(), numberInput(c.disp.stats[stat], (v) => (c.disp.stats[stat] = v), { min: 0, max: 9999 }))
     );
   }
   statsFieldset.appendChild(statsGrid);
@@ -593,6 +593,11 @@ function renderGuildCardFieldset(c) {
   gcGrid.appendChild(field("Guild card number", numberInput(c.guildCard.guildCardNumber, (v) => (c.guildCard.guildCardNumber = v))));
   gcFieldset.appendChild(gcGrid);
   return gcFieldset;
+}
+
+// GameCube only, and only while the checkbox in the level section is ticked.
+function updateStatsForClassAndLevel(c) {
+  if (state.gc && state.levelStats && state.adjustStatsWithLevel) applyExpectedStats(state.levelStats, c);
 }
 
 // Level and experience are tied together: PSO's level-up requirements come
@@ -617,10 +622,8 @@ function renderLevelExperience(c, rerender) {
   // Dreamcast characters are left out: the stat table is the GameCube's.
   const canAdjustStats = state.levelStats !== null && state.gc !== null;
   const setLevel = (level) => {
-    if (canAdjustStats && state.adjustStatsWithLevel) {
-      adjustStatsForLevel(state.levelStats, c, level);
-    }
     c.level = level;
+    updateStatsForClassAndLevel(c);
   };
 
   const grid = document.createElement("div");
@@ -641,6 +644,7 @@ function renderLevelExperience(c, rerender) {
   const expInput = numberInput(
     c.disp.experience,
     (v) => {
+      v = Math.max(0, Math.trunc(v) || 0);
       c.disp.experience = v;
       if (state.expTable) setLevel(levelForExperience(state.expTable, v));
       rerender();
@@ -658,7 +662,7 @@ function renderLevelExperience(c, rerender) {
     checkbox.type = "checkbox";
     checkbox.checked = state.adjustStatsWithLevel;
     checkbox.addEventListener("change", () => (state.adjustStatsWithLevel = checkbox.checked));
-    label.append(checkbox, " Also change base stats to match the new level, based on class");
+    label.append(checkbox, " When class, level or experience changes, set the stats to match (class base + materials; replaces hand-edited stats)");
     fieldset.appendChild(label);
   }
   return fieldset;
