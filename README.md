@@ -1,7 +1,9 @@
 # PSO Save Editor
 
-A browser-based editor for Phantasy Star Online save files. Everything runs
-client-side — no file is ever uploaded anywhere.
+A browser-based editor for Phantasy Star Online save files. Includes stats, material, inventory, and flag setting + save encryption. Everything runs
+client-side - no file is ever uploaded anywhere. 
+
+Originally forked from: [pso-character-editor](https://github.com/decswxaqz/pso-character-editor) by [decswxaqz](https://github.com/decswxaqz)
 
 ## Status
 
